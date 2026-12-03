@@ -15,7 +15,7 @@ from .manifest import MANIFEST, RX_DATA, TEST_SETS, build, engine_path, opened, 
 from .model import DEFAULT_MODEL, read_env_file
 from .run import ARMS, SERVER_ROOTS, TOOLS_VERSIONS, Bounds, RunSpec, run_once, server_root
 
-SETS = ["train", "validation", *TEST_SETS]
+SETS = ["train", "validation", "corpus", *TEST_SETS]  # corpus: tools/rx/corpus.py
 
 PGNS = RX_DATA / "sets"
 RUNS = RX_DATA / "runs"

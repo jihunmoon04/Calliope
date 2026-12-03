@@ -52,6 +52,22 @@ TEST2: tuple[tuple[str, str], ...] = (
 )
 TEST_SETS = ("test", "test2")  # each opened on its own, after its own freeze (AF-D §7.4)
 
+# The human commentary corpus's amateur games (`tools/rx/corpus.py`, `select --games 8
+# --per-study 2`, 2026-12-02): new games beside Validation, measured as Validation is (moments by
+# `rx_moments`), their PGNs written by `corpus import` under neutral headers. The owner is the
+# annotating player's side where the study names it. Not a test set: no freeze opens it.
+CORPUS: tuple[tuple[str, str | None], ...] = (
+    ("c-0inuluDy-ch25", "white"),
+    ("c-0inuluDy-ch12", "white"),
+    ("c-C2uxMMOb-ch01", "white"),
+    ("c-HS5oYzvk-ch06", None),
+    ("c-m7YGEVRC-ch01", None),
+    ("c-Gv5ZnpRs-ch01", "black"),
+    ("c-C2uxMMOb-ch02", "white"),
+    ("c-rhBtXjMo-ch02", None),
+)
+CHOSEN_SETS = ("validation", "corpus", *TEST_SETS)  # moments by `rx_moments` over every ply
+
 
 def opened(manifest: dict, set_name: str) -> dict | None:
     """A test set's opening record (`opened[set]`; Test 1's earlier `test_opened` reads as
@@ -100,7 +116,7 @@ def build_base(set_name: str, games: list[tuple[str, str]], base: Path, engine: 
                 raise RuntimeError(f"{set_name} {name}: the analysis ended {job}")
         # LT review F1: Test's moments are chosen as Validation's, once Test is opened
         moments = {name: session.rx_moments(ids[name]) for name, _ in games} \
-            if set_name in ("validation", *TEST_SETS) else {}  # fmt: skip
+            if set_name in CHOSEN_SETS else {}  # fmt: skip
     finally:
         session.close()
     return {"ids": ids, "moments": moments}
@@ -130,6 +146,8 @@ def build(sets: list[str], pgn_dir: Path, engine: str, out=sys.stdout) -> dict:
             entries = [dict(e) for e in TRAIN]
         elif set_name == "validation":
             entries = [{"name": n, "number": n, "owner": side} for n, side in VALIDATION]
+        elif set_name == "corpus":
+            entries = [{"name": n, "number": n, "owner": side} for n, side in CORPUS]
         elif set_name == "test2":
             if not TEST2:
                 raise RuntimeError("Test 2's games are not chosen yet (AF-D §7.4)")
@@ -145,7 +163,7 @@ def build(sets: list[str], pgn_dir: Path, engine: str, out=sys.stdout) -> dict:
                                                  f"{j['total']}", file=out, flush=True))  # fmt: skip
             for entry in entries:
                 entry["game_id"] = done["ids"][entry["name"]]
-                if set_name == "validation":
+                if set_name in ("validation", "corpus"):
                     chosen = done["moments"][entry["name"]]
                     entry["moments"] = [m["ply"] for m in chosen["moments"]]
                     entry["moment_slots"] = chosen["moments"]
