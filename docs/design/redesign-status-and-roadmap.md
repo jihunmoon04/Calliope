@@ -4,7 +4,8 @@ Status: **record up to ST** (2026-10-30, `main @ f267641`; FR (PR #130) closed i
 It is no longer updated packet by packet (RV-1 P7-1): the agent work since then (WS, RX0–RX4, MH,
 TO, HS, LT, AF, TB, WG and harness rev. 9–16) is recorded in
 [`agent-changelog.md`](agent-changelog.md) and the index ([`README.md`](README.md)). The "next"
-items below are as of 2026-10-30.
+items below are as of 2026-10-30. The record at the close of the term (2026-12-03) is
+[`closing-record-2026-12.md`](closing-record-2026-12.md).
 - **Fact engine:** F0–F6 complete; DF1's definitions registry; PF's process-wide result store,
   POSITION records and reservations.
 - **Reasoning:** R0-D's packets R1–R4 complete (round 0, hypotheses, catalogue v1, claim graph,

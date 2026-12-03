@@ -13,6 +13,11 @@ reviewed).
 
 ## Status and roadmap
 
+[`closing-record-2026-12.md`](closing-record-2026-12.md) — the record at the close of the term
+(2026-09-30 … 2026-12-03). It holds the four periods, the mid-term roadmap against what was
+delivered, every candidate's verdict, the eight-game rows of revs. 18–20, the week-1 criteria
+against the evidence, the limits and the open work. Start here.
+
 [`redesign-status-and-roadmap.md`](redesign-status-and-roadmap.md) — what was decided and
 delivered up to ST (2026-10-30). Later agent work is in [`agent-changelog.md`](agent-changelog.md)
 and the rows below.
