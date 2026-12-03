@@ -7,7 +7,12 @@ can prove (rules, versioned definitions, attested engine reports) and says nothi
 
 Calliope is built as composable blocks with one role each, each designed and reviewed in a
 packet ([`docs/design/`](docs/design/README.md); start with the
-[status and roadmap](docs/design/redesign-status-and-roadmap.md)).
+[closing record](docs/design/closing-record-2026-12.md): what was built from 2026-09-30 to
+2026-12-03, what was measured, and what is left open).
+
+The commentary agent's measured state at the close is harness rev. 20 on the eight games (24
+moments, a model judge). It writes 4.57 wrong sentences per 100, explains 87% of the decisive key
+causes, and scores 4.33 / 5.
 
 | Block | Where |
 | --- | --- |

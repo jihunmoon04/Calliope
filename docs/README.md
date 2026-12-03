@@ -26,7 +26,10 @@ document → independent review → implementation packets, each reviewed).
 | `src/calliope/agent/`, `tools/mcp/` | AG-D and its packets (AG1–AG8, MS, CV4, BL, PW, LM); PF1 |
 | `viewer/` | the static viewer, AS2, AG3a, AG3b, AG6b |
 | `tools/` | the operator tools of the packets that name them |
-| `src/calliope/agent/`, `tools/rx/` since ST | ST, RX0–RX4, MH, TO, HS, LT, AF, TB, WG and harness rev. 9–16: their documents in the index, every change in [`agent-changelog.md`](design/agent-changelog.md) |
+| `src/calliope/agent/`, `tools/rx/` since ST | ST, RX0–RX4, MH, TO, HS, LT, AF, TB, WG, harness rev. 9–20 and the corpus set: their documents in the index, every change in [`agent-changelog.md`](design/agent-changelog.md) |
+| `tools/serve/commentary.py` | PR #166 (AI commentary from the local web app; Windows) in [`agent-changelog.md`](design/agent-changelog.md) |
+
+The record at the close of the term is [`design/closing-record-2026-12.md`](design/closing-record-2026-12.md).
 
 ## History
 
