@@ -467,6 +467,388 @@
     "owner": "black",
     "uci_sha256": "b99aa55f55f980923177c43fc34cfb75ad593388d119079a80ea9e68bd7a1f44"
    }
+  ],
+  "corpus": [
+   {
+    "name": "c-0inuluDy-ch25",
+    "number": "c-0inuluDy-ch25",
+    "owner": "white",
+    "uci_sha256": "bba13cb246c492bd4be8ee651bf04454e5d890104603c76e268cea999af58ed3",
+    "game_id": "g-c5c93fe26231329b",
+    "moments": [
+     56,
+     55,
+     112
+    ],
+    "moment_slots": [
+     {
+      "ply": 56,
+      "move": "28...Bd7",
+      "reasons": [
+       "blunder",
+       "miss",
+       "loss",
+       "turning_point"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 1
+     },
+     {
+      "ply": 55,
+      "move": "28.Kh2",
+      "reasons": [
+       "blunder",
+       "loss",
+       "turning_point"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 2
+     },
+     {
+      "ply": 112,
+      "move": "56...Rh3",
+      "reasons": [
+       "mistake",
+       "miss"
+      ],
+      "slot": "special",
+      "filled": false,
+      "rank": 6
+     }
+    ]
+   },
+   {
+    "name": "c-0inuluDy-ch12",
+    "number": "c-0inuluDy-ch12",
+    "owner": "white",
+    "uci_sha256": "bb4bce03fa159ffdbb201293a6b6d59d35d52437184f13798ca68714189d3775",
+    "game_id": "g-04e7e49c888887e4",
+    "moments": [
+     43,
+     28,
+     76
+    ],
+    "moment_slots": [
+     {
+      "ply": 43,
+      "move": "22.Qb7",
+      "reasons": [
+       "mistake",
+       "loss"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 1
+     },
+     {
+      "ply": 28,
+      "move": "14...Qe7",
+      "reasons": [
+       "mistake",
+       "loss"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 2
+     },
+     {
+      "ply": 76,
+      "move": "38...Qc1+",
+      "reasons": [
+       "great"
+      ],
+      "slot": "special",
+      "filled": false,
+      "rank": 5
+     }
+    ]
+   },
+   {
+    "name": "c-C2uxMMOb-ch01",
+    "number": "c-C2uxMMOb-ch01",
+    "owner": "white",
+    "uci_sha256": "a4298783cd9d984d440bf050370aaedf3651ffd9c585eb779a747f057806d560",
+    "game_id": "g-01ad23988b16188f",
+    "moments": [
+     55,
+     43,
+     44
+    ],
+    "moment_slots": [
+     {
+      "ply": 55,
+      "move": "28.Qxc5",
+      "reasons": [
+       "blunder",
+       "loss"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 1
+     },
+     {
+      "ply": 43,
+      "move": "22.h4",
+      "reasons": [
+       "blunder",
+       "loss"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 2
+     },
+     {
+      "ply": 44,
+      "move": "22...b5",
+      "reasons": [
+       "mistake",
+       "miss",
+       "loss"
+      ],
+      "slot": "special",
+      "filled": false,
+      "rank": 3
+     }
+    ]
+   },
+   {
+    "name": "c-HS5oYzvk-ch06",
+    "number": "c-HS5oYzvk-ch06",
+    "owner": null,
+    "uci_sha256": "37620fc0625186e6a7ab7f1af9b4d628bc4e51cff669f34e82af59bcc1d0bf54",
+    "game_id": "g-4a58d88e90e8beb7",
+    "moments": [
+     58,
+     57,
+     89
+    ],
+    "moment_slots": [
+     {
+      "ply": 58,
+      "move": "29...Ne6",
+      "reasons": [
+       "blunder",
+       "miss",
+       "loss",
+       "turning_point"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 1
+     },
+     {
+      "ply": 57,
+      "move": "29.g3",
+      "reasons": [
+       "blunder",
+       "loss"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 2
+     },
+     {
+      "ply": 89,
+      "move": "45.Bc4",
+      "reasons": [
+       "mistake",
+       "miss"
+      ],
+      "slot": "special",
+      "filled": false,
+      "rank": 5
+     }
+    ]
+   },
+   {
+    "name": "c-m7YGEVRC-ch01",
+    "number": "c-m7YGEVRC-ch01",
+    "owner": null,
+    "uci_sha256": "a55c4546422417913800acbf3190d275dba85ac81470da52a5d44525b781e408",
+    "game_id": "g-c8b6ad7e517a76b0",
+    "moments": [
+     35,
+     52,
+     36
+    ],
+    "moment_slots": [
+     {
+      "ply": 35,
+      "move": "18.g4",
+      "reasons": [
+       "mistake",
+       "loss"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 1
+     },
+     {
+      "ply": 52,
+      "move": "26...Rxc4",
+      "reasons": [
+       "brilliant"
+      ],
+      "slot": "error",
+      "filled": true,
+      "rank": 3
+     },
+     {
+      "ply": 36,
+      "move": "18...Bxg4",
+      "reasons": [
+       "brilliant"
+      ],
+      "slot": "special",
+      "filled": false,
+      "rank": 2
+     }
+    ]
+   },
+   {
+    "name": "c-Gv5ZnpRs-ch01",
+    "number": "c-Gv5ZnpRs-ch01",
+    "owner": "black",
+    "uci_sha256": "1d7025e26cfcdd5c465930a84ab18a09d1ca70309faf4545d8a2e7b0be75ac80",
+    "game_id": "g-83d4cebdc4201b77",
+    "moments": [
+     41,
+     26,
+     27
+    ],
+    "moment_slots": [
+     {
+      "ply": 41,
+      "move": "21.b3",
+      "reasons": [
+       "blunder",
+       "loss",
+       "turning_point"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 1
+     },
+     {
+      "ply": 26,
+      "move": "13...Qxd4",
+      "reasons": [
+       "blunder",
+       "loss",
+       "turning_point"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 2
+     },
+     {
+      "ply": 27,
+      "move": "14.Bh7+",
+      "reasons": [
+       "brilliant"
+      ],
+      "slot": "special",
+      "filled": false,
+      "rank": 6
+     }
+    ]
+   },
+   {
+    "name": "c-C2uxMMOb-ch02",
+    "number": "c-C2uxMMOb-ch02",
+    "owner": "white",
+    "uci_sha256": "6eb697b45c672f05e531a9e13634d9f71f78a6fa53cf1947a1aadbf98a0547b8",
+    "game_id": "g-b8c40344a35546bd",
+    "moments": [
+     12,
+     11,
+     35
+    ],
+    "moment_slots": [
+     {
+      "ply": 12,
+      "move": "6...Nf3+",
+      "reasons": [
+       "blunder",
+       "loss"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 1
+     },
+     {
+      "ply": 11,
+      "move": "6.d4",
+      "reasons": [
+       "great"
+      ],
+      "slot": "error",
+      "filled": true,
+      "rank": 3
+     },
+     {
+      "ply": 35,
+      "move": "18.Bc4",
+      "reasons": [
+       "brilliant"
+      ],
+      "slot": "special",
+      "filled": false,
+      "rank": 2
+     }
+    ]
+   },
+   {
+    "name": "c-rhBtXjMo-ch02",
+    "number": "c-rhBtXjMo-ch02",
+    "owner": null,
+    "uci_sha256": "5185af305e0817ff3527ad4f0ac23012a89ea8a980bcaae5190fad93ada5f5bb",
+    "game_id": "g-eef95c49d521fc68",
+    "moments": [
+     83,
+     42,
+     20
+    ],
+    "moment_slots": [
+     {
+      "ply": 83,
+      "move": "42.c7",
+      "reasons": [
+       "blunder",
+       "loss"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 1
+     },
+     {
+      "ply": 42,
+      "move": "21...Qxg4",
+      "reasons": [
+       "blunder",
+       "loss",
+       "turning_point"
+      ],
+      "slot": "error",
+      "filled": false,
+      "rank": 2
+     },
+     {
+      "ply": 20,
+      "move": "10...Qc5",
+      "reasons": [
+       "blunder",
+       "miss",
+       "loss"
+      ],
+      "slot": "special",
+      "filled": false,
+      "rank": 3
+     }
+    ]
+   }
   ]
  },
  "test_opened": {

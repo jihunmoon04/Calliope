@@ -1174,3 +1174,37 @@ harness tests that script `_Model`'s counts (`test_tb_harness.py`, `test_wg.py`,
 **No score row.** The guard's verdicts are the counted ones wherever the bound is not under the
 count, and the prewarm changes no tool's answer, only when a summary is made. One run on each side
 measures the waits, and neither run was judged.
+
+## 2026-12-02 — the human commentary corpus: its lines measured, its games a set
+
+**Why.** In five judgings of the eight games, the decisive causes that need a requested line
+(`on_request`) were explained in 3 of 14, against 92 of 100 for those in the digest. The question
+was whether Calliope should supply such lines. That needed to know which lines human annotators
+add. Any change would also need games beside Validation's, which have been measured through
+twenty revisions. The owner's corpus of public Lichess studies (`commentary-research/`, 1,867
+comments, 119 games without comments) holds both. The finding (`rx-evidence/human-lines-2026-12-02.md`)
+is that the two always-missed moments had their lines from `compare_lines`, and that human
+alternatives are mostly within the engine's first five. Supplying lines is not taken up. The
+corpus set is kept for a measurement on new games.
+
+**What.**
+- `tools/rx/corpus.py`:
+  - `lines` plays each variation a human attached to a game move from that move's position and
+    classes it (an alternative better, worse or similar for the mover than the game's move, and
+    ranked among the engine's first five; or a continuation that leaves the game at the mover's or
+    the reply's move). It also measures plies, captures, checks, a mate at the end and material.
+    It writes no comment text.
+  - `select` proposes games: amateur studies by default, since a model may remember a famous game
+    and its notes.
+  - `import` writes a game's moves under neutral headers to the set's PGN directory, and the
+    game's comments to `RX_DATA/corpus/hints/`, outside the repository.
+  - `hints` prints each fixed moment with the comments on and beside it, for the reviewer writing
+    its key causes. A comment is a lead, never a key cause.
+- `tools/rx/manifest.py`: the `corpus` set (`CORPUS`, eight amateur games, at most two a study),
+  built as Validation is, moments by `rx_moments` (`CHOSEN_SETS`). It is not a test set.
+  `python -m tools.rx` and `tools.rx.batch` accept it.
+- `.gitignore`: `commentary-research/`. The corpus is its authors' text and is never committed.
+
+**Tests.** `tests/agent/test_corpus.py`.
+
+**No score row.** No harness, tool or model changes; the set is not judged yet.

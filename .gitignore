@@ -16,3 +16,7 @@ build/
 
 # the static viewer: your own analysed games (calliope_result_v1 files)
 viewer/local/
+
+# the human commentary corpus (public Lichess studies, their authors' text): read by tools/rx/corpus.py,
+# never committed
+commentary-research/
