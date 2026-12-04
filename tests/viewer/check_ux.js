@@ -58,6 +58,9 @@ async function main() {
     san: [["Nxf7", false], ["Rxe8#", true], ["e4", true], ["Qh6", true], ["exd5", false], ["O-O", true],
           ["O-O-O+", false], ["e8=Q+", true], ["a1=N", false], ["Bg7?!", false], ["Nf3", undefined], ["zz", true]]
       .map(([s, w]) => V.sanKo(s, w)),
+    sanFrom: [["Rac1", true], ["R1e2", false], ["Qh4e1", true]].map(([s, w]) => V.sanKo(s, w)),
+    errors: ["the game has no moves", "the PGN cannot be read: bad token", "the ply range '1-999' is outside the game's 40 plies",
+             "AI 해설 생성기가 활성화되지 않았습니다."].map(V.koError),
     keys: plain(V.keyMoments(doc, index)),
     keysNoAi: plain(V.keyMoments(doc, null)),
     opening: [V.openingPly(doc, index), V.openingPly(doc, null),

@@ -1318,3 +1318,55 @@ score row. Different games already queue behind one commentary worker.
 1 skipped. No real commentary run was made for this change (it would spend about $0.1).
 
 **No score row.** The harness is unchanged.
+
+## 2026-12-04 — the web app after a review of its real screens (branch `app/auto-commentary`)
+
+**Why.** An Antigravity worker used the app in a real browser: desktop 1280 px and phone 390 px,
+light and dark, three games. It reported 17 findings: 8 bugs, 7 clear improvements and 2 owner
+decisions. Its report and 27 screenshots are outside the repository
+(`%TEMP%/agy-ui-review/report.md`). Each claim was checked against the code before it was fixed.
+
+**Fixed (UX-5).**
+- **Phone.** No horizontal overflow at 390 px: the grid track is `minmax(0, 1fr)` and the panels
+  are `min-width: 0`. The white player's bar comes right under the board. A pinned preview
+  scrolls the board into view, and the preview bar sticks to the top.
+- **Desktop.** The preview bar lies over the black player's bar, so the board no longer moves
+  57 px.
+- **Citation chips.** Hovering a chip highlights its proposition again. `previewOn` adds
+  listeners and no longer replaces the chip's `onmouseenter`. Chips wrap (inline blocks), and the
+  proposition list shows short ids as the chips do.
+- **AI panel.** The note on what was checked appears only above a commentary. 「AI 해설 다시 생성」
+  is a plain button and asks before spending again.
+- **Navigation.**
+  - Opening a game from the list is a history step, so 뒤로 가기 returns to the list.
+  - Ctrl / Alt / Meta shortcuts (Ctrl+F, Alt+←) are left to the browser.
+  - The opening move is scrolled into view in the move list.
+  - A click on the evaluation graph is measured on the drawing.
+- **Readability.**
+  - The evaluation bar is 28 px, and a two-digit evaluation shows one decimal (`10.0`).
+  - The black player's dot has a visible border in dark mode, and the 부정확 / 우수 badges use dark
+    text.
+  - The underline hint appears only where something is underlined.
+  - A move written with its origin reads with it ("백 a파일 룩이 c1로 이동").
+- **Analyse panel.**
+  - The paid 「AI 해설도 바로 만들기」 sits above the import, so it stays in view when a list
+    opens.
+  - The range box is wider, and its hint names it.
+  - The home page hides 「새 분석」, and the link is no longer underlined.
+  - The progress screen names the move as `3.Bb5` and says the analysis goes on after leaving.
+  - The server's input errors are shown in Korean (`koError`).
+
+**Not done.**
+- Korean names for the claim templates (`better_alternative_v1`) and before/after labels on
+  propositions: these belong to the Korean phrasebook.
+- Signed numbers in the evaluation bar, and the graph's round marks and hover readout.
+- SVG pieces instead of font glyphs.
+- The two owner decisions: whether a game opens at its first key moment or at the start, and the
+  header's buttons and title.
+
+**Tests.** `test_viewer_ux.py` adds the move's origin and the Korean errors. `test_viewer.py`'s
+progress line is now `3.Bb5`. In WSL, `tests/viewer`, `tests/server`,
+`tests/tools/test_serve_start.py` and `tests/test_package_boundaries.py` pass: 233 passed,
+1 skipped. The phone layout was checked at 390 px in an iframe, and the desktop in Chrome.
+
+**No score row.** The commentary is unchanged.
