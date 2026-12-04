@@ -286,8 +286,13 @@ def _harness_info(spec: RunSpec) -> dict:
     return out | ({"harness_sentences": sentences} if sentences else {})
 
 
-def guide_of(arm: str) -> str:
-    return "commentary_min_v1" if arm in MIN_ARMS else "commentary_ko_v8"
+def guide_of(arm: str, reproduce: bool = False) -> str:
+    """The guide an arm's server serves: the min guide for the min arms; else v9 (change log
+    2026-12-04), or v8 to reproduce a result of a set written for it (`lessons_v1`)."""
+
+    if arm in MIN_ARMS:
+        return "commentary_min_v1"
+    return "commentary_ko_v8" if reproduce else "commentary_ko_v9"
 
 
 def lessons(spec: RunSpec) -> tuple[str, dict]:
@@ -309,7 +314,7 @@ def lessons(spec: RunSpec) -> tuple[str, dict]:
     doc = lesson_sets.load(spec.lessons_path)
     base = json.loads((spec.base / "base.json").read_text(encoding="utf-8"))
     wrong = lesson_sets.problems(doc) + lesson_sets.use_problems(
-        doc, set_name=spec.set_name, candidate=spec.candidate_id, guide=guide_of(spec.arm),
+        doc, set_name=spec.set_name, candidate=spec.candidate_id, guide=guide_of(spec.arm, spec.reproduce),
         build_id=(base.get("build") or {}).get("build_id"), reproduce=spec.reproduce)  # fmt: skip
     if wrong:
         raise ValueError(f"{spec.lessons_path}: " + "; ".join(wrong))
@@ -398,7 +403,7 @@ async def _run(spec: RunSpec, run_id: str, log: AgentLog, work: Path, totals: di
     shutil.copytree(spec.base / "data", work)  # RX1-D §4.6: one starting cache for every run
     for path in work.rglob("*"):
         path.chmod(0o644 if path.is_file() else 0o755)
-    guide = guide_of(spec.arm)
+    guide = guide_of(spec.arm, spec.reproduce)
     model = make_model(spec.model, spec.reasoning_effort, cache=spec.cache, session_id=run_id)
     env = dict(os.environ) | {"CALLIOPE_RUN_ID": run_id, "CALLIOPE_RUN_RECORDS": str(spec.records)}
     root = spec.server or REPO  # LT-D §6.3: a variant's server from its own tree

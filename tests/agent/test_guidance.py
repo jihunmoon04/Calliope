@@ -306,7 +306,7 @@ def test_a_one_word_query_answers_as_before() -> None:
 def test_the_guide_v9_is_v8_with_citing_per_sentence_and_the_opening(tmp_path) -> None:
     """Change log 2026-12-04 (the agy diagnosis): v9 is v8 with three additions — citing is per
     sentence, a refusal is met by citing before deleting, the opening without uncited moves. Every
-    other line is v8's; RX keeps v8 (its lesson sets name it), the MCP server serves v9."""
+    other line is v8's; RX's plain arms serve v9 too, v8 only to reproduce `lessons_v1`."""
 
     v8, v9 = text("commentary_ko_v8.md"), text("commentary_ko_v9.md")
     assert v9.startswith("# Calliope 해설 작성 (prompt.commentary_ko_v9)")
@@ -318,7 +318,7 @@ def test_the_guide_v9_is_v8_with_citing_per_sentence_and_the_opening(tmp_path) -
     assert guide("commentary_ko_v9")  # it formats: no single brace was added
     from tools.rx.run import guide_of
 
-    assert guide_of("A") == "commentary_ko_v8"
+    assert guide_of("A") == "commentary_ko_v9" and guide_of("A", reproduce=True) == "commentary_ko_v8"
 
 
 def test_an_unknown_kind_answers_with_the_kinds_there_are() -> None:

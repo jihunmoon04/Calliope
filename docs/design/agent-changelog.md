@@ -1592,3 +1592,88 @@ sentences).
   in the wrong line. None writes a mate or a counter word.
 - Under the harness the writer gets guide v8 and the harness's own schema, so only the S3 changes
   reach it. The difference is within two games' spread (rev. 20 on 24 moments: M1b 4.57).
+
+## 2026-12-04 — S3: an engine line's rank and a mate's count; `d6+` is a move (branch `agent/s3-counts`)
+
+**Why.** After the counter hint, the agy rerun still had as many number refusals (15 → 13, 26 →
+34): the hint comes with a refusal. Most were `1순위`, `2순위` (an engine line's rank) and `3수`
+(a mate's count). Both are facts of the cited line, but S3 had no integer for them. Separately, a
+bare pawn push with a check mark (`g3+`, `d6+`) was read as a square and refused even when cited;
+review 2026-11-11 P4-7 had found it. MCP design §5.3 rule 1 makes only a bare `[a-h][1-8]` a
+square.
+
+**What.**
+- A cited `engine_score` allows its line's `rank` and, when its score is a mate, the mate's count
+  as integers (`propositions._engine_score`). So `엔진의 2순위` and `3수 만에 메이트` pass when that
+  line is cited. A judgement (j) alone does not give them: it is cited in nearly every sentence, so
+  that would allow a bare `1` anywhere.
+- A pawn push with `+` or `#` is a move (`sentences._PAWN_PUSH` is `[a-h][1-8]`). It must be a
+  cited move whose mark holds, and an uncited one is refused as a move, not as a square. A bare
+  `d6` is still a square (AG7-D §5). The `17. ... Ra3` half of P4-7 stays with P4-4.
+- The counter hint says the line (s) or the mate can be cited for these numbers.
+- `token_rule.move` and `token_rule.integer` say so.
+
+**Tests.** `test_propositions.py`: a cited line's rank and mate count pass, another number does
+not, and a line without a mate gives no count. `test_commentary.py`: `d7+` and `1.d7+` cited pass,
+`d7#` (not a mate) and an uncited `e7+` are refused, a bare `e7` is a square.
+
+## 2026-12-04 — RX on guide v9: harness rev. 21 (`harness_guide_v5`) and the plain arms (branch `agent/s3-counts`)
+
+**Why.** Guide v9 helped agy: refused values were cited instead of deleted, and no opening move was
+written uncited. It reached neither RX nor the web app, though. RX's plain arms (A, B, D) served
+v8. Arm H, which the score runs use and the web app's AI commentary runs on (`tools/serve`, rev.
+20), gives its writer `harness_guide_v4`, not the MCP guide. The lesson sets that name v8 are
+`lessons_v1` (`NOT_PROMOTED`, it runs only to reproduce its result) and `candidates_v1` (screening
+done 2026-11-06). No `APPROVED` or `PROMOTED` set uses the full guide, so none has to be written
+and approved again.
+
+**What.**
+- **Harness rev. 21** is rev. 20 with `harness_guide_v5`. Every revision table names 21 where it
+  names 20: messages, frames v7, tiers, tier-1 guide v5, the lean and short-handle steps,
+  completed cites, the writer, standing numbers, codes only.
+- `harness_guide_v5` is v4 with guide v9's additions, in code-citation words:
+  - citing is checked per sentence, and a sentence writing this or the best move cites `j…`;
+  - an engine line's rank and a mate's count are written by citing its `s…`, and a mate is `M3` or
+    `-M3`;
+  - on a refusal, add the value's code to that sentence's `cites` first, and remove the value only
+    when no code has it;
+  - the opening and earlier scenes are written in words where no cited source has the move.
+- **The plain arms** serve `commentary_ko_v9` (`tools/rx/run.py` `guide_of`). A run with
+  `--reproduce` serves v8, the guide `lessons_v1` was written for, so its result can still be
+  reproduced. A v8 set used on a new run is refused as before (`lessons.use_problems`).
+- `tools/serve` accepts `--harness-revision 21`. The defaults (`score`, `serve`) stay 20 until
+  rev. 21's score row.
+
+**Tests.** `test_rev20_codes.py`: rev. 21's info is rev. 20's but the guide, and v5 is v4 with the
+additions and three lines changed. `test_guidance.py`: the plain arms' guide, v8 to reproduce.
+`test_rx4.py`: the synthetic sets are written for v9, and the reproduced one for v8.
+
+## 2026-12-04 — rev. 21's score row; rev. 21 is the default (branch `agent/s3-counts`)
+
+**Score row** `rev21-guide5-claude`: `python -m tools.rx score run --harness-revision 21` on
+184800218248 and 185264271324 (`claude-haiku-5-5` on the Claude API, $0.123). Completion 6/6, M1b
+2.17, M2b 0.833, score 4.5, 46 sentences. On the same two games, rev. 20 was M1b 2.27, M2b 0.667,
+score 4.33 (`rev20-codes-claude`), and `agy-fixes-claude` was M1b 9.76, M2b 0.833, score 4.0. Its
+three wrong sentences are readings, none about a mate, a rank or an uncited move:
+- `29...a5` called a side attack;
+- the f6 rook called a defender of d8 it never defended;
+- the b2 pawn called backward after `14.bxc3` took it to c3.
+
+**Judging.** Judge v2 in fresh headless Claude Code sessions on the owner's login
+(`claude-opus-5-5`, the method of 2026-11-24). Part 1 passed its audit on the first judging. Part
+2's first two judgings failed theirs and were discarded before any join, their files moved out of
+the part:
+- the first wrote to its own scratchpad outside the part (`mkdir -p …/scratchpad`, then a file
+  there);
+- the second wrote `../show.py` in the bundle's directory and ran it.
+The third passed. Nothing outside the part was read in either failure.
+
+**Defaults.** `python -m tools.rx score run` and the web app (`tools/serve`,
+`DEFAULT_HARNESS_REVISION`) default to rev. 21; `--harness-revision 20` still runs rev. 20.
+
+**Tests.** `tests/server/test_serve_commentary.py`: the default is 21. In WSL with the change above:
+`tests/agent`, `tests/tools`, `tests/server`, `tests/viewer` and the boundary and definition tests
+pass, and so do `tests/reasoning`, `tests/facts` and `tests/results`. Two timing tests
+(`test_game_path.py::test_the_job_budget_holds`, `test_uci_adapter.py::test_no_readyok_and_no_bestmove_after_stop_raise`)
+failed while the score run loaded the machine and pass alone. Left out as on `main`: the digest
+golden and `test_calibrate_curve.py` (`zstd`).

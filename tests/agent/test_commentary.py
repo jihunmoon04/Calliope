@@ -93,6 +93,19 @@ def test_a_number_on_a_korean_counter_is_refused_with_a_hint() -> None:
     assert problems("엔진의 2순위 수다.") == []  # a cited number on a counter passes as before
 
 
+def test_a_pawn_push_with_a_check_mark_is_a_move() -> None:
+    """Review 2026-11-11 P4-7: `d7+` is a move, not a square, so a cited one passes; a bare `d7`
+    stays a square (AG7-D §5), and the mark must hold."""
+
+    a = Allowed()
+    a.add_move("d6d7", "4k3/8/3P4/8/8/8/8/4K3 w - - 0 1")  # 1.d7+
+    for token in ("d7+", "1.d7+", "d7", "1.d7", "d6"):
+        assert check_token(token, a) is None, (token, check_token(token, a))
+    assert check_token("d7#", a) is not None  # not a mate
+    assert check_token("e7+", a) == "the move 'e7+' is not a move of the cited propositions"
+    assert check_token("e7", a) == "the square 'e7' is not cited"
+
+
 def test_capture_check_and_mate_marks_must_hold() -> None:
     """Review B2: `x`, `+` and `#` claim a capture, a check, a mate; they must hold."""
 

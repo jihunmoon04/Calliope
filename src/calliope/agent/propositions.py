@@ -334,8 +334,11 @@ class Verifier:
             allowed.scores.add(score["cp"])
         else:
             allowed.mates.add(score["mate"])  # White's view, as the digest writes it
+            allowed.integers.add(abs(score["mate"]))  # "3수 만에 메이트" (change log 2026-12-04)
         if item.get("depth") is not None:
             allowed.integers.add(item["depth"])
+        if isinstance(item.get("rank"), int):  # the line's rank: "엔진의 2순위" (change log 2026-12-04)
+            allowed.integers.add(item["rank"])
         return {"line": p["line"], "move": move, "score": score, "depth": item.get("depth")}
 
     def _engine_line(self, p, allowed: Allowed) -> dict:
