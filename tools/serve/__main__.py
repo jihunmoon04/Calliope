@@ -32,8 +32,67 @@ from .commentary import (
     resolve_stockfish_path,
 )
 
-VIEWER = Path(__file__).resolve().parents[2] / "viewer"
+REPO = Path(__file__).resolve().parents[2]
+VIEWER = REPO / "viewer"
 DATA = Path.home() / ".local" / "share" / "calliope"
+# where a downloaded Stockfish is looked for, under the repository (UX-1): the folder the setup
+# used (`.venv/stockfish19/…`) and a `stockfish*` folder at the root
+STOCKFISH_GLOBS = (".venv/stockfish*/**/stockfish*", "stockfish*/**/stockfish*")
+
+
+def _engine_file(path: Path) -> bool:
+    if not path.is_file() or not path.name.lower().startswith("stockfish"):
+        return False
+    if os.name == "nt":
+        return path.suffix.lower() == ".exe"
+    return path.suffix == "" and os.access(path, os.X_OK)
+
+
+def find_stockfish(root: Path = REPO, environ: dict[str, str] | None = None) -> str | None:
+    """The engine binary: `CALLIOPE_STOCKFISH_PATH`, then `stockfish` on PATH, then a Stockfish
+    unpacked under the repository (`STOCKFISH_GLOBS`, first by name)."""
+
+    env = os.environ if environ is None else environ
+    named = (env.get("CALLIOPE_STOCKFISH_PATH") or "").strip()
+    if named:
+        return named
+    found = shutil.which("stockfish")
+    if found:
+        return found
+    for pattern in STOCKFISH_GLOBS:
+        for path in sorted(root.glob(pattern)):
+            if _engine_file(path):
+                return str(path)
+    return None
+
+
+def already_running(url: str, timeout: float = 1.0) -> bool:
+    """Whether a Calliope server already answers at `url` (its game listing)."""
+
+    import json
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(url + "api/games", timeout=timeout) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(body, dict) and isinstance(body.get("games"), list)
+
+
+def model_notice(model: str | None, environ: dict[str, str] | None = None) -> str | None:
+    """A warning when a Claude API key is set but the auto-detected model goes to OpenRouter
+    (the `anthropic` package is missing), so spending there is never a surprise."""
+
+    import importlib.util
+
+    env = os.environ if environ is None else environ
+    if not model or model.startswith("claude-") or not (env.get("ANTHROPIC_API_KEY") or "").strip():
+        return None
+    if importlib.util.find_spec("anthropic") is not None:
+        return None
+    return ("warning: ANTHROPIC_API_KEY is set but the `anthropic` package is missing, so AI "
+            f"commentary uses OpenRouter ({model}); install it with pip install -e \".[agent]\"")
 
 
 def _loopback(host: str) -> bool:
@@ -183,9 +242,15 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as error:
             print(f"error: cannot read env file {args.env_file}: {error}", file=sys.stderr)
             return 2
-    path = os.environ.get("CALLIOPE_STOCKFISH_PATH") or shutil.which("stockfish")
+    url = _browser_url(args.host, args.port)
+    if args.open and args.port and already_running(url):
+        print(f"Calliope is already running on {url}: opening it", file=sys.stderr)
+        _schedule_browser_open(url).join()
+        return 0
+    path = find_stockfish()
     if not path:
-        print("error: set CALLIOPE_STOCKFISH_PATH to the Stockfish 19 binary", file=sys.stderr)
+        print("error: Stockfish not found: set CALLIOPE_STOCKFISH_PATH to the Stockfish 19 binary, "
+              "or unpack Stockfish into a `stockfish` folder in the repository", file=sys.stderr)
         return 2
     path = resolve_stockfish_path(path)
     if not _loopback(args.host):
@@ -237,6 +302,9 @@ def main(argv: list[str] | None = None) -> int:
             f"stop threshold: ~${commentary_config.cost_limit:.2f})",
             file=sys.stderr,
         )
+        notice = model_notice(commentary_config.model)
+        if notice:
+            print(notice, file=sys.stderr)
     else:
         print(f"AI commentary: disabled ({commentary_config.reason})", file=sys.stderr)
     open_timer = _schedule_browser_open(url) if args.open else None

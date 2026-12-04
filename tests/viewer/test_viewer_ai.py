@@ -256,7 +256,8 @@ def test_sentences_and_tags(cases) -> None:
         '<span class="tag interp">해석</span><span class="tag agent">에이전트 탐색</span>' in html
     )
     assert (
-        '<span class="chip" data-p="p1">p1</span><span class="chip" data-p="p2">p2</span>' in html
+        '<span class="chip" data-p="p1" title="p1">p1</span>'
+        '<span class="chip" data-p="p2" title="p2">p2</span>' in html
     )
     assert '<span class="hint">문장 1</span>' in html and '<span class="hint">문장 2</span>' in html
     assert "확인된 명제 8개" in html and "검증" not in html
