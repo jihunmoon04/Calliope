@@ -66,6 +66,9 @@ PINNED = {
     # TB-D B3: the descriptions of `detail`, `ply`, `judge_move`, `facts` and `explore` no longer
     # point to the full view
     "agent_guidance_v15": "6b55e7158a65c3f698c445534d13cc43edcd624797f22db8396968950ccc37db",
+    # change log 2026-12-04: the guide (`commentary_ko_v9`) changed; the instructions, descriptions
+    # and searches this digest covers did not, so v16 pins the same digest
+    "agent_guidance_v16": "6b55e7158a65c3f698c445534d13cc43edcd624797f22db8396968950ccc37db",
 }
 SEARCH_REGISTRY = [
     {
@@ -172,7 +175,7 @@ def test_the_guides_are_listed_for_the_model_and_are_the_prompts_text(tmp_path) 
         assert (
             '{{"' not in body_text
         )  # no escaped brace is left: `.format` turned each into the one shown
-    assert read[COMMENTARY_GUIDE] == guide("commentary_ko_v8")
+    assert read[COMMENTARY_GUIDE] == guide("commentary_ko_v9")  # the default (change log 2026-12-04)
     assert (
         '{"id": "p1", "kind": "attack"' in read[COMMENTARY_GUIDE]
     )  # the escaped braces, as the prompt shows them
@@ -297,6 +300,24 @@ def test_a_one_word_query_answers_as_before() -> None:
     assert "proposition.judgement" in ids(find_definitions(query="best_move judgement", limit=1000))
 
 
+def test_the_guide_v9_is_v8_with_citing_per_sentence_and_the_opening(tmp_path) -> None:
+    """Change log 2026-12-04 (the agy diagnosis): v9 is v8 with three additions — citing is per
+    sentence, a refusal is met by citing before deleting, the opening without uncited moves. Every
+    other line is v8's; RX keeps v8 (its lesson sets name it), the MCP server serves v9."""
+
+    v8, v9 = text("commentary_ko_v8.md"), text("commentary_ko_v9.md")
+    assert v9.startswith("# Calliope 해설 작성 (prompt.commentary_ko_v9)")
+    for added in ("인용은 문장마다 검사합니다", "판정(j)을 인용합니다", "먼저 그 값을 가진 근거를",
+                  "그런 근거가 없을 때만 값을 빼고", "`game_overview`의 수에는 핸들이 없어"):  # fmt: skip
+        assert added in v9 and added not in v8, added
+    changed = set(v8.splitlines()[1:]) - set(v9.splitlines())
+    assert len(changed) == 2 and all("제출합니다" in s or "첫 장면" in s for s in changed)
+    assert guide("commentary_ko_v9")  # it formats: no single brace was added
+    from tools.rx.run import guide_of
+
+    assert guide_of("A") == "commentary_ko_v8"
+
+
 def test_an_unknown_kind_answers_with_the_kinds_there_are() -> None:
     unknown = find_definitions(kind="agent_definition")
     every = sorted({e["kind"] for e in find_definitions(limit=10_000)["definitions"]})
@@ -305,12 +326,14 @@ def test_an_unknown_kind_answers_with_the_kinds_there_are() -> None:
     assert "board" in every and "remark" in every  # AG8-D R8
     known = find_definitions(kind="proposition")
     assert known["total"] == 17 and "kinds" not in known  # ST-D §4.3: pawn, file
-    prompts = find_definitions(ids=["prompt.commentary_ko_v8", "prompt.commentary_ko_v7",
+    prompts = find_definitions(ids=["prompt.commentary_ko_v9", "prompt.commentary_ko_v8",
+                                    "prompt.commentary_ko_v7",
                                     "prompt.commentary_ko_v6",
                                     "prompt.commentary_ko_v5",
                                     "prompt.commentary_ko_v4", "prompt.commentary_ko_v3",
                                     "prompt.commentary_ko_v2", "prompt.commentary_ko_v1"])  # fmt: skip
-    assert [e["id"] for e in prompts["definitions"]] == ["prompt.commentary_ko_v8"]
+    assert [e["id"] for e in prompts["definitions"]] == ["prompt.commentary_ko_v8",
+                                                         "prompt.commentary_ko_v9"]  # v8: RX's
     assert prompts["missing"] == [
         "prompt.commentary_ko_v1",
         "prompt.commentary_ko_v2",
@@ -328,7 +351,7 @@ def test_an_unknown_kind_answers_with_the_kinds_there_are() -> None:
 
 def test_the_guidance_is_in_the_agent_build_and_pinned(tmp_path, monkeypatch) -> None:
     build = agent_build("r" * 64)
-    assert build["guidance"] == GUIDANCE_VERSION == "agent_guidance_v15"
+    assert build["guidance"] == GUIDANCE_VERSION == "agent_guidance_v16"
     assert set(build) == {
         "agent_definitions",
         "prompts",

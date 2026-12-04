@@ -67,8 +67,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--guide",
-        default="commentary_ko_v8",
-        choices=("commentary_ko_v8", "commentary_min_v1"),
+        default="commentary_ko_v9",
+        choices=("commentary_ko_v9", "commentary_ko_v8", "commentary_min_v1"),
         help="the commentary guide served (commentary_min_v1: RX's arm A-min only)",
     )
     parser.add_argument(

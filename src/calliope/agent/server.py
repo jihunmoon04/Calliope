@@ -73,6 +73,7 @@ definitions로 찾습니다. 프롬프트 calliope_commentary·calliope_check는
 인용한 근거의 값만 씁니다."""
 
 GUIDE_URIS = {
+    "commentary_ko_v9": "calliope://guides/commentary_ko",
     "commentary_ko_v8": "calliope://guides/commentary_ko",
     "check_ko_v1": "calliope://guides/check_ko",
 }
@@ -152,7 +153,8 @@ def app_page(viewer: Path) -> str | None:
     return page[:head] + APP_MARKER + "\n" + page[head:]
 
 
-GUIDES = ("commentary_ko_v8", "commentary_min_v1")  # RX1-D §6: the min guide for arm A-min only
+# RX1-D §6: the min guide for arm A-min only; v8 for RX, whose lesson sets name it
+GUIDES = ("commentary_ko_v9", "commentary_ko_v8", "commentary_min_v1")
 
 
 def _unrecorded(name: str, kind: str = "call"):
@@ -160,7 +162,7 @@ def _unrecorded(name: str, kind: str = "call"):
 
 
 def build_server(session: Session, page: str | None = None,
-                 guide_name: str = "commentary_ko_v8") -> MCPServer:  # fmt: skip
+                 guide_name: str = "commentary_ko_v9") -> MCPServer:  # fmt: skip
     """The session's server; `page` is the App page (`app_page`) or None for a plain `show_game`;
     `guide_name` the commentary guide served at its resource and prompt (RX1-D §6)."""
 
@@ -430,7 +432,7 @@ def build_server(session: Session, page: str | None = None,
         return text("check_ko_v1.md").format(game=game, ply=ply)
 
     # AG5-D §4: the method for the agent, rendered from the prompts' own files.
-    @server.resource(GUIDE_URIS["commentary_ko_v8"], name="commentary_guide", mime_type="text/markdown",
+    @server.resource(GUIDE_URIS["commentary_ko_v9"], name="commentary_guide", mime_type="text/markdown",
                      title="Calliope 해설 작성 지침",
                      description="How to reason about a move and write its commentary (Korean)",
                      annotations=Annotations(audience=["assistant"], priority=1.0))  # fmt: skip

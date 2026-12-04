@@ -16,7 +16,9 @@ FORMAT = "agent_definitions_v1"
 TOOLS_VERSION = "agent_tools_v11"  # the ledger names each piece's owner (change log 2026-11-10)
 # The guidance an agent reads (AG5-D §6): the server's instructions, the tool descriptions and what
 # `definitions` finds. A change to any of them is a new version (tests pin it).
-GUIDANCE_VERSION = "agent_guidance_v15"  # TB-D B3: tool descriptions without the full view
+# change log 2026-12-04: the guide `commentary_ko_v9` (citing per sentence, cite before deleting, the
+# opening without uncited moves); the descriptions and searches its digest covers are v15's
+GUIDANCE_VERSION = "agent_guidance_v16"
 KINDS = ("proposition", "use", "sentence_class", "token_rule", "identity", "check", "prompt",
          "tools", "budget", "board", "remark")  # fmt: skip
 
@@ -235,6 +237,16 @@ OTHERS = (
         "propositions; interpretation marked. The wording is not verified.",
         (),
         "AG-D §5.3",
+    ),
+    AgentDefinition(
+        "prompt.commentary_ko_v9",
+        "prompt",
+        "How to write the commentary (Korean): v8's, and citing is checked per sentence (the "
+        "commented or best move with the judgement j); on a refusal, cite the value's source "
+        "before deleting the value; the opening and earlier scenes without moves nothing cites "
+        "(`game_overview`'s moves have no handle). Served to MCP clients and the web app.",
+        (),
+        "agent change log 2026-12-04",
     ),
     AgentDefinition(
         "prompt.commentary_ko_v8",

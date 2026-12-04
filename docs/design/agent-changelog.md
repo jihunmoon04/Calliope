@@ -1497,3 +1497,31 @@ number is checked as a number; without a cited source, write it without digits (
 
 **Tests.** `test_commentary.py`: the four counter forms carry the hint, a bare number does not, a
 cited number on a counter passes.
+
+## 2026-12-04 — the guide `commentary_ko_v9`: citing per sentence, cite before deleting, the opening (branch `agent/signed-mate`)
+
+**Why.** The agy diagnosis (the entries above) showed three things the guide did not say.
+- Citing is checked per sentence. Most move and square refusals were values the agent had read,
+  including the commented move itself, written in a sentence that did not cite their source.
+- Refused values were deleted instead of cited: 45 of 93 (low) and 29 of 82 (medium) refused tokens
+  were gone from the next submission. Every commentary ended `SOURCE_VERIFIED`, with less in it.
+- v8 asks for the opening in the first scene. `game_overview`'s moves have no handle, so `1.e4`,
+  `2...d6` and `6.Bd3` were refused.
+
+**What.**
+- `commentary_ko_v9` is v8 with three additions in 「제출」:
+  - citing is checked per sentence, and a sentence that writes the commented or best move cites the
+    judgement (j);
+  - on a refusal, add the value's source to that sentence's `cites` first, and remove the value only
+    when no source has it;
+  - the opening and earlier scenes are written with move notation only where the sentence cites the
+    move, otherwise in words; `game_overview`'s moves cannot be cited.
+- The MCP server (`build_server`, `tools.mcp`) and the web app (`tools/serve/commentary.py`) serve
+  v9. RX stays on v8 (`tools/rx/run.py` `guide_of`): its lesson sets name v8 and would need to be
+  written and approved again (`tools/rx/lessons.py`).
+- `prompt.commentary_ko_v9` is in `agent_definitions_v1`; the build lists v9, v8 and `check_ko_v1`.
+  `agent_guidance_v16` pins v15's digest: the instructions, descriptions and searches it covers are
+  unchanged.
+
+**Tests.** `test_guidance.py`: v9 is v8 with the additions and no other line changed, the served
+guide is v9, RX's arm A keeps v8, `agent_guidance_v16`. `test_server.py`: the build's prompts.

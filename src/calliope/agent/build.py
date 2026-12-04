@@ -15,7 +15,8 @@ from .definitions import AGENT_DEFINITIONS, AGENT_DIGEST, GUIDANCE_VERSION, TOOL
 from .definitions import as_json as agent_json
 from .definitions import document as agent_document
 
-PROMPTS = ("commentary_ko_v8", "check_ko_v1")  # ST-D §5: v1–v7 kept as data, unserved
+# ST-D §5: v1–v7 kept as data, unserved; v8 still served to RX (its lesson sets name it)
+PROMPTS = ("commentary_ko_v9", "commentary_ko_v8", "check_ko_v1")
 
 
 def text(name: str) -> str:
