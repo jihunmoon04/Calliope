@@ -293,6 +293,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if commentary_config.enabled:
         commentary_jobs.start_worker()
+        jobs.on_done = server.analysis_done  # UX-4: a game posted with its commentary
     bound_port = server.server_address[1]
     url = _browser_url(args.host, bound_port)
     print(f"Calliope on {url} (data: {args.data})", file=sys.stderr)

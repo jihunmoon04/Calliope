@@ -11,6 +11,7 @@ import ipaddress
 import json
 import logging
 import re
+import threading
 from collections.abc import Iterable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -87,7 +88,96 @@ class Server(ThreadingHTTPServer):
             if norm:
                 trusted.add(norm)
         self.allowed_hosts = frozenset(trusted)
+        # UX-4: games whose AI commentary starts as soon as their analysis is done
+        self.auto_commentary: set[str] = set()
+        self._auto_lock = threading.Lock()
         super().__init__(address, Handler)
+
+    # -- AI commentary (AG3b; UX-4 starts it after the analysis) ------------------------------
+
+    def commentary_records(self, jid: str) -> tuple[list[dict], list[str], str]:
+        """The game's accepted commentaries (newest first), its played moves and its start."""
+
+        parsed = parse_game(self.jobs.pgn(jid))
+        store = CommentaryStore(self.jobs.data / "commentary")
+        return store.for_game(game_key(parsed.game)), list(parsed.uci), parsed.game.start_fen
+
+    def has_current_commentary(self, jid: str) -> bool:
+        """Whether a played ply of the game already has a commentary of its current analysis."""
+
+        try:
+            records, played, start_fen = self.commentary_records(jid)
+        except InputError:
+            return False
+        body = self.jobs.result(jid)
+        document = json.loads(body) if body is not None else None
+        plies = listing(records, played, document, start_fen)["plies"]
+        return any(entry.get("stale") is False for entries in plies.values() for entry in entries)
+
+    def start_commentary(self, jid: str) -> tuple[HTTPStatus, dict]:
+        """Queue the game's AI commentary: (code, status) or (code, {"error": …})."""
+
+        status = self.jobs.status(jid)
+        if status is None:
+            return HTTPStatus.NOT_FOUND, {"error": "no such game"}
+        if status["state"] != "done" or self.jobs.result(jid) is None:
+            return HTTPStatus.CONFLICT, {"error": "분석이 완료된 대국만 AI 해설을 생성할 수 있습니다."}
+        if not self.jobs.matches_current(jid):
+            return HTTPStatus.CONFLICT, {"error": "이 대국의 분석은 현재 엔진 또는 빌드 기준과 다릅니다. "
+                                                  "대국을 다시 분석한 뒤 AI 해설을 생성하세요."}  # fmt: skip
+        try:
+            parse_game(self.jobs.pgn(jid))
+        except InputError:
+            return HTTPStatus.CONFLICT, {"error": "the job's game cannot be read"}
+        cjobs = self.commentary_jobs
+        if cjobs is None:
+            return HTTPStatus.SERVICE_UNAVAILABLE, {"error": "AI 해설 생성기가 활성화되지 않았습니다."}
+        plies_info = status.get("plies") or {}
+        first, last = plies_info.get("first"), plies_info.get("last")
+        ply_range = (first, last) if isinstance(first, int) and isinstance(last, int) and first > 0 else None
+        try:
+            cstatus, active = cjobs.start(jid, self.jobs.pgn(jid), ply_range,
+                                          expected_env=self.jobs.environment_of(jid))  # fmt: skip
+        except (CommentaryUnavailable, QueueFull) as error:
+            return HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(error)}
+        return (HTTPStatus.OK if active else HTTPStatus.ACCEPTED), cstatus
+
+    def commentary_available(self) -> bool:
+        cjobs = self.commentary_jobs
+        return cjobs is not None and bool(cjobs.capabilities().get("available"))
+
+    def follow_with_commentary(self, jid: str, analysed: bool) -> str:
+        """UX-4: the AI commentary of a game posted with `commentary: true`. It starts now when
+        the analysis is done, else when it ends (`analysis_done`); a game that already has a
+        current commentary is not written again. The answer names what happened."""
+
+        if not self.commentary_available():
+            return "unavailable"
+        if not analysed:
+            with self._auto_lock:
+                self.auto_commentary.add(jid)
+            status = self.jobs.status(jid)  # it may have ended before the game was added
+            if status is not None and status["state"] == "done":
+                self.analysis_done(jid)
+            return "after_analysis"
+        if self.has_current_commentary(jid):
+            return "exists"
+        code, _ = self.start_commentary(jid)
+        return "started" if code in (HTTPStatus.OK, HTTPStatus.ACCEPTED) else "failed"
+
+    def analysis_done(self, jid: str) -> None:
+        """`Jobs.on_done`: start the commentary a finished game was posted with."""
+
+        with self._auto_lock:
+            if jid not in self.auto_commentary:
+                return
+            self.auto_commentary.discard(jid)
+        if self.has_current_commentary(jid):
+            return
+        code, body = self.start_commentary(jid)
+        if code not in (HTTPStatus.OK, HTTPStatus.ACCEPTED):
+            log.warning("AI commentary after the analysis of %s did not start: %s", jid,
+                        body.get("error"))  # fmt: skip
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -106,7 +196,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(HTTPStatus.NOT_FOUND, "the viewer page is missing")
             return self._send(HTTPStatus.OK, page, "text/html; charset=utf-8", "no-store")
         if path == "/api/games":
-            return self._json(HTTPStatus.OK, {"games": jobs.summaries()})
+            return self._json(HTTPStatus.OK, {"games": jobs.summaries(),  # UX-4: can it follow?
+                                              "commentary": self.server.commentary_available()})
         if match := GAME.match(path):
             status = jobs.status(match[1])
             if status is None:
@@ -155,12 +246,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._error(HTTPStatus.NOT_FOUND, "not found")
 
     def _commentary(self, jid: str) -> tuple[list[dict], list[str], str]:
-        """The game's accepted commentaries (newest first), its played moves and its start."""
-
-        jobs = self.server.jobs
-        parsed = parse_game(jobs.pgn(jid))
-        store = CommentaryStore(jobs.data / "commentary")
-        return store.for_game(game_key(parsed.game)), list(parsed.uci), parsed.game.start_fen
+        return self.server.commentary_records(jid)
 
     def _drain_unread_body(self) -> None:
         """Drain bounded unread request bytes before closing so Windows does not send TCP RST."""
@@ -263,6 +349,11 @@ class Handler(BaseHTTPRequestHandler):
             detail = body.get("detail", False)  # DF-D §4.3: each ply's `analysis`
             if not isinstance(detail, bool):
                 return self._error(HTTPStatus.BAD_REQUEST, "detail must be a boolean")
+            commentary = body.get("commentary", False)  # UX-4: the AI commentary to follow
+            if not isinstance(commentary, bool):
+                return self._error(HTTPStatus.BAD_REQUEST, "commentary must be a boolean")
+            if commentary and not self._trusted_host():  # it spends: as the commentary route
+                return self._error(HTTPStatus.FORBIDDEN, "untrusted Host header")
             try:  # RV-1 P3-2: a lone surrogate cannot be stored or hashed
                 body["pgn"].encode("utf-8")
                 (plies or "").encode("utf-8")
@@ -274,6 +365,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(HTTPStatus.BAD_REQUEST, str(error))
             except QueueFull as error:
                 return self._error(HTTPStatus.SERVICE_UNAVAILABLE, str(error))
+            if commentary:
+                status = status | {"commentary": self.server.follow_with_commentary(status["id"], done)}
             return self._json(HTTPStatus.OK if done else HTTPStatus.ACCEPTED, status)
         if match := COMMENTARY.match(path):
             if not self._trusted_host():
@@ -281,40 +374,8 @@ class Handler(BaseHTTPRequestHandler):
             body = self._read_json_object(allow_empty=True)
             if body is None:
                 return
-            jid = match[1]
-            status = self.server.jobs.status(jid)
-            if status is None:
-                return self._error(HTTPStatus.NOT_FOUND, "no such game")
-            if status["state"] != "done" or self.server.jobs.result(jid) is None:
-                return self._error(
-                    HTTPStatus.CONFLICT, "분석이 완료된 대국만 AI 해설을 생성할 수 있습니다."
-                )
-            if not self.server.jobs.matches_current(jid):
-                return self._error(
-                    HTTPStatus.CONFLICT,
-                    "이 대국의 분석은 현재 엔진 또는 빌드 기준과 다릅니다. 대국을 다시 분석한 뒤 AI 해설을 생성하세요.",
-                )
-            try:
-                parse_game(self.server.jobs.pgn(jid))
-            except InputError:
-                return self._error(HTTPStatus.CONFLICT, "the job's game cannot be read")
-            cjobs = self.server.commentary_jobs
-            if cjobs is None:
-                return self._error(
-                    HTTPStatus.SERVICE_UNAVAILABLE, "AI 해설 생성기가 활성화되지 않았습니다."
-                )
-            plies_info = status.get("plies") or {}
-            first = plies_info.get("first")
-            last = plies_info.get("last")
-            ply_range = (first, last) if isinstance(first, int) and isinstance(last, int) and first > 0 else None
-            job_env = self.server.jobs.environment_of(jid)
-            try:
-                cstatus, active = cjobs.start(
-                    jid, self.server.jobs.pgn(jid), ply_range, expected_env=job_env
-                )
-            except (CommentaryUnavailable, QueueFull) as error:
-                return self._error(HTTPStatus.SERVICE_UNAVAILABLE, str(error))
-            return self._json(HTTPStatus.OK if active else HTTPStatus.ACCEPTED, cstatus)
+            code, answer = self.server.start_commentary(match[1])
+            return self._json(code, answer)
         if match := COMMENTARY_CANCEL.match(path):
             if not self._trusted_host():
                 return self._error(HTTPStatus.FORBIDDEN, "untrusted Host header")

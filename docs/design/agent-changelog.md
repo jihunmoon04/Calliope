@@ -1282,3 +1282,39 @@ The per-move explanation is still English (`phrases_en_v1`); a Korean phrasebook
 `main` as well.
 
 **No score row.** No harness, tool, guide or model change: the commentary is the same.
+
+## 2026-12-04 — the AI commentary follows the analysis (branch `app/auto-commentary`)
+
+**Why.** The owner asked that a posted game get its AI commentary without a second click, and that
+the result page open before the commentary is written.
+
+**What (UX-4).**
+- `POST /api/games` takes `commentary: true` (a trusted Host only, as the commentary route).
+  - When the analysis is done, the commentary is queued at once.
+  - Otherwise the game waits in `Server.auto_commentary`. `Jobs.on_done`, called after each
+    finished analysis (wired by `tools.serve`), queues the commentary then. A game that finishes
+    before it is added is caught by a re-check.
+  - A game that already has a current commentary is not written again.
+  - The answer's `commentary` says what happened: `after_analysis`, `started`, `exists`,
+    `unavailable` or `failed`.
+- The commentary checks moved into `Server.start_commentary`, shared by the commentary route and
+  the follow-up. `GET /api/games` adds `commentary`: whether a generator is available.
+- **The page.**
+  - The analyse panel has 「분석이 끝나면 AI 해설도 바로 만들기」 (on by default, remembered per
+    browser; shown only when a generator is available). The import uses it as well.
+  - The progress screen says the commentary will follow.
+  - The result page opens when the analysis is done. The commentary arrives ply by ply as before,
+    now also in the key moments panel. The page moves to the first commentary until the reader
+    moves.
+
+**Parallel.** The commentary cannot run alongside the analysis of the same game: its moments are
+chosen from the finished grades, and its tools read the stored analysis. Inside a run the tier-2
+moments are sequential: each new conversation carries the earlier moments' summary (rev. 9).
+Running the moments or tier 1 in parallel would change the measured harness and need its own
+score row. Different games already queue behind one commentary worker.
+
+**Tests.** `tests/server/test_auto_commentary.py`. In WSL, `tests/server`, `tests/viewer`,
+`tests/tools/test_serve_start.py` and `tests/test_package_boundaries.py` pass: 231 passed,
+1 skipped. No real commentary run was made for this change (it would spend about $0.1).
+
+**No score row.** The harness is unchanged.

@@ -186,6 +186,8 @@ class Jobs:
         self.environment = environment(slot.port, self.profile)  # starts the engine (AS-D §5.2)
         self._thread: threading.Thread | None = None
         self._stopping = False
+        # called with a job's id once its analysis is done (UX-4: the AI commentary that follows)
+        self.on_done: Callable[[str], None] | None = None
 
     # -- start-up ---------------------------------------------------------------------------
 
@@ -473,6 +475,11 @@ class Jobs:
         with self.lock:
             job.state, job.current = "done", None
             job.done = job.last - job.first + 1
+        if self.on_done is not None:
+            try:
+                self.on_done(job.id)
+            except Exception:  # a follow-up never ends the worker
+                log.exception("the follow-up of job %s failed", job.id)
         return True
 
     def _check_environment(self, job: Job) -> None:

@@ -202,6 +202,8 @@ details.notation p { margin: 4px 0; line-height: 1.6; }
 #analyse .primary, #job .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 #analyse .error, #job .error { color: var(--blunder); font-weight: 600; }
 #analyse input#import-q { width: 24em; max-width: 100%; }
+#analyse label.auto-ai { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+#analyse label.auto-ai[hidden] { display: none; }
 #analyse .import { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 #analyse .import h3 { margin: 0; font-size: 14px; }
 #import-list { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -537,7 +539,8 @@ function serverClient(fetchFn) {
       `api/games/${encodeURIComponent(id)}/commentary/cancel`,
       runId ? { run_id: runId } : {},
     ),
-    post: (pgn, plies) => postJson("api/games", plies ? { pgn, plies } : { pgn }),
+    post: (pgn, plies, commentary) => postJson("api/games", Object.assign(plies ? { pgn, plies } : { pgn },
+                                                                          commentary ? { commentary: true } : {})),
   };
 }
 
@@ -1512,6 +1515,7 @@ if (typeof document !== "undefined") {
     }
     renderAi();
     markAiMoves();
+    renderKeys();
     return ok;
   }
 
@@ -1885,6 +1889,7 @@ if (typeof document !== "undefined") {
   const client = serverClient((url, init) => fetch(url, init));
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   let polling = 0;  // a newer job view stops an older poll
+  let followText = "";  // UX-4: the progress screen's line on the AI commentary that follows
 
   function setGameParam(id) {
     const url = new URL(location.href);
@@ -1892,7 +1897,12 @@ if (typeof document !== "undefined") {
     history.replaceState(null, "", url.search ? url.search : url.pathname);
   }
 
-  function showAnalysePanel(games) {
+  /** UX-4: whether a posted game's AI commentary follows its analysis (the reader's last choice). */
+  function autoAi() {
+    try { return localStorage.getItem("calliope-auto-ai") !== "off"; } catch (_) { return true; }
+  }
+
+  function showAnalysePanel(games, aiAvailable) {
     aiPolling += 1;
     aiPollingActive = false;
     aiLoad += 1;
@@ -1921,6 +1931,8 @@ if (typeof document !== "undefined") {
           <input type="text" id="plies" placeholder="수 범위 (예: 1-40)" inputmode="numeric">
           <button id="go" class="primary">분석 시작</button>
         </div>
+        <label class="auto-ai" ${aiAvailable ? "" : "hidden"}><input type="checkbox" id="auto-ai" ${autoAi() ? "checked" : ""}>
+          분석이 끝나면 AI 해설도 바로 만들기 <span class="hint">(대국당 약 $0.1, 5–8분. 분석 결과는 먼저 보입니다)</span></label>
         <div class="hint">비워 두면 모든 수를 분석합니다. 한 게임에 몇 분 걸리며, 이미 분석한 수는 바로 나옵니다.</div>
         <div id="post-error" class="error"></div>
         ${rows ? `<h2>지난 분석</h2><table id="games">${rows}</table>` : ""}
@@ -1933,6 +1945,9 @@ if (typeof document !== "undefined") {
       reader.readAsText(file);
     };
     $("go").onclick = submit;
+    $("auto-ai").onchange = (e) => {
+      try { localStorage.setItem("calliope-auto-ai", e.target.checked ? "on" : "off"); } catch (_) { /* no storage */ }
+    };
     $("import-go").onclick = importGames;
     $("import-q").onkeydown = (e) => { if (e.key === "Enter") importGames(); };
     document.querySelectorAll("#games tr.game").forEach((tr) => { tr.onclick = () => openJob(tr.dataset.id); });
@@ -1984,7 +1999,9 @@ if (typeof document !== "undefined") {
     $("go").disabled = true;
     $("post-error").textContent = "";
     try {
-      const r = await client.post(pgn, plies);
+      const box = $("auto-ai");
+      const follow = !!(box && !box.closest("label").hidden && box.checked);
+      const r = await client.post(pgn, plies, follow);
       if (!r.ok) throw new Error((r.body && r.body.error) || `요청이 거부되었습니다 (${r.status})`);
       openJob(r.body.id, r.body);
     } catch (err) {
@@ -1994,6 +2011,10 @@ if (typeof document !== "undefined") {
   }
 
   function renderJob(status) {
+    if (status.commentary) followText = {
+      after_analysis: "분석이 끝나면 AI 해설이 이어서 만들어집니다. 결과 화면은 해설을 기다리지 않고 먼저 열립니다.",
+      started: "AI 해설을 만들기 시작했습니다.", exists: "이 대국에는 이미 AI 해설이 있습니다.",
+    }[status.commentary] || "";
     const p = status.plies || {};
     const share = p.total ? (100 * p.done) / p.total : 0;
     const warnings = (status.warnings || []).map((w) => `<div class="warn">${esc(w)}</div>`).join("");
@@ -2003,11 +2024,13 @@ if (typeof document !== "undefined") {
         <div class="bar"><div style="width:${share.toFixed(1)}%"></div></div>
         <div id="job-text" class="${status.state === "failed" ? "error" : ""}">${esc(progressText(status))}</div>
         ${warnings}
+        ${followText ? `<div class="hint">${esc(followText)}</div>` : ""}
         <div><a class="button" href="./">새 분석</a></div>
       </section>`;
   }
 
   async function openJob(id, first) {
+    if (!first) followText = "";
     const mine = ++polling;
     setGameParam(id);
     $("new").hidden = false;
@@ -2118,7 +2141,7 @@ if (typeof document !== "undefined") {
   } else if (game) {
     openJob(game);
   } else if (location.protocol.startsWith("http")) {
-    client.list().then((r) => { if (r.ok && r.body && Array.isArray(r.body.games)) showAnalysePanel(r.body.games); })
+    client.list().then((r) => { if (r.ok && r.body && Array.isArray(r.body.games)) showAnalysePanel(r.body.games, r.body.commentary === true); })
       .catch(() => { /* a static server without the API: the page stays as it is */ });
   }
 }
