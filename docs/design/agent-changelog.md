@@ -1647,3 +1647,33 @@ and approved again.
 **Tests.** `test_rev20_codes.py`: rev. 21's info is rev. 20's but the guide, and v5 is v4 with the
 additions and three lines changed. `test_guidance.py`: the plain arms' guide, v8 to reproduce.
 `test_rx4.py`: the synthetic sets are written for v9, and the reproduced one for v8.
+
+## 2026-12-04 — rev. 21's score row; rev. 21 is the default (branch `agent/s3-counts`)
+
+**Score row** `rev21-guide5-claude`: `python -m tools.rx score run --harness-revision 21` on
+184800218248 and 185264271324 (`claude-haiku-5-5` on the Claude API, $0.123). Completion 6/6, M1b
+2.17, M2b 0.833, score 4.5, 46 sentences. On the same two games, rev. 20 was M1b 2.27, M2b 0.667,
+score 4.33 (`rev20-codes-claude`), and `agy-fixes-claude` was M1b 9.76, M2b 0.833, score 4.0. Its
+three wrong sentences are readings, none about a mate, a rank or an uncited move:
+- `29...a5` called a side attack;
+- the f6 rook called a defender of d8 it never defended;
+- the b2 pawn called backward after `14.bxc3` took it to c3.
+
+**Judging.** Judge v2 in fresh headless Claude Code sessions on the owner's login
+(`claude-opus-5-5`, the method of 2026-11-24). Part 1 passed its audit on the first judging. Part
+2's first two judgings failed theirs and were discarded before any join, their files moved out of
+the part:
+- the first wrote to its own scratchpad outside the part (`mkdir -p …/scratchpad`, then a file
+  there);
+- the second wrote `../show.py` in the bundle's directory and ran it.
+The third passed. Nothing outside the part was read in either failure.
+
+**Defaults.** `python -m tools.rx score run` and the web app (`tools/serve`,
+`DEFAULT_HARNESS_REVISION`) default to rev. 21; `--harness-revision 20` still runs rev. 20.
+
+**Tests.** `tests/server/test_serve_commentary.py`: the default is 21. In WSL with the change above:
+`tests/agent`, `tests/tools`, `tests/server`, `tests/viewer` and the boundary and definition tests
+pass, and so do `tests/reasoning`, `tests/facts` and `tests/results`. Two timing tests
+(`test_game_path.py::test_the_job_budget_holds`, `test_uci_adapter.py::test_no_readyok_and_no_bestmove_after_stop_raise`)
+failed while the score run loaded the machine and pass alone. Left out as on `main`: the digest
+golden and `test_calibrate_curve.py` (`zstd`).
