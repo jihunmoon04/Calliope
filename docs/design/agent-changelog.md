@@ -1553,3 +1553,42 @@ With the three entries above, in WSL: `tests/agent`, `tests/tools`, `tests/serve
 `tests/test_package_boundaries.py`, `tests/test_definitions.py` 1144 passed, 107 skipped;
 `tests/reasoning`, `tests/facts`, `tests/results` 1071 passed, 44 skipped. Left out as on `main` in
 this environment: the digest golden and `test_calibrate_curve.py`.
+
+## 2026-12-04 — the four changes above, measured (branch `agent/signed-mate`)
+
+**agy, the same 32 runs again** (16 games × Gemini 4 Hydrogen low and medium, MCP only, RX's task
+with the fixed moments; before → after, low / medium):
+
+| | before | after |
+| --- | --- | --- |
+| items refused | 26 % / 24 % | 28 % / 25 % |
+| refused tokens deleted on resubmission | 45 of 93 / 29 of 82 | 31 of 90 / 17 of 91 |
+| refused tokens kept with more cites | 24 / 24 | 50 / 41 |
+| refusals of a signed mate (`-M3`) | 7 / 11 | 0 / 0 |
+| refused opening moves (move 8 or earlier) | 5 / 8 | 1 / 0 |
+| required moments never accepted | 1 / 1 | 0 / 0 |
+| refused items never resubmitted | 3 / 2 | 0 / 0 |
+| calls refused by schema validation (`items: [null, …]`, `[true, …]`) | 6 in 5 runs / 5 in 5 | 10 in 4 / 7 in 3 |
+
+- The mate fix and guide v9 did what they were for. Signed mates pass, opening moves are no longer
+  written uncited, and refusals are met by citing more than before: deletion fell from 48 % to 34 %
+  (low) and from 35 % to 19 % (medium).
+- The refusal rate did not fall. The counter hint (`hint`) comes with a refusal, so it cannot prevent
+  the first one; number refusals stayed (15 → 13, 26 → 34).
+- The typed schema did not help agy. agy calls MCP tools through its own `call_mcp_tool`, whose
+  `Arguments` is a free object, and it kept sending `null` and `true` for items and agent. The
+  schema stays: it is what a client that binds MCP schemas natively sees, and RX's harness already
+  types the same shapes.
+- Examples of violations are capped at 40 a run, so the violation counts are lower bounds.
+
+**Score row** `agy-fixes-claude`. `python -m tools.rx score run` on 184800218248 and 185264271324
+(harness rev. 20, `claude-haiku-5-5` on the Claude API, $0.138). Judged by judge v2 in two fresh
+headless Claude Code sessions on the owner's login (`claude-opus-5-5`, the method of 2026-11-24);
+both audits passed on the first judging. Completion 6/6, M1b 9.76, M2b 0.833, score 4.0, 41
+sentences (`rev20-codes-claude` on the same two games: M1b 2.27, M2b 0.667, score 4.33, 44
+sentences).
+- The four wrong sentences are about material and attacks: material compared at the wrong point,
+  an attack that already stood written as new, the side of a double attack, a pawn's state placed
+  in the wrong line. None writes a mate or a counter word.
+- Under the harness the writer gets guide v8 and the harness's own schema, so only the S3 changes
+  reach it. The difference is within two games' spread (rev. 20 on 24 moments: M1b 4.57).
