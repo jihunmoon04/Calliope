@@ -298,6 +298,24 @@ def check_token(token: str, allowed: Allowed) -> str | None:
     return f"{token!r} is neither a move, a score, a mate, a square nor a cited number"
 
 
+# A number on a Korean counter (`1순위`, `7랭크`, `2번째`, `3수`): the agy diagnosis
+# (2026-12-04) saw agents learn by trial that S3 reads it as a number. The rule is unchanged;
+# the refusal says so in `hint`.
+_COUNTER = "순위|랭크|번째|위|수|줄"
+COUNTED_HINT = (
+    "숫자가 순위·랭크·번째·수 같은 말에 붙어 있어도 숫자로 검사합니다. 인용한 명제에 없는 숫자라면 "
+    "숫자 없이 쓰세요: 1순위 → 최선수, 7랭크 → 일곱째 줄, 2번째 후보 → 두 번째 후보. "
+    "메이트까지의 수는 메이트를 인용하고 M3처럼 씁니다."
+)
+
+
+def _counted(text: str, token: str) -> bool:
+    """The number `token` stands on a Korean counter word in `text`."""
+
+    pattern = rf"(?<![\w.+\-]){re.escape(token)}\s?(?:{_COUNTER})"
+    return re.search(pattern, normalized(text)) is not None
+
+
 def _hangul(text: str) -> bool:
     return any("\uac00" <= ch <= "\ud7a3" for ch in text)
 
@@ -391,7 +409,10 @@ def check_sentences(language: str, sentences, allowed: dict[str, Allowed],
         for token in tokens(text):
             problem = check_token(token, merged)
             if problem is not None:
-                problems.append(where | {"rule": "S3", "token": token, "problem": problem})
+                problem = where | {"rule": "S3", "token": token, "problem": problem}
+                if problem["problem"].startswith("the number ") and _counted(text, token):
+                    problem["hint"] = COUNTED_HINT
+                problems.append(problem)
         if language == "ko" and text.strip() and not _hangul(text):  # S8 (AG8-D §6.3)
             problems.append(where | {"rule": "S8", "problem": "a sentence of a ko commentary "
                                      "is written in Korean"})  # fmt: skip

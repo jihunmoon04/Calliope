@@ -1483,3 +1483,17 @@ In WSL, `tests/agent`, `tests/tools`, `tests/test_package_boundaries.py` and
 `main` in this environment too (the Linux engine build, `zstd` missing).
 
 **Score row.** Pending: `python -m tools.rx score run` needs the owner's approval for its API cost.
+
+## 2026-12-04 — a number on a Korean counter: the refusal says how to write it (branch `agent/signed-mate`)
+
+**Why.** In the agy diagnosis (the entry above), `1순위`, `7랭크` and `3수` were S3 number
+violations 33 times out of 41; Haiku 5.5 (arm A) had `1` refused 157 times or more. The refusal
+named the digit only, and the agents found "최선수" by trial, a round trip each.
+
+**What.** The rule is unchanged. A number violation whose token stands on a Korean counter word
+(`순위`, `랭크`, `번째`, `위`, `수`, `줄`) carries `hint` (`sentences.COUNTED_HINT`, Korean): such a
+number is checked as a number; without a cited source, write it without digits (1순위 → 최선수,
+7랭크 → 일곱째 줄, 2번째 후보 → 두 번째 후보), and a mate's count as a cited mate (`M3`).
+
+**Tests.** `test_commentary.py`: the four counter forms carry the hint, a bare number does not, a
+cited number on a counter passes.

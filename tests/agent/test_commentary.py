@@ -71,6 +71,28 @@ def test_blacks_mate_is_written_as_the_digest_writes_it() -> None:
     assert ok == []
 
 
+def test_a_number_on_a_korean_counter_is_refused_with_a_hint() -> None:
+    """`1순위`, `7랭크`, `3수 만에` are numbers to S3 (unchanged); their refusal carries a hint
+    on writing them without digits (agy diagnosis, 2026-12-04). A bare number has none."""
+
+    from calliope.agent.sentences import COUNTED_HINT
+
+    a = Allowed()
+    a.integers.add(2)
+    problems = lambda text: check_sentences(
+        "ko", [{"text": text, "class": "sourced", "cites": ["p"]}], {"p": a}
+    )
+    for text, token in (("엔진의 1순위는 다른 수였고 2점을 잃었다.", "1"),
+                        ("룩이 7랭크로 들어가 2점을 얻는다.", "7"),
+                        ("백은 3수 만에 이기고 2점을 얻는다.", "3"),
+                        ("2번째 후보도 3 번째 후보도 2점이다.", "3")):  # fmt: skip
+        found = problems(text)
+        assert [(v["token"], v.get("hint")) for v in found] == [(token, COUNTED_HINT)], found
+    plain = problems("백은 5점을 얻고 2점을 잃었다.")
+    assert [(v["token"], "hint" in v) for v in plain] == [("5", False)]
+    assert problems("엔진의 2순위 수다.") == []  # a cited number on a counter passes as before
+
+
 def test_capture_check_and_mate_marks_must_hold() -> None:
     """Review B2: `x`, `+` and `#` claim a capture, a check, a mate; they must hold."""
 
