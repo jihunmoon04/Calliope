@@ -40,6 +40,20 @@ def test_a_move_in_words(out) -> None:
     ]
 
 
+def test_the_engines_verdict_in_korean_and_the_players_errors(out) -> None:
+    # the badge names the grade; only a label's meaning is said again in words
+    assert out["verdicts"] == [
+        "",
+        "결정적인 순간에 찾은 좋은 수입니다.",
+        "상대의 실수를 응징할 기회를 놓쳤습니다.",
+        "",
+        "",
+    ]
+    assert [(c["sym"], c["n"]) for c in out["counts"]] == [("??", 1), ("?", 0), ("?!", 2)]
+    # the labels and the undecided only when they occurred
+    assert [(c["sym"], c["n"]) for c in out["countsAll"]] == [("??", 0), ("?", 1), ("?!", 0), ("!!", 1), ("…", 2)]
+
+
 def test_which_of_two_pieces_moved(out) -> None:
     assert out["sanFrom"] == ["백 a파일 룩이 c1로 이동", "흑 1랭크 룩이 e2로 이동", "백 h4 퀸이 e1로 이동"]
 

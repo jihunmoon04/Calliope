@@ -1382,3 +1382,74 @@ progress line is now `3.Bb5`. In WSL, `tests/viewer`, `tests/server`,
 
 In WSL, `tests/viewer`, `tests/server`, `tests/tools/test_serve_start.py` and
 `tests/test_package_boundaries.py` pass: 233 passed, 1 skipped.
+
+## 2026-12-04 — one screen on a computer: board, commentary, move list (branch `app/desktop-layout`)
+
+**Why.** At 1440×900 the result page needed scrolling: the move list, the grade table and the
+settings sat under a long AI commentary. The owner chose a layout that fits one screen, with the
+engine's commentary and the AI commentary in one card.
+
+**What (UX-6).**
+- **Layout (861 px and wider).** The page is one screen, with no page scroll.
+  - At 1280 px and wider there are three columns: the board column (board, players, controls,
+    a thin graph), the commentary column (key moments, then one card that scrolls) and the move
+    list (250 px, scrolling on its own).
+  - From 861 to 1279 px the move list sits under the commentary.
+  - The board follows the height: `min(720px, 100vh − 320px)`.
+  - The phone layout is unchanged.
+- **One card.** Its head is the engine's verdict: the move, the grade badge, the move in words and
+  played / best. Then comes a Korean sentence from the grade and label (`plyKo`). The English
+  explanation is folded under 「엔진 설명 (영어)」. The AI commentary follows, with its 「해석」
+  marks, so facts and reading stay apart.
+- **Removed or moved.**
+  - The grade-count table is gone: each player's bar shows ?? / ? / ?! (`errorCounts`).
+  - Its legend and the notation guide moved to 「?」 in the header, a popover.
+  - The rule-based 「근거 주장」 list (template names) is gone.
+  - The AI note is only the 「출처 확인」 badge's tooltip and in 「?」.
+  - Citation chips and the proposition list hide behind 「근거 보기」. A sentence still previews
+    on the board what it cites (hover; a click pins it).
+  - The settings are a small fold under the move list.
+  - The underline hint is the underlines' tooltip.
+- **Graph.** Round marks are HTML over the stretched drawing, with 「백 우세 ↑ / 흑 우세 ↓」 and a
+  move and evaluation readout on hover.
+- **`?ply=N`** opens a game at a move.
+
+**Not done.** A Korean phrasebook for the per-move explanation, and SVG pieces.
+
+**Tests.** `test_viewer_ux.py` adds `plyKo` and `errorCounts`. In WSL, `tests/viewer`,
+`tests/server`, `tests/tools/test_serve_start.py` and `tests/test_package_boundaries.py` pass:
+234 passed, 1 skipped. Checked in Chrome at 1920×1080, 1440×900 and 1100×800, and at 390 px.
+
+**No score row.** The commentary is unchanged.
+
+**After the Claude review (same branch).** A Claude worker tested 13 viewports in light and dark
+against the previous viewer. It found 6 bugs, 6 clear improvements and 3 owner decisions (report:
+`%TEMP%/claude-qa/REPORT.md`). Fixed:
+- **Board size.** The board is bounded by the width as well, so the commentary column keeps at
+  least 360 px: it had shrunk to 140 px at 900×1000.
+- **Height budget.** It is 342 px, so the graph's bottom is no longer cut.
+- **Key moments.** They are no longer cut to two rows, which had hidden 26.Kd2 ??.
+- **Graph.** The side labels sit on a chip and both read. The hover readout is an HTML box with a
+  pointer line instead of the slow native tooltip.
+- **Phone.** The players' error counts take their own line again; the bar had broken.
+- **`?ply`.** An out-of-range value is clamped to the game.
+- **Repeated text.** The Korean verdict says only a label's meaning; the badge already names the
+  grade.
+- **Start position.** Its hint describes sentence hover and pin, and a previewing sentence has a
+  tooltip.
+- **English fold.** It keeps its state across moves.
+- **「?」.** It closes on Esc, sits under the phone's header, and lists 「… 판정 보류」 again.
+- **「근거 보기」.** It appears only on a move with an AI commentary.
+- **Two columns.** The move list is `minmax(190px, 30%)` tall.
+`tests/viewer` passes: 36 passed.
+
+**The review's three decisions (owner, 2026-12-04).**
+- **The AI's verdict sentence is dimmed.** The first sentence that cites the engine's judgement
+  repeats the card's head. It shows smaller and muted (`.sent.echo`), with a tooltip saying so. The
+  commentary itself is unchanged.
+- **The players' bars list the labels that occurred.** After ?? / ? / ?! they show the labels
+  that occurred (!! ! ✗ □) and the undecided (…), each only when it is above 0 (`errorCounts`).
+- **A sentence previews all it cites.** Hovering a sentence shows the frames of every proposition
+  it cites, one after another; once pinned, ◀ ▶ steps through them.
+`tests/viewer`, `tests/server`, `tests/tools/test_serve_start.py` and
+`tests/test_package_boundaries.py` pass: 234 passed, 1 skipped.
