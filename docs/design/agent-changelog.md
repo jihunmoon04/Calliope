@@ -1592,3 +1592,27 @@ sentences).
   in the wrong line. None writes a mate or a counter word.
 - Under the harness the writer gets guide v8 and the harness's own schema, so only the S3 changes
   reach it. The difference is within two games' spread (rev. 20 on 24 moments: M1b 4.57).
+
+## 2026-12-04 — S3: an engine line's rank and a mate's count; `d6+` is a move (branch `agent/s3-counts`)
+
+**Why.** After the counter hint, the agy rerun still had as many number refusals (15 → 13, 26 →
+34): the hint comes with a refusal. Most were `1순위`, `2순위` (an engine line's rank) and `3수`
+(a mate's count). Both are facts of the cited line, but S3 had no integer for them. Separately, a
+bare pawn push with a check mark (`g3+`, `d6+`) was read as a square and refused even when cited;
+review 2026-11-11 P4-7 had found it. MCP design §5.3 rule 1 makes only a bare `[a-h][1-8]` a
+square.
+
+**What.**
+- A cited `engine_score` allows its line's `rank` and, when its score is a mate, the mate's count
+  as integers (`propositions._engine_score`). So `엔진의 2순위` and `3수 만에 메이트` pass when that
+  line is cited. A judgement (j) alone does not give them: it is cited in nearly every sentence, so
+  that would allow a bare `1` anywhere.
+- A pawn push with `+` or `#` is a move (`sentences._PAWN_PUSH` is `[a-h][1-8]`). It must be a
+  cited move whose mark holds, and an uncited one is refused as a move, not as a square. A bare
+  `d6` is still a square (AG7-D §5). The `17. ... Ra3` half of P4-7 stays with P4-4.
+- The counter hint says the line (s) or the mate can be cited for these numbers.
+- `token_rule.move` and `token_rule.integer` say so.
+
+**Tests.** `test_propositions.py`: a cited line's rank and mate count pass, another number does
+not, and a line without a mate gives no count. `test_commentary.py`: `d7+` and `1.d7+` cited pass,
+`d7#` (not a mate) and an uncited `e7+` are refused, a bare `e7` is a square.

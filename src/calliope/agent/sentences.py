@@ -31,7 +31,9 @@ _SCORE = re.compile(r"[+\-−]?\d+\.\d{1,2}")
 _MATE = re.compile(r"([+\-−]?)(?:M|#)(\d+)")
 _SQUARE = re.compile(r"[a-h][1-8]")
 _INTEGER = re.compile(r"[+\-−]?\d+")
-_PAWN_PUSH = re.compile(r"[a-h][1-8][+#]?")
+# a bare pawn push read as a square (AG-D §5.3 rule 1: `[a-h][1-8]`); with `+` or `#` it is a move
+# (review 2026-11-11 P4-7, change log 2026-12-04)
+_PAWN_PUSH = re.compile(r"[a-h][1-8]")
 _CASTLING = re.compile(r"O-O(-O)?[+#]?")
 _MINUS = "\u2212\ufe63\uff0d"  # minus signs; every dash (category Pd) is read as one too
 # RV-1 P4-1: symbols drawn as a minus (˗ ➖ ∓ ⁃ ⎯ ⏤, box-drawing horizontals) are read as one,
@@ -271,7 +273,8 @@ def check_token(token: str, allowed: Allowed) -> str | None:
     move = _MOVE.fullmatch(token)
     if move:
         number, dots, san = move[1], move[2] or move[3], move[4]
-        # a bare pawn push is a square only with neither a number nor dots (AG7-D §5)
+        # a bare pawn push is a square only with neither a number nor dots (AG7-D §5) nor a check
+        # or mate mark (`d6+` is a move)
         if not (number is None and dots is None and _PAWN_PUSH.fullmatch(san)):
             if _move_ok(number, dots, san, allowed):
                 return None
@@ -303,9 +306,9 @@ def check_token(token: str, allowed: Allowed) -> str | None:
 # the refusal says so in `hint`.
 _COUNTER = "순위|랭크|번째|위|수|줄"
 COUNTED_HINT = (
-    "숫자가 순위·랭크·번째·수 같은 말에 붙어 있어도 숫자로 검사합니다. 인용한 명제에 없는 숫자라면 "
-    "숫자 없이 쓰세요: 1순위 → 최선수, 7랭크 → 일곱째 줄, 2번째 후보 → 두 번째 후보. "
-    "메이트까지의 수는 메이트를 인용하고 M3처럼 씁니다."
+    "숫자가 순위·랭크·번째·수 같은 말에 붙어 있어도 숫자로 검사합니다. 엔진 라인의 순위는 그 라인(s)을, "
+    "메이트까지의 수는 그 메이트를 인용하면 쓸 수 있습니다. 근거가 없으면 숫자 없이 쓰세요: "
+    "1순위 → 최선수, 7랭크 → 일곱째 줄, 2번째 후보 → 두 번째 후보."
 )
 
 

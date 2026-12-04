@@ -191,7 +191,8 @@ _TOKEN_RULES = {
     "move": (
         "(\\d+(\\.|\\.\\.\\.) ?|\\.\\.\\.)?(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|"
         "[a-h]x[a-h][1-8](=[QRBN])?|[a-h][1-8]=[QRBN]|[a-h][1-8])[+#]?; a bare pawn push only "
-        "with a move number or `...`; a move of a cited proposition, SAN at its "
+        "with a move number, `...`, `+` or `#` (else a square); a move of a cited proposition, "
+        "SAN at its "
         "position, the move number (when written) its fullmove number, `...` exactly for Black "
         "with or without a number (`.` only after one); `x` exactly for a capture, `+` only for "
         "a check that is not mate, `#` only for mate (AM2, AG7-D §5)."
@@ -210,8 +211,9 @@ _TOKEN_RULES = {
         "move."
     ),
     "integer": (
-        "[+\\-−]?\\d+: an integer field of a cited proposition; a signed integer equals a signed "
-        "field, an unsigned one may equal a field's absolute value."
+        "[+\\-−]?\\d+: an integer field of a cited proposition (an engine_score also gives its "
+        "line's rank and its mate's count); a signed integer equals a signed field, an unsigned "
+        "one may equal a field's absolute value."
     ),
     "violation": "Any other token containing a digit, e.g. 0-0, Stockfish16, 0.385, Ne9.",
 }

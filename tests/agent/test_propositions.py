@@ -197,6 +197,32 @@ def test_an_engine_scores_mate_is_allowed_with_its_side(s, monkeypatch) -> None:
     assert check_token("+M1", allowed) is not None
 
 
+def test_an_engine_score_gives_its_lines_rank_and_its_mates_count(s, monkeypatch) -> None:
+    """Change log 2026-12-04: "엔진의 4순위", "3수 만에 메이트" are numbers of a cited
+    engine_score — its line's rank and its mate's count; another number is still refused."""
+
+    from types import SimpleNamespace
+
+    from calliope.agent.sentences import check_sentences
+
+    fools = "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2"
+    verifier = Verifier(s, s.game(G1))
+    item = {"rank": 4, "move": {"uci": "d8h4"}, "score": {"mate": -3}, "depth": 12}
+    line = SimpleNamespace(item=item, address={"fen": fools})
+    monkeypatch.setattr(verifier, "_search_line", lambda p, field="line": (line, ()))
+    _, allowed = verifier.verify({"id": "p", "kind": "engine_score", "line": "s1.x",
+                                  "move": "Qh4#", "score": {"mate": -3}})  # fmt: skip
+    problems = lambda text: check_sentences(
+        "ko", [{"text": text, "class": "sourced", "cites": ["p"]}], {"p": allowed}
+    )
+    assert problems("엔진의 4순위인 Qh4#는 3수 만에 메이트한다(-M3).") == []
+    assert [v["token"] for v in problems("엔진의 1순위다.")] == ["1"]
+    item["score"] = {"cp": 40}  # a line without a mate gives no count
+    _, allowed = verifier.verify({"id": "p", "kind": "engine_score", "line": "s1.x",
+                                  "move": "Qh4", "score": {"cp": 40}})  # fmt: skip
+    assert [v["token"] for v in problems("엔진의 4순위다. 3수 만에 끝난다.")] == ["3"]
+
+
 def test_material_and_explored_lines(s) -> None:
     x = s.explore(G1, {"ply": 4, "at": "after"}, ["Nc3", "Nxd5", "Nxd5", "Qxd5"])
     p = {"kind": "material", "line": x["ref"], "from": 0, "to": 3, "side": "white", "balance": 2}
