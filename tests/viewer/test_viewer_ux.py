@@ -50,6 +50,8 @@ def test_the_engines_verdict_in_korean_and_the_players_errors(out) -> None:
         "",
     ]
     assert [(c["sym"], c["n"]) for c in out["counts"]] == [("??", 1), ("?", 0), ("?!", 2)]
+    # the labels and the undecided only when they occurred
+    assert [(c["sym"], c["n"]) for c in out["countsAll"]] == [("??", 0), ("?", 1), ("?!", 0), ("!!", 1), ("…", 2)]
 
 
 def test_which_of_two_pieces_moved(out) -> None:

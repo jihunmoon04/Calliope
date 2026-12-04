@@ -121,6 +121,7 @@ main {
 .players .errs { font-size: 12px; color: var(--muted); margin-left: 8px; white-space: nowrap; }
 .players .errs b { font-weight: 700; }
 .engine-ko { margin: 6px 0 2px; font-size: 15px; }
+#ai .ai-sentences .sent.echo { color: var(--muted); font-size: 13px; }
 details.engine-en { margin-top: 6px; font-size: 13px; }
 details.engine-en > summary { cursor: pointer; color: var(--muted); }
 details.engine-en #text { font-size: 14px; }
@@ -436,10 +437,17 @@ function plyKo(p) {
   return (p.label && LABEL_SENTENCE[p.label.kind]) || "";
 }
 
-/** A player's bar counts (UX-6): blunders, mistakes and inaccuracies from the document's summary. */
+/** A player's bar counts (UX-6): blunders, mistakes and inaccuracies always; then the labels
+ *  (!! ! ✗ □) and the undecided (…) only when they occurred (owner, 2026-12-04). */
 function errorCounts(summary, side) {
-  const g = (summary && summary[side] && summary[side].grades) || {};
-  return [["blunder", "??"], ["mistake", "?"], ["inaccuracy", "?!"]].map(([k, sym]) => ({ kind: k, sym, n: g[k] || 0 }));
+  const s = (summary && summary[side]) || {};
+  const g = s.grades || {}, l = s.labels || {};
+  const out = [["blunder", "??"], ["mistake", "?"], ["inaccuracy", "?!"]].map(([k, sym]) => ({ kind: k, sym, n: g[k] || 0 }));
+  for (const [k, sym] of [["brilliant", "!!"], ["great", "!"], ["miss", "✗"], ["forced", "□"]]) {
+    if (l[k]) out.push({ kind: k, sym, n: l[k] });
+  }
+  if (s.inconclusive) out.push({ kind: "forced", sym: "…", n: s.inconclusive });
+  return out;
 }
 
 const KEY_GRADES = ["blunder", "mistake"];
@@ -1369,7 +1377,7 @@ if (typeof document !== "undefined") {
       `<span class="name">${esc(h[side] || (side === "white" ? "백" : "흑"))}</span>` +
       (h[side + "_rating"] ? `<span class="rating">(${h[side + "_rating"]})</span>` : "") + "</div>";
     const [top, bottom] = state.flipped ? ["white", "black"] : ["black", "white"];
-    const errs = (side) => `<span class="errs" title="블런더 · 실수 · 부정확">` + errorCounts(state.doc.summary, side)
+    const errs = (side) => `<span class="errs" title="블런더 · 실수 · 부정확 (그 밖의 기호는 「?」)">` + errorCounts(state.doc.summary, side)
       .map((c) => `<b style="color:var(--${c.kind})">${c.sym}</b> ${c.n}`).join(" · ") + "</span>";
     $("top").innerHTML = one(top) + errs(top) + `<span class="hint" style="margin-left:auto">${esc(h.result || "")}</span>`;
     $("bottom").innerHTML = one(bottom) + errs(bottom) +
@@ -1607,10 +1615,20 @@ if (typeof document !== "undefined") {
         const p = c.propositions.find((x) => x.id === chip.dataset.p);
         if (p) previewOn(chip, propositionFrames(p));
       });
-      box.querySelectorAll("li.sent").forEach((li) => {  // UX-6: a sentence previews what it cites
-        const cited = [...li.querySelectorAll(".chip")].map((chip) => c.propositions.find((x) => x.id === chip.dataset.p));
-        const p = cited.find((x) => x && propositionFrames(x).length);
-        if (p) { previewOn(li, propositionFrames(p)); li.title = "누르면 판에 고정 (Esc로 해제)"; }
+      box.querySelectorAll("li.sent").forEach((li, i) => {  // UX-6: a sentence previews what it cites
+        const cited = [...li.querySelectorAll(".chip")].map((chip) => c.propositions.find((x) => x.id === chip.dataset.p))
+          .filter(Boolean);
+        // every cited proposition's frames in turn, ◀ ▶ once pinned (owner, 2026-12-04)
+        const frames = cited.flatMap((x) => propositionFrames(x));
+        if (frames.length) {
+          previewOn(li, frames);
+          li.title = frames.length > 1 ? `누르면 판에 고정, ◀ ▶로 근거 ${frames.length}장면 (Esc로 해제)` : "누르면 판에 고정 (Esc로 해제)";
+        }
+        // the first sentence that states the engine's verdict repeats the card's head (owner, 2026-12-04)
+        if (i === 0 && cited.some((x) => x.kind === "judgement")) {
+          li.classList.add("echo");
+          li.title = "카드 머리의 엔진 판정과 같은 내용입니다. " + (li.title || "");
+        }
       });
       const subject = box.querySelector(".ai-subject");
       if (subject && c.display) previewOn(subject, propositionFrames({ kind: "engine_score", display: c.display.subject }));

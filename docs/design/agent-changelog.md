@@ -1442,3 +1442,14 @@ against the previous viewer. It found 6 bugs, 6 clear improvements and 3 owner d
 - **「근거 보기」.** It appears only on a move with an AI commentary.
 - **Two columns.** The move list is `minmax(190px, 30%)` tall.
 `tests/viewer` passes: 36 passed.
+
+**The review's three decisions (owner, 2026-12-04).**
+- **The AI's verdict sentence is dimmed.** The first sentence that cites the engine's judgement
+  repeats the card's head. It shows smaller and muted (`.sent.echo`), with a tooltip saying so. The
+  commentary itself is unchanged.
+- **The players' bars list the labels that occurred.** After ?? / ? / ?! they show the labels
+  that occurred (!! ! ✗ □) and the undecided (…), each only when it is above 0 (`errorCounts`).
+- **A sentence previews all it cites.** Hovering a sentence shows the frames of every proposition
+  it cites, one after another; once pinned, ◀ ▶ steps through them.
+`tests/viewer`, `tests/server`, `tests/tools/test_serve_start.py` and
+`tests/test_package_boundaries.py` pass: 234 passed, 1 skipped.

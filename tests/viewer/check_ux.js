@@ -64,6 +64,7 @@ async function main() {
     verdicts: [{ grade: "inaccuracy" }, { grade: "good", label: { kind: "great" } },
                { grade: "mistake", label: { kind: "miss" } }, { grade: "best", status: "inconclusive" }, null].map(V.plyKo),
     counts: plain(V.errorCounts({ white: { grades: { blunder: 1, inaccuracy: 2 } } }, "white")),
+    countsAll: plain(V.errorCounts({ black: { grades: { mistake: 1 }, labels: { brilliant: 1, miss: 0 }, inconclusive: 2 } }, "black")),
     keys: plain(V.keyMoments(doc, index)),
     keysNoAi: plain(V.keyMoments(doc, null)),
     opening: [V.openingPly(doc), V.openingPly({ game: doc.game, plies: [doc.plies[2]] }),
