@@ -1282,3 +1282,103 @@ The per-move explanation is still English (`phrases_en_v1`); a Korean phrasebook
 `main` as well.
 
 **No score row.** No harness, tool, guide or model change: the commentary is the same.
+
+## 2026-12-04 — the AI commentary follows the analysis (branch `app/auto-commentary`)
+
+**Why.** The owner asked that a posted game get its AI commentary without a second click, and that
+the result page open before the commentary is written.
+
+**What (UX-4).**
+- `POST /api/games` takes `commentary: true` (a trusted Host only, as the commentary route).
+  - When the analysis is done, the commentary is queued at once.
+  - Otherwise the game waits in `Server.auto_commentary`. `Jobs.on_done`, called after each
+    finished analysis (wired by `tools.serve`), queues the commentary then. A game that finishes
+    before it is added is caught by a re-check.
+  - A game that already has a current commentary is not written again.
+  - The answer's `commentary` says what happened: `after_analysis`, `started`, `exists`,
+    `unavailable` or `failed`.
+- The commentary checks moved into `Server.start_commentary`, shared by the commentary route and
+  the follow-up. `GET /api/games` adds `commentary`: whether a generator is available.
+- **The page.**
+  - The analyse panel has 「분석이 끝나면 AI 해설도 바로 만들기」 (on by default, remembered per
+    browser; shown only when a generator is available). The import uses it as well.
+  - The progress screen says the commentary will follow.
+  - The result page opens when the analysis is done. The commentary arrives ply by ply as before,
+    now also in the key moments panel. The page moves to the first commentary until the reader
+    moves.
+
+**Parallel.** The commentary cannot run alongside the analysis of the same game: its moments are
+chosen from the finished grades, and its tools read the stored analysis. Inside a run the tier-2
+moments are sequential: each new conversation carries the earlier moments' summary (rev. 9).
+Running the moments or tier 1 in parallel would change the measured harness and need its own
+score row. Different games already queue behind one commentary worker.
+
+**Tests.** `tests/server/test_auto_commentary.py`. In WSL, `tests/server`, `tests/viewer`,
+`tests/tools/test_serve_start.py` and `tests/test_package_boundaries.py` pass: 231 passed,
+1 skipped. No real commentary run was made for this change (it would spend about $0.1).
+
+**No score row.** The harness is unchanged.
+
+## 2026-12-04 — the web app after a review of its real screens (branch `app/auto-commentary`)
+
+**Why.** An Antigravity worker used the app in a real browser: desktop 1280 px and phone 390 px,
+light and dark, three games. It reported 17 findings: 8 bugs, 7 clear improvements and 2 owner
+decisions. Its report and 27 screenshots are outside the repository
+(`%TEMP%/agy-ui-review/report.md`). Each claim was checked against the code before it was fixed.
+
+**Fixed (UX-5).**
+- **Phone.** No horizontal overflow at 390 px: the grid track is `minmax(0, 1fr)` and the panels
+  are `min-width: 0`. The white player's bar comes right under the board. A pinned preview
+  scrolls the board into view, and the preview bar sticks to the top.
+- **Desktop.** The preview bar lies over the black player's bar, so the board no longer moves
+  57 px.
+- **Citation chips.** Hovering a chip highlights its proposition again. `previewOn` adds
+  listeners and no longer replaces the chip's `onmouseenter`. Chips wrap (inline blocks), and the
+  proposition list shows short ids as the chips do.
+- **AI panel.** The note on what was checked appears only above a commentary. 「AI 해설 다시 생성」
+  is a plain button and asks before spending again.
+- **Navigation.**
+  - Opening a game from the list is a history step, so 뒤로 가기 returns to the list.
+  - Ctrl / Alt / Meta shortcuts (Ctrl+F, Alt+←) are left to the browser.
+  - The opening move is scrolled into view in the move list.
+  - A click on the evaluation graph is measured on the drawing.
+- **Readability.**
+  - The evaluation bar is 28 px, and a two-digit evaluation shows one decimal (`10.0`).
+  - The black player's dot has a visible border in dark mode, and the 부정확 / 우수 badges use dark
+    text.
+  - The underline hint appears only where something is underlined.
+  - A move written with its origin reads with it ("백 a파일 룩이 c1로 이동").
+- **Analyse panel.**
+  - The paid 「AI 해설도 바로 만들기」 sits above the import, so it stays in view when a list
+    opens.
+  - The range box is wider, and its hint names it.
+  - The home page hides 「새 분석」, and the link is no longer underlined.
+  - The progress screen names the move as `3.Bb5` and says the analysis goes on after leaving.
+  - The server's input errors are shown in Korean (`koError`).
+
+**Not done.**
+- Korean names for the claim templates (`better_alternative_v1`) and before/after labels on
+  propositions: these belong to the Korean phrasebook.
+- Signed numbers in the evaluation bar, and the graph's round marks and hover readout.
+- SVG pieces instead of font glyphs.
+- The two owner decisions: whether a game opens at its first key moment or at the start, and the
+  header's buttons and title.
+
+**Tests.** `test_viewer_ux.py` adds the move's origin and the Korean errors. `test_viewer.py`'s
+progress line is now `3.Bb5`. In WSL, `tests/viewer`, `tests/server`,
+`tests/tools/test_serve_start.py` and `tests/test_package_boundaries.py` pass: 233 passed,
+1 skipped. The phone layout was checked at 390 px in an iframe, and the desktop in Chrome.
+
+**No score row.** The commentary is unchanged.
+
+**The two decisions (owner, 2026-12-04).**
+- **The opening ply.** A game opens at the start position (`openingPly`). A partial analysis opens
+  at its first analysed ply, and nothing moves the board on its own any more. The start panel has
+  「첫 핵심 장면 보기」, and the first key moment's button is outlined. A key moment shows its
+  grade, 부정확 included. A ply with only a tier-0 note is marked 메모, not AI.
+- **The header.** The title is 「Calliope」, a link home (no link on a `file://` page). In the web
+  app, 「결과 파일 열기」 leaves the header and becomes a small link under 「지난 분석」. The static
+  viewer keeps it in the header.
+
+In WSL, `tests/viewer`, `tests/server`, `tests/tools/test_serve_start.py` and
+`tests/test_package_boundaries.py` pass: 233 passed, 1 skipped.

@@ -137,7 +137,7 @@ def test_the_server_client_polls_and_uses_relative_urls() -> None:
     ]  # fmt: skip
     assert out["texts"] == [
         "대기 중 (앞에 1개)",
-        "분석 중 4/10수 · 5번째 수 Bb5 · 저장된 분석 2수 · 남은 시간 약 1분 15초",
+        "분석 중 4/10수 · 3.Bb5 · 저장된 분석 2수 · 남은 시간 약 1분 15초",
         "완료 (10수)",
         "실패: ply 1: refused",
         "곧 시작합니다",

@@ -29,7 +29,7 @@ def test_a_move_in_words(out) -> None:
         "백 룩이 e8의 기물을 잡음, 체크메이트",
         "백 폰이 e4로 이동",
         "백 퀸이 h6으로 이동",
-        "흑 폰이 d5의 기물을 잡음",
+        "흑 e파일 폰이 d5의 기물을 잡음",
         "백 킹 쪽으로 캐슬링",
         "흑 퀸 쪽으로 캐슬링, 체크",
         "백 폰이 e8로 이동, 퀸으로 프로모션, 체크",
@@ -40,14 +40,23 @@ def test_a_move_in_words(out) -> None:
     ]
 
 
+def test_which_of_two_pieces_moved(out) -> None:
+    assert out["sanFrom"] == ["백 a파일 룩이 c1로 이동", "흑 1랭크 룩이 e2로 이동", "백 h4 퀸이 e1로 이동"]
+
+
+def test_the_servers_input_errors_in_korean(out) -> None:
+    assert out["errors"] == ["기보에 수가 없습니다.", "PGN을 읽을 수 없습니다. 형식을 확인해 주세요.",
+                             "수 범위가 대국의 수를 벗어났습니다.", "AI 해설 생성기가 활성화되지 않았습니다."]  # fmt: skip
+
+
 def test_key_moments_and_the_opening_ply(out) -> None:
     assert out["keys"] == [
         {"ply": 2, "title": "1...e5", "kind": "mistake", "ai": False},
         {"ply": 3, "title": "2.Qh5", "kind": "great", "ai": True},
     ]
     assert [k["ai"] for k in out["keysNoAi"]] == [False, False]
-    # the first AI commentary, else the first key moment, else the first analysed ply
-    assert out["opening"] == [3, 2, 1]
+    # the start position (owner, 2026-12-04), else the first ply of a partial analysis
+    assert out["opening"] == [0, 3, 0]
 
 
 def test_chip_labels_shorten_server_codes_only(out) -> None:

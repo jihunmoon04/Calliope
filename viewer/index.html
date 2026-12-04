@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Calliope Viewer</title>
+<title>Calliope</title>
 <style>
 :root {
   --bg: #f4f3ef; --panel: #ffffff; --text: #1f2328; --muted: #6b6f76; --border: #dcd9d1;
@@ -44,12 +44,16 @@ header {
   padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--panel);
 }
 header h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: 0.2px; }
+header h1 a { color: inherit; text-decoration: none; }
+body.served header label[for="file"] { display: none; }
+#analyse .open-file { font-size: 13px; color: var(--muted); cursor: pointer; text-decoration: underline; align-self: flex-start; }
 header .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 button, .button {
   font: inherit; font-size: 14px; color: var(--text); background: var(--panel);
   border: 1px solid var(--border); border-radius: 6px; padding: 5px 11px; cursor: pointer;
 }
 button:hover, .button:hover { background: var(--hover); }
+a.button { text-decoration: none; color: inherit; }
 button:disabled { opacity: 0.45; cursor: default; }
 input[type="file"] { display: none; }
 main {
@@ -69,12 +73,14 @@ main {
 .left { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .players { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; }
 .player { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.player .dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--muted); flex: none; }
+.player .dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--text); flex: none; }
 .player .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player .rating { color: var(--muted); }
+.left { position: relative; }
 #preview {
   display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 38px;
   font-size: 14px; border-color: var(--ref);
+  position: absolute; top: 0; left: 0; right: 0; z-index: 4; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
 #preview .caption { flex: 1; min-width: 0; }
 #preview .caption b { color: var(--ref); }
@@ -83,7 +89,7 @@ main {
 #board { flex: 1; min-width: 0; }
 #board svg { display: block; width: 100%; height: auto; border-radius: 6px; }
 #evalbar {
-  position: relative; width: 24px; flex: none; overflow: hidden; border-radius: 4px;
+  position: relative; width: 28px; flex: none; overflow: hidden; border-radius: 4px;
   background: var(--eval-black); border: 1px solid var(--border);
 }
 #evalbar .fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--eval-white); transition: height 0.25s ease; }
@@ -105,6 +111,7 @@ main {
   display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px;
   font-size: 13px; font-weight: 650; color: #fff;
 }
+.badge.b-inaccuracy, .badge.b-excellent { color: #1f2328; }
 .badge.provisional::after { content: "잠정"; font-weight: 500; opacity: 0.85; font-size: 11px; }
 .evalline { color: var(--muted); font-size: 14px; margin-top: 8px; }
 .evalline b { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -139,7 +146,7 @@ body.mcp-app label[for="file"], body.mcp-app #new, body.mcp-app #theme { display
 .ai-sentences li { margin: 4px 0; line-height: 1.6; }
 .ai-sentences .sent.interpretation { color: var(--muted); border-left: 3px solid var(--border); padding-left: 8px; margin-left: -11px; }
 .ai-sentences .tag { margin-right: 4px; }
-.chip { font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--hover); border-radius: 4px; padding: 0 4px; margin-left: 2px; color: var(--muted); }
+.chip { display: inline-block; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--hover); border-radius: 4px; padding: 0 4px; margin-left: 2px; color: var(--muted); }
 .ai-props { font-size: 13px; }
 .ai-props summary { color: var(--muted); cursor: pointer; }
 .ai-props ul { margin: 4px 0; padding-left: 18px; }
@@ -173,6 +180,10 @@ details.claims li { margin: 2px 0; }
 #keys .keys-list { display: flex; flex-wrap: wrap; gap: 6px; }
 #keys button.key { display: inline-flex; gap: 6px; align-items: center; font-variant-numeric: tabular-nums; }
 #keys button.key.current { background: var(--sel); border-color: var(--accent); font-weight: 650; }
+#keys button.key.first { border: 2px solid var(--accent); font-weight: 650; }
+#ply .start-go { margin: 10px 0 4px; }
+#ply .start-go button { background: var(--accent); border-color: var(--accent); color: #fff; }
+#moves .mv.has-memo::after { content: "메모"; color: var(--muted); font-size: 10px; border: 1px solid var(--border); border-radius: 4px; padding: 0 3px; line-height: 1.3; }
 .ai-mark { font-size: 11px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 0 4px; }
 .san-ko { font-size: 14px; color: var(--muted); margin: -4px 0 8px; }
 #summary .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; color: var(--muted); }
@@ -196,12 +207,14 @@ details.notation p { margin: 4px 0; line-height: 1.6; }
 }
 #analyse .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 #analyse input[type="text"] {
-  font: inherit; font-size: 14px; color: var(--text); background: var(--bg); width: 9em;
+  font: inherit; font-size: 14px; color: var(--text); background: var(--bg); width: 11em;
   border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px;
 }
 #analyse .primary, #job .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 #analyse .error, #job .error { color: var(--blunder); font-weight: 600; }
 #analyse input#import-q { width: 24em; max-width: 100%; }
+#analyse label.auto-ai { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+#analyse label.auto-ai[hidden] { display: none; }
 #analyse .import { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 #analyse .import h3 { margin: 0; font-size: 14px; }
 #import-list { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -220,10 +233,15 @@ details.notation p { margin: 4px 0; line-height: 1.6; }
 @media (prefers-reduced-motion: reduce) { #job .bar div { transition: none; } }
 @media (max-width: 860px) {
   /* one column: the explanation right under the board, the move list and the rest after it */
-  main { grid-template-columns: 1fr; gap: 10px; padding-bottom: 76px; }
+  main { grid-template-columns: minmax(0, 1fr); gap: 10px; padding-bottom: 76px; }
+  .panel, #analyse, #analyse .import, #summary { min-width: 0; max-width: 100%; }
+  #analyse input#import-q { width: 100%; }
+  .left { position: static; }
+  #preview { position: sticky; top: 0; }
   .left, .right { display: contents; }
-  #top { order: 1; } #preview { order: 2; } .board-wrap { order: 3; } #keys { order: 4; } #ply { order: 4; } #ai { order: 4; }
-  #bottom { order: 5; } #graph { order: 6; } #moves { order: 7; } #summary { order: 8; }
+  #top { order: 1; } #preview { order: 2; } .board-wrap { order: 3; } #bottom { order: 4; }
+  #keys { order: 5; } #ply { order: 5; } #ai { order: 5; }
+  #graph { order: 6; } #moves { order: 7; } #summary { order: 8; }
   #meta { order: 9; }
   #moves { max-height: 260px; }
   .controls {
@@ -237,7 +255,7 @@ details.notation p { margin: 4px 0; line-height: 1.6; }
 </head>
 <body>
 <header>
-  <h1>Calliope Viewer</h1>
+  <h1><a id="home" href="./">Calliope</a></h1>
   <div class="actions">
     <span id="filename" class="hint"></span>
     <a class="button" id="new" href="./" hidden>새 분석</a>
@@ -347,7 +365,8 @@ function sanKo(san, white) {
   if (/^(O-O|0-0)$/.test(s)) return `${side}킹 쪽으로 캐슬링${tail}`;
   const m = /^([KQRBN])?([a-h]?[1-8]?)(x)?([a-h][1-8])(?:=?([QRBN]))?$/.exec(s);
   if (!m) return "";
-  const subject = SAN_SUBJECT[m[1] || "P"];
+  const from = m[2] ? (m[2].length === 2 ? `${m[2]} ` : /[a-h]/.test(m[2]) ? `${m[2]}파일 ` : `${m[2]}랭크 `) : "";
+  const subject = from + SAN_SUBJECT[m[1] || "P"];
   let text = m[3] ? `${side}${subject} ${m[4]}의 기물을 잡음` : `${side}${subject} ${toSquare(m[4])} 이동`;
   if (m[5]) text += `, ${SAN_PIECE[m[5]]}${m[5] === "N" ? "로" : "으로"} 프로모션`;
   return text + tail;
@@ -367,18 +386,18 @@ function keyMoments(doc, index) {
     if (!ai && !label && !grade) continue;
     const move = doc.game.moves[p.ply - 1];
     if (!move) continue;
+    const shown = grade || (p.grade === "inaccuracy" ? p.grade : null);  // an AI moment's own grade
     out.push({ ply: p.ply, title: p.fen_before ? numbered(p.fen_before, move.san) : move.san,
-               kind: label || grade, ai });
+               kind: label || shown, ai });
   }
   return out;
 }
 
-/** The ply a document opens at when none is asked for: its first AI commentary, else its first
- *  key moment, else the first analysed ply (`keptPly`). */
-function openingPly(doc, index) {
-  const moments = keyMoments(doc, index);
-  const withAi = moments.find((m) => m.ai);
-  return withAi ? withAi.ply : moments.length ? moments[0].ply : keptPly(doc);
+/** The ply a document opens at when none is asked for (owner, 2026-12-04: the start, with the
+ *  key moments one click away): the start position when the analysis begins at the first move,
+ *  else its first analysed ply. */
+function openingPly(doc) {
+  return doc.plies.length && doc.plies[0].ply > 1 ? doc.plies[0].ply : 0;
 }
 
 /** SAN of a line, numbered from its start FEN; `upto` marks the move shown on the board. */
@@ -537,7 +556,8 @@ function serverClient(fetchFn) {
       `api/games/${encodeURIComponent(id)}/commentary/cancel`,
       runId ? { run_id: runId } : {},
     ),
-    post: (pgn, plies) => postJson("api/games", plies ? { pgn, plies } : { pgn }),
+    post: (pgn, plies, commentary) => postJson("api/games", Object.assign(plies ? { pgn, plies } : { pgn },
+                                                                          commentary ? { commentary: true } : {})),
   };
 }
 
@@ -567,7 +587,10 @@ function progressText(status) {
   }
   if (status.state === "running") {
     let text = `분석 중 ${p.done}/${p.total}수`;
-    if (status.current) text += ` · ${status.current.ply}번째 수 ${status.current.san}`;
+    if (status.current) {
+      const n = Math.ceil(status.current.ply / 2);
+      text += ` · ${status.current.ply % 2 ? `${n}.` : `${n}...`}${status.current.san}`;
+    }
     if (p.cached) text += ` · 저장된 분석 ${p.cached}수`;
     if (status.eta_seconds != null) text += ` · 남은 시간 약 ${durationText(status.eta_seconds)}`;
     return text;
@@ -675,6 +698,22 @@ function importClient(fetchFn) {
       return r.text();
     },
   };
+}
+
+/** The server's input errors (pipeline.InputError) in Korean; anything else as it is. */
+function koError(message) {
+  const m = String(message || "");
+  const rules = [
+    [/^no game in the PGN/, "PGN에서 대국을 찾지 못했습니다."],
+    [/^the PGN cannot be read/, "PGN을 읽을 수 없습니다. 형식을 확인해 주세요."],
+    [/^only standard chess is supported/, "표준 체스만 분석할 수 있습니다."],
+    [/^the game has no moves/, "기보에 수가 없습니다."],
+    [/^the game has (\d+) plies; at most (\d+)/, "수가 너무 많습니다. 범위를 지정해 주세요."],
+    [/^a ply range is/, "수 범위는 '1-40'처럼 적어 주세요."],
+    [/^the ply range .* is outside/, "수 범위가 대국의 수를 벗어났습니다."],
+  ];
+  for (const [re, ko] of rules) if (re.test(m)) return ko;
+  return m;
 }
 
 /** "Alice – Bob" or "백 – 흑", with the date when known. */
@@ -905,7 +944,7 @@ function commentaryHtml(c, k, other) {
   }).join("");
   const props = c.propositions.map((p, j) => {
     const by = cites.get(p.id);
-    return `<li class="prop" data-p="${esc(p.id)}" data-j="${j}"><code>${esc(p.id)}</code> ${propositionLine(p)}` +
+    return `<li class="prop" data-p="${esc(p.id)}" data-j="${j}"><code title="${esc(p.id)}">${esc(chipLabel(p.id))}</code> ${propositionLine(p)}` +
       (by ? ` <span class="hint">문장 ${by.join(", ")}</span>` : "") + "</li>";
   }).join("");
   const subject = judged && c.display && c.display.subject
@@ -1126,7 +1165,7 @@ const CalliopeViewer = { parsePlacement, applyUci, gamePositions, refFrames, seg
                          readableCommentary, propositionLine, propositionFrames, positionMarks, commentaryIndex,
                          commentaryHtml,
                          fetchCommentary, AI_NOTE, appBridge, showGameArguments, toolText, keptPly,
-                         sanKo, keyMoments, openingPly, chipLabel, importQuery, chesscomGames, importClient,
+                         sanKo, keyMoments, openingPly, chipLabel, koError, importQuery, chesscomGames, importClient,
                          viewDocument, pollInterval, stateText, jobText,
                          APP_PROTOCOL, VIEWER_VERSION, SIZE_DEBOUNCE_MS };
 if (typeof globalThis !== "undefined") globalThis.CalliopeViewer = CalliopeViewer;
@@ -1158,14 +1197,14 @@ if (typeof document !== "undefined") {
     state.view = view;
     state.positions = gamePositions(doc);
     state.plies = new Map(doc.plies.map((p) => [p.ply, p]));
-    state.ply = Number.isInteger(ply) ? keptPly(doc, ply) : openingPly(doc, commentaryIndex({ doc }, doc.game));
-    state.autoPly = !Number.isInteger(ply);  // UX-2: follows the AI commentary until the reader moves
+    state.ply = Number.isInteger(ply) ? keptPly(doc, ply) : openingPly(doc);
     state.preview = null;
     state.ai = { server: null, index: commentaryIndex({ doc }, doc.game), error: "", pending: false, shown: [],
                  job: null, jobError: "", starting: false, loadedAccepted: 0, loadedRunId: null };
     $("filename").textContent = name || "";
     layout();
     render();
+    keepMoveVisible();
   }
 
   function layout() {
@@ -1196,7 +1235,7 @@ if (typeof document !== "undefined") {
     $("last").onclick = () => go(state.positions.length - 1);
     $("flip").onclick = () => { state.flipped = !state.flipped; renderBoard(); renderEvalBar(); renderPlayers(); };
     $("graph").onclick = (e) => {
-      const r = e.currentTarget.getBoundingClientRect();
+      const r = (e.currentTarget.querySelector("svg") || e.currentTarget).getBoundingClientRect();
       const n = state.doc.game.moves.length;
       go(Math.round(((e.clientX - r.left) / r.width) * n));
     };
@@ -1204,7 +1243,6 @@ if (typeof document !== "undefined") {
   }
 
   function go(ply) {
-    state.autoPly = false;
     const n = state.positions.length - 1;
     state.ply = Math.max(0, Math.min(n, ply));
     state.preview = null;
@@ -1224,7 +1262,8 @@ if (typeof document !== "undefined") {
     el.innerHTML = `<div class="keys-head"><h2>핵심 장면</h2><span class="hint">실수와 AI 해설이 있는 수로 바로 갑니다</span></div>` +
       `<div class="keys-list">` + moments.map((m) => {
         const info = GRADES[m.kind] || LABELS[m.kind];
-        return `<button class="key${m.ply === state.ply ? " current" : ""}" data-ply="${m.ply}">${esc(m.title)}` +
+        const first = m === (moments.find((x) => x.ai) || moments[0]) && state.ply === 0;
+        return `<button class="key${m.ply === state.ply ? " current" : ""}${first ? " first" : ""}" data-ply="${m.ply}">${esc(m.title)}` +
           (info ? ` <span class="sym" style="color:var(--${m.kind})">${esc(info.sym)} ${esc(info.ko)}</span>` : "") +
           (m.ai ? ` <span class="ai-mark">AI 해설</span>` : "") + "</button>";
       }).join("") + "</div>";
@@ -1237,7 +1276,8 @@ if (typeof document !== "undefined") {
     const score = p && p.evaluation && p.evaluation.played;
     const share = score ? (scoreValue(score) + 1) / 2 : 0.5;
     const white = !score || share >= 0.5;
-    const text = score ? scoreText(score).replace(/^[+−]/, "") : (state.ply ? "–" : "");
+    let text = score ? scoreText(score).replace(/^[+−]/, "") : (state.ply ? "–" : "");
+    if (/^\d{2,}\.\d+$/.test(text)) text = Number(text).toFixed(1);
     // the number sits on the side that is ahead, at the bar's end on that side
     const atBottom = white !== state.flipped;
     const pos = atBottom ? "bottom: 3px" : "top: 3px";
@@ -1282,13 +1322,17 @@ if (typeof document !== "undefined") {
   }
 
   function badge(kind, info, provisional) {
-    return `<span class="badge${provisional ? " provisional" : ""}" style="background:var(--${kind})">${esc(info.sym)} ${esc(info.ko)}</span>`;
+    return `<span class="badge b-${kind}${provisional ? " provisional" : ""}" style="background:var(--${kind})">${esc(info.sym)} ${esc(info.ko)}</span>`;
   }
 
   function renderPly() {
     const el = $("ply");
     if (state.ply === 0) {
-      el.innerHTML = `<h2>시작 위치</h2><div class="hint">▶ 버튼이나 기보를 눌러 수를 보세요. 위의 「핵심 장면」을 누르면 실수와 AI 해설이 있는 수로 바로 갑니다. 해설에서 밑줄 친 부분을 누르면 판에 표시됩니다.</div>` + NOTATION_HELP;
+      const moments = keyMoments(state.doc, state.ai && state.ai.index);
+      const first = moments.find((m) => m.ai) || moments[0];
+      const go1 = first ? `<div class="start-go"><button id="start-go">첫 핵심 장면 보기: ${esc(first.title)}</button></div>` : "";
+      el.innerHTML = `<h2>시작 위치</h2>${go1}<div class="hint">▶ 버튼이나 기보를 눌러 수를 보세요. 위의 「핵심 장면」을 누르면 실수와 AI 해설이 있는 수로 바로 갑니다. 해설에서 밑줄 친 부분을 누르면 판에 표시됩니다.</div>` + NOTATION_HELP;
+      if ($("start-go")) $("start-go").onclick = () => go(first.ply);
       return;
     }
     const move = state.doc.game.moves[state.ply - 1];
@@ -1319,8 +1363,9 @@ if (typeof document !== "undefined") {
       return `<span class="${cls}" data-i="${i}">${esc(s.text)}</span>`;
     }).join("");
     const claims = p.claims.map((c) => `<li>${esc(c.template)} — ${esc(c.role)}, ${esc(c.status)}${c.rendered ? " (본문)" : ""}</li>`).join("");
+    const underlined = p.segments.some((s) => s.refs.length);
     el.innerHTML = head + `<div id="text">${segs}</div>` + evline +
-      `<div class="hint">밑줄 친 부분: 마우스를 올리면 미리보기, 누르면 고정 (Esc로 해제)</div>` +
+      (underlined ? `<div class="hint">밑줄 친 부분: 마우스를 올리면 미리보기, 누르면 고정 (Esc로 해제)</div>` : "") +
       (claims ? `<details class="claims"><summary>근거 주장 ${p.claims.length}개</summary><ul>${claims}</ul></details>` : "");
     el.querySelectorAll(".seg.has-refs").forEach((span) => {
       const seg = p.segments[Number(span.dataset.i)];
@@ -1352,14 +1397,19 @@ if (typeof document !== "undefined") {
   /** Hover previews, a click pins, a second click (or Esc) clears — as Calliope's segments. */
   function previewOn(el, frames) {
     if (!frames.length) return;
-    el.classList.add("has-frames");
-    el.onmouseenter = () => { if (!state.preview || !state.preview.pinned) showFrames(frames, el, false); };
-    el.onmouseleave = () => { if (state.preview && !state.preview.pinned) clearPreview(); };
-    el.onclick = (e) => {
+    el.classList.add("has-frames");  // listeners, not on* handlers: a chip keeps its own (agy #2)
+    el.addEventListener("mouseenter", () => { if (!state.preview || !state.preview.pinned) showFrames(frames, el, false); });
+    el.addEventListener("mouseleave", () => { if (state.preview && !state.preview.pinned) clearPreview(); });
+    el.addEventListener("click", (e) => {
       e.stopPropagation();
       if (state.preview && state.preview.pinned && state.preview.span === el) clearPreview();
-      else showFrames(frames, el, true);
-    };
+      else {
+        showFrames(frames, el, true);
+        if (window.matchMedia && window.matchMedia("(max-width: 860px)").matches) {  // the board is far up
+          $("board").scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }
+    });
   }
 
   // -- the AI commentary panel (AG3-D D1–D8) ------------------------------------------------------
@@ -1396,7 +1446,7 @@ if (typeof document !== "undefined") {
       const disabledReason = job && job.available === false ? job.reason : "";
       const genBtn = active
         ? `<button id="ai-cancel" ${job.cancelling ? "disabled" : ""}>해설 중단</button>`
-        : `<button id="ai-generate" class="primary" ${ai.starting || disabledReason ? "disabled" : ""}>` +
+        : `<button id="ai-generate" class="${index && index.any ? "" : "primary"}" ${ai.starting || disabledReason ? "disabled" : ""}>` +
           `${index && index.any ? "AI 해설 다시 생성" : "AI 해설 생성"}</button>`;
       actions = `${genBtn}<button id="ai-refresh" ${ai.pending ? "disabled" : ""}>해설 새로고침</button>`;
     } else if (app) {
@@ -1411,7 +1461,11 @@ if (typeof document !== "undefined") {
       : disabledHint;
     jobEl.innerHTML = jobHtml + (ai.jobError ? `<div class="error">${esc(ai.jobError)}</div>` : "");
     if ($("ai-generate")) {
-      $("ai-generate").onclick = () => { if (ai.server) startCommentary(ai.server); };
+      $("ai-generate").onclick = () => {
+        if (!ai.server) return;
+        if (index && index.any && typeof confirm === "function" && !confirm("이 대국에는 이미 AI 해설이 있습니다. 다시 만들면 비용(대국당 약 $0.1)이 듭니다. 계속할까요?")) return;
+        startCommentary(ai.server);
+      };
     }
     if ($("ai-cancel")) {
       $("ai-cancel").onclick = () => { if (ai.server) cancelCommentary(ai.server); };
@@ -1439,11 +1493,11 @@ if (typeof document !== "undefined") {
       .filter((n) => n && n.ply === state.ply && typeof n.text === "string" && n.text.trim());
     ai.shown = [];
     const one = (c, other) => { ai.shown.push(c); return commentaryHtml(c, ai.shown.length - 1, other); };
-    let body = "";
+    let body = "", placeholder = "";
     const entry = state.view ? state.view.states.get(state.ply) : null;
     if (here && here.main) body += one(here.main);
-    else if (entry && entry.omitted === "commentary") body += `<div class="hint">이 수의 해설은 판에 다 담지 못했습니다. show_game을 이 수의 범위로 다시 열어 보세요.</div>`;
-    else if ((ai.server || app) && index && !tier0Notes.length) body += `<div class="hint">이 수의 AI 해설이 없습니다.</div>`;
+    else if (entry && entry.omitted === "commentary") placeholder = `<div class="hint">이 수의 해설은 판에 다 담지 못했습니다. show_game을 이 수의 범위로 다시 열어 보세요.</div>`;
+    else if ((ai.server || app) && index && !tier0Notes.length) placeholder = `<div class="hint">이 수의 AI 해설이 없습니다.</div>`;
     if (here && here.others.length) {
       body += `<details class="ai-others"><summary>다른 해설 ${here.others.length}개</summary>` +
         here.others.map((o) => one(o.c, o)).join("") + "</details>";
@@ -1458,7 +1512,7 @@ if (typeof document !== "undefined") {
     ).join("");
     bodyEl.innerHTML = (ai.error ? `<div class="error">${esc(ai.error)}</div>` : "") +
       (ai.server && !index && !ai.error ? `<div class="hint">해설을 불러오는 중…</div>` : "") +
-      (body ? `<div class="hint">${esc(AI_NOTE)}</div>` + body : "") +
+      (body ? `<div class="hint">${esc(AI_NOTE)}</div>` + body : "") + placeholder +
       tier0Html;
     bodyEl.querySelectorAll(".ai-one").forEach((box) => {
       const c = ai.shown[Number(box.dataset.k)];
@@ -1492,10 +1546,6 @@ if (typeof document !== "undefined") {
     const got = await fetchCommentary(client, id, state.doc.game);
     if (state.ai !== ai || mine !== aiLoad) return false;  // another document or newer fetch superseded this
     if (got.index) ai.index = got.index;  // on an error the panel keeps what it showed
-    if (got.index && state.autoPly) {  // UX-2: open on the first AI commentary once it is known
-      const first = keyMoments(state.doc, got.index).find((m) => m.ai);
-      if (first && first.ply !== state.ply) { state.ply = first.ply; state.preview = null; render(); keepMoveVisible(); }
-    }
     ai.error = got.error;
     ai.pending = false;
     const ok = !!(got.index && !got.error);
@@ -1512,6 +1562,8 @@ if (typeof document !== "undefined") {
     }
     renderAi();
     markAiMoves();
+    renderKeys();
+    if (state.ply === 0) renderPly();  // its first-moment button follows the commentary
     return ok;
   }
 
@@ -1752,7 +1804,9 @@ if (typeof document !== "undefined") {
     document.querySelectorAll("#moves .mv").forEach((el) => {
       const ply = Number(el.dataset.ply);
       const slot = index && index.plies ? index.plies.get(ply) : null;
-      el.classList.toggle("has-ai", !!(slot && slot.main) || tier0Plies.has(ply));
+      const ai = !!(slot && slot.main);
+      el.classList.toggle("has-ai", ai);
+      el.classList.toggle("has-memo", !ai && tier0Plies.has(ply));
     });
   }
 
@@ -1795,7 +1849,8 @@ if (typeof document !== "undefined") {
     const row = (side) => `<tr><td>${side === "white" ? "백" : "흑"}</td>` +
       cols.map(([k, , group]) => `<td>${(s[side][group] || {})[k] || 0}</td>`).join("") + `<td>${s[side].inconclusive}</td></tr>`;
     const legend = cols.map(([k, info]) => `<span><b style="color:var(--${k})">${esc(info.sym)}</b> ${esc(info.ko)}</span>`).join("") +
-      `<span><b>…</b> 판정 보류</span><span><span class="ai-mark">AI</span> AI 해설이 있는 수</span>`;
+      `<span><b>…</b> 판정 보류</span><span><span class="ai-mark">AI</span> AI 해설이 있는 수</span>` +
+      `<span><span class="ai-mark" style="color:var(--muted);border-color:var(--border)">메모</span> 자동 메모만 있는 수</span>`;
     $("summary").innerHTML = `<table><tr><th></th>${head}<th title="판정 보류">…</th></tr>${row("white")}${row("black")}</table>` +
       `<div class="legend">${legend}</div>` + NOTATION_HELP;
   }
@@ -1854,6 +1909,7 @@ if (typeof document !== "undefined") {
   });
   document.addEventListener("keydown", (e) => {
     if (!state.doc || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;  // Ctrl+F, Alt+← stay the browser's
     const pv = state.preview;
     if (e.key === "Escape" && pv) clearPreview();
     else if (e.key === "ArrowLeft") pv && pv.pinned && pv.frames.length > 1 ? step(-1) : go(state.ply - 1);
@@ -1885,19 +1941,29 @@ if (typeof document !== "undefined") {
   const client = serverClient((url, init) => fetch(url, init));
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   let polling = 0;  // a newer job view stops an older poll
+  let followText = "";  // UX-4: the progress screen's line on the AI commentary that follows
 
   function setGameParam(id) {
     const url = new URL(location.href);
+    const was = url.searchParams.get("game");
     if (id) url.searchParams.set("game", id); else url.searchParams.delete("game");
-    history.replaceState(null, "", url.search ? url.search : url.pathname);
+    const next = url.search ? url.search : url.pathname;
+    if (id && was !== id) history.pushState(null, "", next);  // 뒤로 가기 returns to the list
+    else history.replaceState(null, "", next);
   }
 
-  function showAnalysePanel(games) {
+  /** UX-4: whether a posted game's AI commentary follows its analysis (the reader's last choice). */
+  function autoAi() {
+    try { return localStorage.getItem("calliope-auto-ai") !== "off"; } catch (_) { return true; }
+  }
+
+  function showAnalysePanel(games, aiAvailable) {
+    document.body.classList.add("served");  // the web app: the header keeps only its own buttons
     aiPolling += 1;
     aiPollingActive = false;
     aiLoad += 1;
     aiJobSeq += 1;
-    $("new").hidden = false;
+    $("new").hidden = true;  // the home page itself
     state.doc = null;
     $("filename").textContent = "";
     const rows = games.map((g) => `<tr class="game" data-id="${esc(g.id)}"><td>${esc(gameTitle(g.game))}</td>` +
@@ -1905,6 +1971,8 @@ if (typeof document !== "undefined") {
     $("app").innerHTML = `
       <section id="analyse" class="panel">
         <h2>기보 분석</h2>
+        <label class="auto-ai" ${aiAvailable ? "" : "hidden"}><input type="checkbox" id="auto-ai" ${autoAi() ? "checked" : ""}>
+          분석이 끝나면 AI 해설도 바로 만들기 <span class="hint">(대국당 약 $0.1, 5–8분. 분석 결과는 먼저 보입니다)</span></label>
         <div class="import">
           <h3>온라인 대국 불러오기</h3>
           <div class="row">
@@ -1921,9 +1989,10 @@ if (typeof document !== "undefined") {
           <input type="text" id="plies" placeholder="수 범위 (예: 1-40)" inputmode="numeric">
           <button id="go" class="primary">분석 시작</button>
         </div>
-        <div class="hint">비워 두면 모든 수를 분석합니다. 한 게임에 몇 분 걸리며, 이미 분석한 수는 바로 나옵니다.</div>
+        <div class="hint">수 범위를 비워 두면 모든 수를 분석합니다. 한 게임에 몇 분 걸리며, 이미 분석한 수는 바로 나옵니다.</div>
         <div id="post-error" class="error"></div>
         ${rows ? `<h2>지난 분석</h2><table id="games">${rows}</table>` : ""}
+        <label class="open-file" for="file">저장해 둔 결과 파일(JSON) 열기</label>
       </section>`;
     $("pgnfile").onchange = (e) => {
       const file = e.target.files[0];
@@ -1933,6 +2002,9 @@ if (typeof document !== "undefined") {
       reader.readAsText(file);
     };
     $("go").onclick = submit;
+    $("auto-ai").onchange = (e) => {
+      try { localStorage.setItem("calliope-auto-ai", e.target.checked ? "on" : "off"); } catch (_) { /* no storage */ }
+    };
     $("import-go").onclick = importGames;
     $("import-q").onkeydown = (e) => { if (e.key === "Enter") importGames(); };
     document.querySelectorAll("#games tr.game").forEach((tr) => { tr.onclick = () => openJob(tr.dataset.id); });
@@ -1984,8 +2056,10 @@ if (typeof document !== "undefined") {
     $("go").disabled = true;
     $("post-error").textContent = "";
     try {
-      const r = await client.post(pgn, plies);
-      if (!r.ok) throw new Error((r.body && r.body.error) || `요청이 거부되었습니다 (${r.status})`);
+      const box = $("auto-ai");
+      const follow = !!(box && !box.closest("label").hidden && box.checked);
+      const r = await client.post(pgn, plies, follow);
+      if (!r.ok) throw new Error(koError((r.body && r.body.error) || `요청이 거부되었습니다 (${r.status})`));
       openJob(r.body.id, r.body);
     } catch (err) {
       $("post-error").textContent = String(err.message || err);
@@ -1994,6 +2068,10 @@ if (typeof document !== "undefined") {
   }
 
   function renderJob(status) {
+    if (status.commentary) followText = {
+      after_analysis: "분석이 끝나면 AI 해설이 이어서 만들어집니다. 결과 화면은 해설을 기다리지 않고 먼저 열립니다.",
+      started: "AI 해설을 만들기 시작했습니다.", exists: "이 대국에는 이미 AI 해설이 있습니다.",
+    }[status.commentary] || "";
     const p = status.plies || {};
     const share = p.total ? (100 * p.done) / p.total : 0;
     const warnings = (status.warnings || []).map((w) => `<div class="warn">${esc(w)}</div>`).join("");
@@ -2003,11 +2081,14 @@ if (typeof document !== "undefined") {
         <div class="bar"><div style="width:${share.toFixed(1)}%"></div></div>
         <div id="job-text" class="${status.state === "failed" ? "error" : ""}">${esc(progressText(status))}</div>
         ${warnings}
-        <div><a class="button" href="./">새 분석</a></div>
+        ${followText ? `<div class="hint">${esc(followText)}</div>` : ""}
+        <div class="hint">이 화면을 떠나도 분석은 계속됩니다. 「지난 분석」에서 다시 열 수 있습니다.</div>
       </section>`;
   }
 
   async function openJob(id, first) {
+    document.body.classList.add("served");
+    if (!first) followText = "";
     const mine = ++polling;
     setGameParam(id);
     $("new").hidden = false;
@@ -2102,6 +2183,8 @@ if (typeof document !== "undefined") {
     app.start().catch((err) => appMessage(err.message || err));
   }
 
+  if (typeof window !== "undefined") window.addEventListener("popstate", () => { if (location.protocol.startsWith("http")) location.reload(); });
+  if (!location.protocol.startsWith("http") && $("home")) $("home").removeAttribute("href");
   const embedded = document.getElementById("calliope-doc");  // a page built with its document
   const params = new URLSearchParams(location.search);
   const param = params.get("file"), game = params.get("game");
@@ -2118,7 +2201,7 @@ if (typeof document !== "undefined") {
   } else if (game) {
     openJob(game);
   } else if (location.protocol.startsWith("http")) {
-    client.list().then((r) => { if (r.ok && r.body && Array.isArray(r.body.games)) showAnalysePanel(r.body.games); })
+    client.list().then((r) => { if (r.ok && r.body && Array.isArray(r.body.games)) showAnalysePanel(r.body.games, r.body.commentary === true); })
       .catch(() => { /* a static server without the API: the page stays as it is */ });
   }
 }
