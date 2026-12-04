@@ -101,10 +101,51 @@ main {
 @media (prefers-reduced-motion: reduce) { #evalbar .fill { transition: none; } }
 .controls { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .controls button { min-width: 44px; }
-#graph svg { display: block; width: 100%; height: 110px; cursor: pointer; }
+#graph svg { display: block; width: 100%; height: 76px; cursor: pointer; }
 #graph { padding: 6px; }
+#graph .gwrap { position: relative; }
+#graph .gmark { position: absolute; width: 8px; height: 8px; border-radius: 50%; transform: translate(-50%, -50%);
+  border: 1px solid var(--panel); pointer-events: none; }
+#graph .gside { position: absolute; left: 4px; font-size: 10px; color: var(--muted); pointer-events: none; }
 
-.right { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.center, .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* the commentary card: the engine's verdict (facts) on top, the AI commentary under it */
+#comment { padding: 0; }
+#comment > #ply, #comment > #ai { border: 0; border-radius: 0; background: transparent; }
+#comment > #ai { border-top: 1px solid var(--border); }
+.players .errs { font-size: 12px; color: var(--muted); margin-left: 8px; white-space: nowrap; }
+.players .errs b { font-weight: 700; }
+.engine-ko { margin: 6px 0 2px; font-size: 15px; }
+details.engine-en { margin-top: 6px; font-size: 13px; }
+details.engine-en > summary { cursor: pointer; color: var(--muted); }
+details.engine-en #text { font-size: 14px; }
+#ai:not(.evidence) .chip, #ai:not(.evidence) .ai-props { display: none; }
+#ai .ai-sentences .sent.has-frames { text-decoration: none; }
+#ai .ai-sentences .sent.has-frames:hover, #ai .ai-sentences .sent.has-frames.active { background: var(--ref-soft); }
+#helpbox { position: fixed; top: 56px; right: 16px; z-index: 20; width: min(420px, calc(100vw - 32px)); padding: 12px 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); font-size: 13px; }
+#helpbox[hidden] { display: none; }
+#helpbox .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; color: var(--muted); }
+#meta { padding: 4px 2px; }
+@media (min-width: 861px) {
+  /* one screen, no page scroll: the board, the commentary and the move list side by side (UX-6) */
+  :root { --board: min(720px, calc(100vh - 320px)); }
+  #app.result { height: calc(100vh - 58px); max-width: 1720px; padding: 12px 16px; gap: 14px;
+    grid-template-columns: calc(var(--board) + 34px) minmax(0, 1fr) 250px; overflow: hidden; }
+  #app.result #keys .keys-list { max-height: 78px; overflow-y: auto; }
+  #app.result #moves .mv { gap: 4px; padding: 2px 4px; }
+  #app.result .left { min-height: 0; }
+  #app.result .center { min-height: 0; }
+  #app.result #comment { flex: 1; min-height: 0; overflow-y: auto; }
+  #app.result .side { min-height: 0; }
+  #app.result #moves { flex: 1; min-height: 0; max-height: none; }
+}
+@media (min-width: 861px) and (max-width: 1279px) {
+  #app.result { grid-template-columns: calc(var(--board) + 34px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 190px; }
+  #app.result .left { grid-row: 1 / 3; }
+  #app.result .side { grid-column: 2; grid-row: 2; }
+}
 #ply { padding: 14px 16px; }
 #ply h2 { margin: 0 0 6px; font-size: 18px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .badge {
@@ -186,17 +227,12 @@ details.claims li { margin: 2px 0; }
 #moves .mv.has-memo::after { content: "메모"; color: var(--muted); font-size: 10px; border: 1px solid var(--border); border-radius: 4px; padding: 0 3px; line-height: 1.3; }
 .ai-mark { font-size: 11px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 0 4px; }
 .san-ko { font-size: 14px; color: var(--muted); margin: -4px 0 8px; }
-#summary .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; color: var(--muted); }
 details.notation { margin-top: 8px; font-size: 13px; }
 details.notation summary { cursor: pointer; color: var(--muted); }
 details.notation p { margin: 4px 0; line-height: 1.6; }
 #meta details summary { cursor: pointer; }
 .sym { font-size: 12px; font-weight: 700; min-width: 16px; text-align: center; }
 
-#summary { padding: 10px 12px; font-size: 13px; overflow-x: auto; }
-#summary table { border-collapse: collapse; width: 100%; }
-#summary th, #summary td { padding: 2px 6px; text-align: center; }
-#summary th:first-child, #summary td:first-child { text-align: left; }
 #meta { padding: 10px 12px; font-size: 12px; color: var(--muted); }
 .warn { background: var(--warn-bg); color: var(--warn-text); padding: 6px 10px; border-radius: 6px; margin-bottom: 6px; font-size: 13px; }
 #analyse { grid-column: 1 / -1; padding: 16px; display: flex; flex-direction: column; gap: 10px; text-align: left; color: var(--text); }
@@ -234,14 +270,15 @@ details.notation p { margin: 4px 0; line-height: 1.6; }
 @media (max-width: 860px) {
   /* one column: the explanation right under the board, the move list and the rest after it */
   main { grid-template-columns: minmax(0, 1fr); gap: 10px; padding-bottom: 76px; }
-  .panel, #analyse, #analyse .import, #summary { min-width: 0; max-width: 100%; }
+  .panel, #analyse, #analyse .import { min-width: 0; max-width: 100%; }
+  #comment > #ply, #comment > #ai { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
   #analyse input#import-q { width: 100%; }
   .left { position: static; }
   #preview { position: sticky; top: 0; }
-  .left, .right { display: contents; }
+  .left, .center, .side, #comment { display: contents; }
   #top { order: 1; } #preview { order: 2; } .board-wrap { order: 3; } #bottom { order: 4; }
   #keys { order: 5; } #ply { order: 5; } #ai { order: 5; }
-  #graph { order: 6; } #moves { order: 7; } #summary { order: 8; }
+  #graph { order: 6; } #moves { order: 7; }
   #meta { order: 9; }
   #moves { max-height: 260px; }
   .controls {
@@ -261,10 +298,12 @@ details.notation p { margin: 4px 0; line-height: 1.6; }
     <a class="button" id="new" href="./" hidden>새 분석</a>
     <label class="button" for="file">결과 파일 열기</label>
     <input type="file" id="file" accept=".json,application/json">
+    <button id="help-btn" title="기보 읽는 법과 기호" aria-expanded="false">?</button>
     <button id="theme" title="테마 전환">테마</button>
   </div>
 </header>
 
+<div id="helpbox" class="panel" hidden></div>
 <main id="app">
   <section id="empty" class="panel">
     <p><b>calliope_result_v1</b> JSON 파일을 열거나 이 창에 끌어다 놓으세요.</p>
@@ -370,6 +409,32 @@ function sanKo(san, white) {
   let text = m[3] ? `${side}${subject} ${m[4]}의 기물을 잡음` : `${side}${subject} ${toSquare(m[4])} 이동`;
   if (m[5]) text += `, ${SAN_PIECE[m[5]]}${m[5] === "N" ? "로" : "으로"} 프로모션`;
   return text + tail;
+}
+
+const GRADE_SENTENCE = {
+  best: "최선의 수입니다.", excellent: "아주 좋은 수입니다.", good: "좋은 수입니다.",
+  inaccuracy: "부정확한 수입니다.", mistake: "실수입니다.", blunder: "큰 실수(블런더)입니다.",
+};
+const LABEL_SENTENCE = {
+  brilliant: "기물을 내주는 뛰어난 수입니다.", great: "결정적인 순간에 찾은 좋은 수입니다.",
+  miss: "상대의 실수를 응징할 기회를 놓쳤습니다.", forced: "사실상 유일한 수입니다.",
+};
+
+/** The engine's verdict on a ply in Korean (UX-6), from its grade and label only: the English
+ *  explanation stays folded under it until a Korean phrasebook exists. "" when there is none. */
+function plyKo(p) {
+  if (!p || p.status === "inconclusive") return "";
+  const label = p.label && LABEL_SENTENCE[p.label.kind];
+  const grade = p.grade && GRADE_SENTENCE[p.grade];
+  // a good move's label says more than its grade; a miss is told after the grade it got
+  if (label && p.label.kind !== "miss") return label;
+  return [grade, label].filter(Boolean).join(" ");
+}
+
+/** A player's bar counts (UX-6): blunders, mistakes and inaccuracies from the document's summary. */
+function errorCounts(summary, side) {
+  const g = (summary && summary[side] && summary[side].grades) || {};
+  return [["blunder", "??"], ["mistake", "?"], ["inaccuracy", "?!"]].map(([k, sym]) => ({ kind: k, sym, n: g[k] || 0 }));
 }
 
 const KEY_GRADES = ["blunder", "mistake"];
@@ -1165,7 +1230,7 @@ const CalliopeViewer = { parsePlacement, applyUci, gamePositions, refFrames, seg
                          readableCommentary, propositionLine, propositionFrames, positionMarks, commentaryIndex,
                          commentaryHtml,
                          fetchCommentary, AI_NOTE, appBridge, showGameArguments, toolText, keptPly,
-                         sanKo, keyMoments, openingPly, chipLabel, koError, importQuery, chesscomGames, importClient,
+                         sanKo, keyMoments, openingPly, chipLabel, koError, plyKo, errorCounts, importQuery, chesscomGames, importClient,
                          viewDocument, pollInterval, stateText, jobText,
                          APP_PROTOCOL, VIEWER_VERSION, SIZE_DEBOUNCE_MS };
 if (typeof globalThis !== "undefined") globalThis.CalliopeViewer = CalliopeViewer;
@@ -1221,14 +1286,18 @@ if (typeof document !== "undefined") {
         </div>
         <div class="panel" id="graph"></div>
       </div>
-      <div class="right">
+      <div class="center">
         <div class="panel" id="keys" hidden></div>
-        <div class="panel" id="ply"></div>
-        <div class="panel" id="ai" hidden></div>
+        <div class="panel" id="comment">
+          <div class="panel" id="ply"></div>
+          <div class="panel" id="ai" hidden></div>
+        </div>
+      </div>
+      <div class="side">
         <div class="panel" id="moves"></div>
-        <div class="panel" id="summary"></div>
-        <div class="panel" id="meta"></div>
+        <div id="meta"></div>
       </div>`;
+    $("app").classList.add("result");
     $("first").onclick = () => go(0);
     $("prev").onclick = () => go(state.ply - 1);
     $("next").onclick = () => go(state.ply + 1);
@@ -1239,7 +1308,7 @@ if (typeof document !== "undefined") {
       const n = state.doc.game.moves.length;
       go(Math.round(((e.clientX - r.left) / r.width) * n));
     };
-    renderMoves(); renderSummary(); renderMeta();
+    renderMoves(); renderMeta();
   }
 
   function go(ply) {
@@ -1295,8 +1364,11 @@ if (typeof document !== "undefined") {
       `<span class="name">${esc(h[side] || (side === "white" ? "백" : "흑"))}</span>` +
       (h[side + "_rating"] ? `<span class="rating">(${h[side + "_rating"]})</span>` : "") + "</div>";
     const [top, bottom] = state.flipped ? ["white", "black"] : ["black", "white"];
-    $("top").innerHTML = one(top) + `<span class="hint">${esc(h.result || "")}</span>`;
-    $("bottom").innerHTML = one(bottom) + `<span class="hint">${esc([h.time_control, h.date].filter(Boolean).join(" · "))}</span>`;
+    const errs = (side) => `<span class="errs" title="블런더 · 실수 · 부정확">` + errorCounts(state.doc.summary, side)
+      .map((c) => `<b style="color:var(--${c.kind})">${c.sym}</b> ${c.n}`).join(" · ") + "</span>";
+    $("top").innerHTML = one(top) + errs(top) + `<span class="hint" style="margin-left:auto">${esc(h.result || "")}</span>`;
+    $("bottom").innerHTML = one(bottom) + errs(bottom) +
+      `<span class="hint" style="margin-left:auto">${esc([h.time_control, h.date].filter(Boolean).join(" · "))}</span>`;
   }
 
   function renderBoard() {
@@ -1360,13 +1432,13 @@ if (typeof document !== "undefined") {
     }
     const segs = p.segments.map((s, i) => {
       const cls = ["seg", s.source, s.refs.length ? "has-refs" : ""].join(" ");
-      return `<span class="${cls}" data-i="${i}">${esc(s.text)}</span>`;
+      return `<span class="${cls}" data-i="${i}"${s.refs.length ? ` title="누르면 판에 고정 (Esc로 해제)"` : ""}>${esc(s.text)}</span>`;
     }).join("");
-    const claims = p.claims.map((c) => `<li>${esc(c.template)} — ${esc(c.role)}, ${esc(c.status)}${c.rendered ? " (본문)" : ""}</li>`).join("");
-    const underlined = p.segments.some((s) => s.refs.length);
-    el.innerHTML = head + `<div id="text">${segs}</div>` + evline +
-      (underlined ? `<div class="hint">밑줄 친 부분: 마우스를 올리면 미리보기, 누르면 고정 (Esc로 해제)</div>` : "") +
-      (claims ? `<details class="claims"><summary>근거 주장 ${p.claims.length}개</summary><ul>${claims}</ul></details>` : "");
+    const verdict = plyKo(p);
+    // UX-6: one card. With an AI commentary the engine's English sentence repeats its first line,
+    // so it is folded; without one the verdict in Korean leads and the English waits under it.
+    el.innerHTML = head + evline + (verdict ? `<p class="engine-ko">${esc(verdict)}</p>` : "") +
+      `<details class="engine-en"><summary>엔진 설명 (영어)</summary><div id="text">${segs}</div></details>`;
     el.querySelectorAll(".seg.has-refs").forEach((span) => {
       const seg = p.segments[Number(span.dataset.i)];
       span.onmouseenter = () => { if (!state.preview || !state.preview.pinned) setPreview(seg, span, false); };
@@ -1452,7 +1524,10 @@ if (typeof document !== "undefined") {
     } else if (app) {
       actions = `<button id="ai-refresh" ${app.canRefresh() ? "" : "disabled"}>해설 새로고침</button>`;
     }
+    if (index && index.any) actions = `<button id="ai-evidence" aria-pressed="${ai.evidence ? "true" : "false"}">${ai.evidence ? "근거 숨기기" : "근거 보기"}</button>` + actions;
     actionsEl.innerHTML = actions;
+    el.classList.toggle("evidence", !!ai.evidence);
+    if ($("ai-evidence")) $("ai-evidence").onclick = () => { ai.evidence = !ai.evidence; renderAiControls(); };
     const jobLine = ai.server && !app ? commentaryJobText(ai.job) : "";
     const disabledHint = ai.server && !app && !jobLine && ai.job && ai.job.available === false && ai.job.reason
       ? `<div id="ai-job" class="hint">${esc(ai.job.reason)}</div>` : "";
@@ -1512,7 +1587,7 @@ if (typeof document !== "undefined") {
     ).join("");
     bodyEl.innerHTML = (ai.error ? `<div class="error">${esc(ai.error)}</div>` : "") +
       (ai.server && !index && !ai.error ? `<div class="hint">해설을 불러오는 중…</div>` : "") +
-      (body ? `<div class="hint">${esc(AI_NOTE)}</div>` + body : "") + placeholder +
+      body + placeholder +
       tier0Html;
     bodyEl.querySelectorAll(".ai-one").forEach((box) => {
       const c = ai.shown[Number(box.dataset.k)];
@@ -1523,6 +1598,11 @@ if (typeof document !== "undefined") {
         chip.onmouseleave = () => props.forEach((li) => li.classList.remove("hl"));
         const p = c.propositions.find((x) => x.id === chip.dataset.p);
         if (p) previewOn(chip, propositionFrames(p));
+      });
+      box.querySelectorAll("li.sent").forEach((li) => {  // UX-6: a sentence previews what it cites
+        const cited = [...li.querySelectorAll(".chip")].map((chip) => c.propositions.find((x) => x.id === chip.dataset.p));
+        const p = cited.find((x) => x && propositionFrames(x).length);
+        if (p) previewOn(li, propositionFrames(p));
       });
       const subject = box.querySelector(".ai-subject");
       if (subject && c.display) previewOn(subject, propositionFrames({ kind: "engine_score", display: c.display.subject }));
@@ -1830,30 +1910,28 @@ if (typeof document !== "undefined") {
     };
     for (const pt of pts) { if (pt) run.push(pt); else flush(); }
     flush();
-    for (const pt of pts) {
+    for (const pt of pts) {  // round marks in HTML over the stretched drawing (agy #14)
       if (!pt) continue;
       const [ply, v, p] = pt;
       const kind = p.label ? p.label.kind : (["inaccuracy", "mistake", "blunder"].includes(p.grade) ? p.grade : null);
-      if (kind) marks += `<circle cx="${x(ply).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.6" fill="var(--${kind})" stroke="var(--panel)" stroke-width="1"/>`;
+      if (kind) marks += `<span class="gmark" style="left:${(x(ply) / W * 100).toFixed(2)}%;top:${(y(v) / H * 100).toFixed(2)}%;background:var(--${kind})"></span>`;
     }
-    const cur = `<line x1="${x(state.ply).toFixed(1)}" x2="${x(state.ply).toFixed(1)}" y1="0" y2="${H}" stroke="var(--accent)" stroke-width="1.5"/>`;
-    $("graph").innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="평가 그래프">` +
+    const cur = `<line x1="${x(state.ply).toFixed(1)}" x2="${x(state.ply).toFixed(1)}" y1="0" y2="${H}" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+    $("graph").innerHTML = `<div class="gwrap"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="평가 그래프">` +
       `<rect width="${W}" height="${H}" fill="var(--eval-black)"/>${area}${line}` +
-      `<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" stroke="var(--eval-line)" stroke-dasharray="3 3" stroke-width="0.8"/>${cur}${marks}</svg>`;
+      `<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" stroke="var(--eval-line)" stroke-dasharray="3 3" stroke-width="0.8"/>${cur}</svg>` +
+      `${marks}<span class="gside" style="top:2px">백 우세 ↑</span><span class="gside" style="bottom:2px;color:var(--eval-black)">흑 우세 ↓</span></div>`;
+    $("graph").onmousemove = (e) => {  // which move and its evaluation, under the pointer
+      const svgEl = e.currentTarget.querySelector("svg");
+      if (!svgEl) return;
+      const r = svgEl.getBoundingClientRect();
+      const ply = Math.max(1, Math.min(n, Math.round(((e.clientX - r.left) / r.width) * n)));
+      const p = state.plies.get(ply), m = state.doc.game.moves[ply - 1];
+      e.currentTarget.title = m ? `${p && p.fen_before ? numbered(p.fen_before, m.san) : m.san}` +
+        (p && p.evaluation && p.evaluation.played ? ` · ${scoreText(p.evaluation.played)}` : "") + " (누르면 이동)" : "";
+    };
   }
 
-  function renderSummary() {
-    const s = state.doc.summary;
-    const cols = [...Object.keys(GRADES).map((g) => [g, GRADES[g], "grades"]), ...Object.keys(LABELS).map((k) => [k, LABELS[k], "labels"])];
-    const head = cols.map(([k, info]) => `<th title="${esc(info.ko)}" style="color:var(--${k})">${esc(info.sym)}</th>`).join("");
-    const row = (side) => `<tr><td>${side === "white" ? "백" : "흑"}</td>` +
-      cols.map(([k, , group]) => `<td>${(s[side][group] || {})[k] || 0}</td>`).join("") + `<td>${s[side].inconclusive}</td></tr>`;
-    const legend = cols.map(([k, info]) => `<span><b style="color:var(--${k})">${esc(info.sym)}</b> ${esc(info.ko)}</span>`).join("") +
-      `<span><b>…</b> 판정 보류</span><span><span class="ai-mark">AI</span> AI 해설이 있는 수</span>` +
-      `<span><span class="ai-mark" style="color:var(--muted);border-color:var(--border)">메모</span> 자동 메모만 있는 수</span>`;
-    $("summary").innerHTML = `<table><tr><th></th>${head}<th title="판정 보류">…</th></tr>${row("white")}${row("black")}</table>` +
-      `<div class="legend">${legend}</div>` + NOTATION_HELP;
-  }
 
   function renderMeta() {
     const d = state.doc, pr = d.provenance, g = d.grading;
@@ -1921,6 +1999,23 @@ if (typeof document !== "undefined") {
     e.preventDefault();
   });
 
+  // UX-6: 「?」 in the header — the symbols and the notation, instead of a panel on every screen
+  const helpLegend = [...Object.entries(GRADES), ...Object.entries(LABELS)]
+    .map(([k, info]) => `<span><b style="color:var(--${k})">${esc(info.sym)}</b> ${esc(info.ko)}</span>`).join("") +
+    `<span><span class="ai-mark">AI</span> AI 해설이 있는 수</span>` +
+    `<span><span class="ai-mark" style="color:var(--muted);border-color:var(--border)">메모</span> 자동 메모만 있는 수</span>`;
+  $("helpbox").innerHTML = `<b>기호</b><div class="legend">${helpLegend}</div>` +
+    NOTATION_HELP.replace('<details class="notation">', '<details class="notation" open>') +
+    `<p class="hint">AI 해설의 「출처 확인」: ${esc(AI_NOTE)} 「근거 보기」를 켜면 문장마다 인용한 근거가 보입니다.</p>`;
+  $("help-btn").onclick = (e) => {
+    e.stopPropagation();
+    $("helpbox").hidden = !$("helpbox").hidden;
+    $("help-btn").setAttribute("aria-expanded", String(!$("helpbox").hidden));
+  };
+  document.addEventListener("click", (e) => {
+    if (!$("helpbox").hidden && !e.target.closest("#helpbox")) $("helpbox").hidden = true;
+  });
+
   const themes = [null, "light", "dark"];
   let theme = 0;
   try { theme = Math.max(0, themes.indexOf(localStorage.getItem("calliope-theme"))); } catch (_) { /* no storage */ }
@@ -1942,6 +2037,7 @@ if (typeof document !== "undefined") {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   let polling = 0;  // a newer job view stops an older poll
   let followText = "";  // UX-4: the progress screen's line on the AI commentary that follows
+  let askedPly;  // UX-6: `?ply=N` opens the first game shown at that move
 
   function setGameParam(id) {
     const url = new URL(location.href);
@@ -1959,6 +2055,7 @@ if (typeof document !== "undefined") {
 
   function showAnalysePanel(games, aiAvailable) {
     document.body.classList.add("served");  // the web app: the header keeps only its own buttons
+    $("app").classList.remove("result");
     aiPolling += 1;
     aiPollingActive = false;
     aiLoad += 1;
@@ -2068,6 +2165,7 @@ if (typeof document !== "undefined") {
   }
 
   function renderJob(status) {
+    $("app").classList.remove("result");
     if (status.commentary) followText = {
       after_analysis: "분석이 끝나면 AI 해설이 이어서 만들어집니다. 결과 화면은 해설을 기다리지 않고 먼저 열립니다.",
       started: "AI 해설을 만들기 시작했습니다.", exists: "이 대국에는 이미 AI 해설이 있습니다.",
@@ -2099,7 +2197,8 @@ if (typeof document !== "undefined") {
       if (mine !== polling || last.state !== "done") return;
       const r = await client.result(id);
       if (!r.ok) throw new Error((r.body && r.body.error) || `결과를 읽지 못했습니다 (${r.status})`);
-      load(r.body, gameTitle(last.game));
+      load(r.body, gameTitle(last.game), askedPly);
+      askedPly = undefined;
       loadCommentary(id);
       loadCommentaryJob(id);
     } catch (err) {
@@ -2199,6 +2298,7 @@ if (typeof document !== "undefined") {
     fetch(param).then((r) => { if (!r.ok) throw new Error(`${param}: ${r.status}`); return r.json(); })
       .then((doc) => load(doc, param)).catch(showError);
   } else if (game) {
+    if (params.get("ply") !== null && Number.isInteger(Number(params.get("ply")))) askedPly = Number(params.get("ply"));
     openJob(game);
   } else if (location.protocol.startsWith("http")) {
     client.list().then((r) => { if (r.ok && r.body && Array.isArray(r.body.games)) showAnalysePanel(r.body.games, r.body.commentary === true); })
