@@ -1235,3 +1235,50 @@ checked every judging against its schema and its bundle.
 
 **No score row.** `tools.rx score` makes a row from RX runs and their audited judging exports. It
 has no tool-free arm and no judge protocol without citations.
+
+## 2026-12-04 — the web app for a player: one-step start, key moments, importing a game (branch `app/usability`)
+
+**Why.** Using the app took a developer's steps: environment variables and a command line, a PGN
+pasted by hand (the midterm review named this), and a result page that opened on move 1 with
+English per-move text, an unexplained `·` for AI commentary, and engine settings in plain view. In
+the owner's Windows `.venv` the `anthropic` package was missing, so the server silently chose
+OpenRouter although a Claude API key was set.
+
+**What.**
+- **UX-1, one-step start.** `start-calliope.cmd` (Windows, double-click; it runs
+  `tools/serve/start.ps1`) and `start-calliope.sh` start `tools.serve --open` with the repository's
+  `.venv` and `.env`. `tools.serve` finds Stockfish without `CALLIOPE_STOCKFISH_PATH`: then
+  `stockfish` on PATH, then a Stockfish unpacked under `.venv/stockfish*/` or a root `stockfish*/`
+  folder (`find_stockfish`). With `--open`, an app already answering on the port is opened instead
+  of a second start failing (`already_running`). A warning is printed when the Claude API key is
+  set but the commentary goes to OpenRouter because `anthropic` is missing (`model_notice`).
+  `.gitattributes` keeps the scripts' line endings.
+- **UX-2, the result page.**
+  - A **key moments** panel above the move: blunders, mistakes, the miss / brilliant / great
+    labels and every ply with an AI commentary, one button each (`keyMoments`).
+  - A game opens on its first AI commentary, else its first key moment (`openingPly`). In server
+    mode it moves there when the commentary arrives, until the reader moves.
+  - Under each move's title, the move in Korean words ("흑 나이트가 f7의 기물을 잡음", `sanKo`).
+    The same words are the move list's tooltips.
+  - The move list marks AI commentary with an "AI" badge instead of `·`. Under the grade table
+    there is a legend of the symbols and a 「기보 읽는 법」 box (also on the start position).
+  - Engine and grading settings are folded under 「분석 정보」. The proposition list is folded.
+    Server citation codes show as `s1·score` (`chipLabel`), with the full id as the chip's title.
+    "Tier 0 · 자동 메모" is now "자동 메모".
+- **UX-3, importing a game.** The analyse panel has 「온라인 대국 불러오기」.
+  - A Chess.com username or profile link lists that player's standard games of the last two
+    months, newest first (`api.chess.com/pub`); a click starts the analysis.
+  - A Lichess game link fetches that game (`lichess.org/game/export/{id}`) and starts it.
+  - Both public APIs allow browser requests (CORS). Lichess's per-user listing answered 404 on
+    2026-12-04, so Lichess is by game link only.
+
+The per-move explanation is still English (`phrases_en_v1`); a Korean phrasebook is open work.
+
+**Tests.** `tests/tools/test_serve_start.py`; `tests/viewer/test_viewer_ux.py` with `check_ux.js`
+(a fake fetch for both sites); `test_viewer_ai.py` updated for the chips' title. In WSL,
+`tests/viewer`, `tests/tools/test_serve_start.py`, `tests/server/test_serve_commentary.py` and
+`tests/server/test_web.py` pass: 90 passed, 1 skipped.
+`test_run_commentary_deadline_sets_abort_and_returns_timeout` fails under the Windows `.venv` on
+`main` as well.
+
+**No score row.** No harness, tool, guide or model change: the commentary is the same.

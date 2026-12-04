@@ -5,8 +5,15 @@ grades and labels, an evaluation graph, and each ply's explanation. Hover an und
 explanation to see what it names on the board, each in its own position (AR-D §4): the piece, the
 move, or the line, step by step. Click to pin it; `Esc` releases it.
 
-It is one file, `index.html`, with no dependencies and no network access. It needs no server
-and no API: the analysis is done beforehand by `tools/explain_game`.
+It is one file, `index.html`, with no dependencies. It needs no server and no API: the analysis is
+done beforehand by `tools/explain_game`. Its only network access is the import on the analyse
+panel, made when the reader asks for it.
+
+A game opens on its first AI commentary, else on its first key moment. The **key moments** panel
+lists the blunders, the mistakes, the miss / brilliant / great labels and the plies with an AI
+commentary. Each move's title carries the move in Korean words ("흑 나이트가 f7의 기물을 잡음"); the
+same words are the move list's tooltips. A legend of the symbols and a 「기보 읽는 법」 box sit under
+the grade table (UX-2).
 
 ## With the analysis server (AS-D, AS2)
 
@@ -19,6 +26,11 @@ The server serves this page at its root. With the API there, the page opens on a
 panel**: paste a PGN (or pick a `.pgn` file), optionally a ply range, and start. The page then
 shows the progress (plies done, the current move, the time left) by polling every 2 s, and the
 result when it is done. `?game=<id>` reopens a job; earlier games are listed on the panel.
+
+The panel also imports a game (UX-3). A Chess.com username lists that player's games of the last
+two months, from `api.chess.com/pub`; a Lichess game link fetches that game from
+`lichess.org/game/export/`. A picked game starts its analysis at once. `start-calliope.cmd` /
+`start-calliope.sh` at the repository root start the server with `--open` (UX-1).
 
 Every URL the page uses is relative, so it works under a proxy's prefix: open code-server's
 `/proxy/8765/` (a path without the trailing `/` is corrected by the page itself).

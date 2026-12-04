@@ -26,6 +26,15 @@ causes, and scores 4.33 / 5.
 
 ## Use
 
+**The web app, in one step.** After `python -m venv .venv` and `pip install -e ".[agent]"`, unpack
+Stockfish 19 into a `stockfish` folder in the repository (or set `CALLIOPE_STOCKFISH_PATH`) and put
+`ANTHROPIC_API_KEY=…` in a `.env` file for AI commentary. Then double-click `start-calliope.cmd`
+(Windows) or run `./start-calliope.sh`. The app opens in the browser. Paste a PGN, or enter a
+Chess.com username or a Lichess game link to import a game. The result opens on the game's key
+moments; 「AI 해설 생성」 writes the Korean commentary (about $0.08–0.19 a game on the Claude API).
+
+The same, by hand:
+
 ```sh
 # one game, explained ply by ply, as text and as a result document
 CALLIOPE_STOCKFISH_PATH=… PYTHONPATH=. python -m tools.explain_game game.pgn --json game.json

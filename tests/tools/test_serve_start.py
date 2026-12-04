@@ -1,0 +1,104 @@
+"""UX-1: the one-step start. Stockfish found without the environment variable, an app already
+running opened instead of a second one, a warning when the Claude API key cannot be used, and the
+launch scripts present."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pytest
+
+from tools.serve import __main__ as serve_main
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _engine(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"")
+    path.chmod(0o755)
+    return path
+
+
+def test_find_stockfish_prefers_the_variable_then_path_then_the_repository(tmp_path, monkeypatch) -> None:
+    name = "stockfish-x86-64.exe" if os.name == "nt" else "stockfish-x86-64"
+    unpacked = _engine(tmp_path / ".venv" / "stockfish19" / "stockfish" / name)
+    _engine(tmp_path / ".venv" / "stockfish19" / "stockfish" / "README.md")
+    monkeypatch.setattr(serve_main.shutil, "which", lambda _: None)
+    assert serve_main.find_stockfish(tmp_path, {"CALLIOPE_STOCKFISH_PATH": "/opt/sf"}) == "/opt/sf"
+    assert serve_main.find_stockfish(tmp_path, {}) == str(unpacked)
+    monkeypatch.setattr(serve_main.shutil, "which", lambda _: "/usr/bin/stockfish")
+    assert serve_main.find_stockfish(tmp_path, {}) == "/usr/bin/stockfish"
+
+
+def test_find_stockfish_in_a_root_folder_and_none_when_absent(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(serve_main.shutil, "which", lambda _: None)
+    assert serve_main.find_stockfish(tmp_path, {}) is None
+    name = "stockfish.exe" if os.name == "nt" else "stockfish"
+    found = _engine(tmp_path / "stockfish_19" / "bin" / name)
+    assert serve_main.find_stockfish(tmp_path, {}) == str(found)
+
+
+def test_already_running_is_false_where_nothing_listens() -> None:
+    assert serve_main.already_running("http://127.0.0.1:9/", timeout=0.2) is False
+
+
+def test_already_running_reads_the_game_listing(monkeypatch) -> None:
+    class Reply:
+        def __init__(self, body: bytes) -> None:
+            self.body = body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return self.body
+
+    import urllib.request
+
+    seen = []
+    monkeypatch.setattr(urllib.request, "urlopen",
+                        lambda url, timeout: seen.append(url) or Reply(b'{"games": []}'))  # fmt: skip
+    assert serve_main.already_running("http://127.0.0.1:8765/") is True
+    assert seen == ["http://127.0.0.1:8765/api/games"]
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout: Reply(b"<html>"))
+    assert serve_main.already_running("http://127.0.0.1:8765/") is False
+
+
+def test_open_with_an_app_already_running_opens_it_and_starts_nothing(monkeypatch, capsys) -> None:
+    opened = []
+    monkeypatch.setattr(serve_main, "already_running", lambda url: True)
+    monkeypatch.setattr(serve_main.webbrowser, "open", opened.append)
+    monkeypatch.setattr(serve_main, "find_stockfish", lambda: pytest.fail("no engine is started"))
+    assert serve_main.main(["--open", "--port", "8799"]) == 0
+    assert opened == ["http://127.0.0.1:8799/"]
+    assert "already running" in capsys.readouterr().err
+
+
+def test_model_notice_only_when_the_claude_key_goes_unused(monkeypatch) -> None:
+    import importlib.util
+
+    key = {"ANTHROPIC_API_KEY": "set"}
+    assert serve_main.model_notice("claude-haiku-5-5", key) is None
+    assert serve_main.model_notice("anthropic/claude-haiku-5.5", {}) is None
+    assert serve_main.model_notice(None, key) is None
+    real = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec", lambda n: None if n == "anthropic" else real(n))
+    notice = serve_main.model_notice("anthropic/claude-haiku-5.5", key)
+    assert notice and "OpenRouter" in notice and "anthropic" in notice
+    monkeypatch.setattr(importlib.util, "find_spec", lambda n: object())
+    assert serve_main.model_notice("anthropic/claude-haiku-5.5", key) is None
+
+
+def test_the_launch_scripts_run_the_server_with_open() -> None:
+    cmd = (ROOT / "start-calliope.cmd").read_text(encoding="utf-8")
+    ps1 = (ROOT / "tools" / "serve" / "start.ps1").read_text(encoding="utf-8")
+    sh = (ROOT / "start-calliope.sh").read_text(encoding="utf-8")
+    assert "tools\\serve\\start.ps1" in cmd
+    assert '"-m", "tools.serve", "--open"' in ps1 and "--env-file" in ps1
+    assert "-m tools.serve --open" in sh and "--env-file" in sh
+    assert ps1.isascii() and cmd.isascii()  # Windows PowerShell 5.1 reads a BOM-less script as ANSI

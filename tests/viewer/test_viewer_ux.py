@@ -1,0 +1,75 @@
+"""UX-2, UX-3 (viewer): a move in Korean words, the key moments and the ply a game opens at, the
+citation chips' short labels, and importing a game from Chess.com or Lichess (a fake fetch)."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+NODE = shutil.which("node")
+pytestmark = pytest.mark.skipif(NODE is None, reason="node is not installed")
+
+
+@pytest.fixture(scope="module")
+def out():
+    run = subprocess.run([NODE, str(ROOT / "tests/viewer/check_ux.js"), str(ROOT / "viewer/index.html")],
+                         capture_output=True, text=True, encoding="utf-8", check=False)  # fmt: skip
+    assert run.returncode == 0, run.stderr
+    return json.loads(run.stdout)
+
+
+def test_a_move_in_words(out) -> None:
+    assert out["san"] == [
+        "흑 나이트가 f7의 기물을 잡음",
+        "백 룩이 e8의 기물을 잡음, 체크메이트",
+        "백 폰이 e4로 이동",
+        "백 퀸이 h6으로 이동",
+        "흑 폰이 d5의 기물을 잡음",
+        "백 킹 쪽으로 캐슬링",
+        "흑 퀸 쪽으로 캐슬링, 체크",
+        "백 폰이 e8로 이동, 퀸으로 프로모션, 체크",
+        "흑 폰이 a1로 이동, 나이트로 프로모션",
+        "흑 비숍이 g7로 이동",
+        "나이트가 f3으로 이동",
+        "",
+    ]
+
+
+def test_key_moments_and_the_opening_ply(out) -> None:
+    assert out["keys"] == [
+        {"ply": 2, "title": "1...e5", "kind": "mistake", "ai": False},
+        {"ply": 3, "title": "2.Qh5", "kind": "great", "ai": True},
+    ]
+    assert [k["ai"] for k in out["keysNoAi"]] == [False, False]
+    # the first AI commentary, else the first key moment, else the first analysed ply
+    assert out["opening"] == [3, 2, 1]
+
+
+def test_chip_labels_shorten_server_codes_only(out) -> None:
+    assert out["chips"] == ["p1", "s1·score", "c3·claim", "x.y"]
+
+
+def test_the_import_box(out) -> None:
+    q = out["queries"]
+    assert q[0] == {"site": "chesscom", "user": "hikaru"}
+    assert q[1] == {"site": "chesscom", "user": "hikaru"}
+    assert q[2] == q[3] == {"site": "lichess", "id": "q7ZvsdUF"}
+    assert all("error" in x for x in q[4:])
+    assert "링크" in q[4]["error"] and "아이디" in q[5]["error"]
+
+
+def test_chess_com_recent_games_and_a_lichess_game(out) -> None:
+    # newest first, the last two months only, variants left out, the result from the players' results
+    assert out["recent"] == [
+        ["alice", "bob", "1-0", "2025.12.03", "블리츠"],
+        ["dave", "alice", "½-½", "2025.11.01", "블리츠"],
+    ]
+    assert out["lichess"].startswith('[Event "L"]')
+    assert "찾을 수 없습니다" in out["missing"]
+    assert not any("/2026/10" in c for c in out["calls"])
+    assert any(c.startswith("https://lichess.org/game/export/q7ZvsdUF?clocks=false") for c in out["calls"])
