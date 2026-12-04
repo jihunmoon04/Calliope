@@ -201,7 +201,7 @@ def app_page(viewer: Path) -> str | None:
     return page[:head] + APP_MARKER + "\n" + page[head:]
 
 
-# RX1-D §6: the min guide for arm A-min only; v8 for RX, whose lesson sets name it
+# RX1-D §6: the min guide for arm A-min only; v8 to reproduce RX's `lessons_v1`, written for it
 GUIDES = ("commentary_ko_v9", "commentary_ko_v8", "commentary_min_v1")
 
 

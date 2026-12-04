@@ -1829,3 +1829,30 @@ def test_rev20_round8_provenance_forged_ledger_and_handle_budget_safety(tmp_path
         assert len(tight.handles) == used_sq + 2
     finally:
         tight.close()
+
+
+def test_rev21_is_rev20_with_harness_guide_v5() -> None:
+    """Change log 2026-12-04: rev. 21 is rev. 20 with `harness_guide_v5` — v4 with guide v9's
+    additions (citing per sentence, a refusal met by citing first, the opening without uncited
+    moves) and S3's ranks, mate counts and signed mates. Every other line is v4's."""
+
+    from pathlib import Path
+
+    info21 = rx_run._harness_info(
+        SimpleNamespace(arm="H", harness_revision=21, harness_guide=None)
+    )
+    info20 = rx_run._harness_info(
+        SimpleNamespace(arm="H", harness_revision=20, harness_guide=None)
+    )
+    assert info21["harness_guide"] == "harness_guide_v5"
+    assert {k: v for k, v in info21.items() if k != "harness_guide"} == {
+        k: v for k, v in info20.items() if k != "harness_guide"
+    }
+    prompts = Path(harness.__file__).parent / "prompts"
+    v4 = (prompts / "harness_guide_v4.md").read_text(encoding="utf-8")
+    v5 = (prompts / "harness_guide_v5.md").read_text(encoding="utf-8")
+    for added in ("인용은 문장마다 검사합니다", "먼저 그 값을 가진 근거 코드를", "`-M3`",
+                  "그 라인의 `s…`를", "기보 없이 말로 씁니다"):  # fmt: skip
+        assert added in v5 and added not in v4, added
+    changed = set(v4.splitlines()[1:]) - set(v5.splitlines())
+    assert len(changed) == 3, changed

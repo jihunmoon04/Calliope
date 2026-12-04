@@ -18,6 +18,7 @@ from tools.rx import run as rx_run
 
 SOURCE_MARK = "SRC-MARK-7f3a"
 VERSION_MARK = "VER-MARK-91c2"
+GUIDE = "commentary_ko_v9"  # a plain arm's guide (change log 2026-12-04)
 
 
 def _lesson(lesson_id: str, **extra) -> dict:
@@ -26,14 +27,14 @@ def _lesson(lesson_id: str, **extra) -> dict:
             "action": ["그 수부터 실제 진행을 explore로 둔다"],
             "success": "그 진행이 무엇으로 이어졌는지 말한다",
             "fallback": "보여 주지 못하면 결론 없이 사실만 말한다",
-            "versions": {"tools": VERSION_MARK, "guide": "commentary_ko_v8"},
+            "versions": {"tools": VERSION_MARK, "guide": GUIDE},
             "source": [f"{SOURCE_MARK}:31"]} | extra  # fmt: skip
 
 
 BUILD = "b" * 64
 
 
-def _set(tmp_path, lessons, status="APPROVED", name="lessons_t", guide="commentary_ko_v8", **extra):
+def _set(tmp_path, lessons, status="APPROVED", name="lessons_t", guide=GUIDE, **extra):
     """A set file; each lesson's versions are the set's (re-review N3) unless `raw` is passed."""
 
     raw = extra.pop("raw", False)
@@ -137,7 +138,7 @@ def test_a_lesson_set_is_refused_for_what_it_must_not_hold(tmp_path) -> None:
     """§2.2: a square or a numbered move, a missing field, more than 8 lessons (a candidates file may
     hold 12), a lesson too long, a repeated id."""
 
-    fixed = {"tools": VERSION_MARK, "guide": "commentary_ko_v8"}
+    fixed = {"tools": VERSION_MARK, "guide": GUIDE}
     assert lesson_sets.problems({"lessons": [_lesson("L01")], "versions": fixed}) == []
     square = _lesson("L01", condition="a5의 비숍이 걸려 있을 때")
     assert lesson_sets.problems({"lessons": [square]})
@@ -411,7 +412,7 @@ def test_a_lesson_s_versions_are_the_set_s(tmp_path) -> None:
     """Re-review N3: a lesson naming another tools version, or a version the set does not fix, is
     refused; the set fixes them when it is written and the owner approves them with it."""
 
-    stale = _lesson("L01", versions={"tools": "old-tools", "guide": "commentary_ko_v8"})
+    stale = _lesson("L01", versions={"tools": "old-tools", "guide": GUIDE})
     path = _set(tmp_path, [stale], raw=True)
     with pytest.raises(ValueError, match="versions.tools"):
         rx_run.lessons(_spec(tmp_path, "D", path))
@@ -427,7 +428,7 @@ def test_a_lesson_carries_every_version_the_set_fixes(tmp_path) -> None:
     bare = {k: v for k, v in _lesson("L01").items() if k != "versions"}
     with pytest.raises(ValueError, match="versions missing"):
         rx_run.lessons(_spec(tmp_path, "D", _set(tmp_path, [bare], raw=True)))
-    partial = _lesson("L01", versions={"tools": VERSION_MARK, "guide": "commentary_ko_v8"})
+    partial = _lesson("L01", versions={"tools": VERSION_MARK, "guide": GUIDE})
     with pytest.raises(ValueError, match="versions.build_id missing"):
         rx_run.lessons(_spec(tmp_path, "D", _set(tmp_path, [partial], raw=True)))
 
@@ -438,7 +439,8 @@ def test_a_set_not_promoted_runs_only_to_reproduce(tmp_path) -> None:
 
     from tools.rx import batch
 
-    dropped = _set(tmp_path, [_lesson("L01")], status="NOT_PROMOTED", name="dropped")
+    dropped = _set(tmp_path, [_lesson("L01")], status="NOT_PROMOTED", name="dropped",
+                   guide="commentary_ko_v8")  # reproduced on the guide it was written for
     with pytest.raises(ValueError, match="--reproduce"):
         rx_run.lessons(_spec(tmp_path, "D", dropped, set_name="validation"))
     spec = _spec(tmp_path, "D", dropped, set_name="validation")

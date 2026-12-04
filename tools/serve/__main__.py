@@ -209,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--harness-revision",
         type=int,
-        choices=(19, 20),
+        choices=(19, 20, 21),
         default=DEFAULT_HARNESS_REVISION,
         help="harness revision for AI commentary generation (default: %(default)s)",
     )

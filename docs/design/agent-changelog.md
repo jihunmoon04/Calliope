@@ -1616,3 +1616,34 @@ square.
 **Tests.** `test_propositions.py`: a cited line's rank and mate count pass, another number does
 not, and a line without a mate gives no count. `test_commentary.py`: `d7+` and `1.d7+` cited pass,
 `d7#` (not a mate) and an uncited `e7+` are refused, a bare `e7` is a square.
+
+## 2026-12-04 — RX on guide v9: harness rev. 21 (`harness_guide_v5`) and the plain arms (branch `agent/s3-counts`)
+
+**Why.** Guide v9 helped agy: refused values were cited instead of deleted, and no opening move was
+written uncited. It reached neither RX nor the web app, though. RX's plain arms (A, B, D) served
+v8. Arm H, which the score runs use and the web app's AI commentary runs on (`tools/serve`, rev.
+20), gives its writer `harness_guide_v4`, not the MCP guide. The lesson sets that name v8 are
+`lessons_v1` (`NOT_PROMOTED`, it runs only to reproduce its result) and `candidates_v1` (screening
+done 2026-11-06). No `APPROVED` or `PROMOTED` set uses the full guide, so none has to be written
+and approved again.
+
+**What.**
+- **Harness rev. 21** is rev. 20 with `harness_guide_v5`. Every revision table names 21 where it
+  names 20: messages, frames v7, tiers, tier-1 guide v5, the lean and short-handle steps,
+  completed cites, the writer, standing numbers, codes only.
+- `harness_guide_v5` is v4 with guide v9's additions, in code-citation words:
+  - citing is checked per sentence, and a sentence writing this or the best move cites `j…`;
+  - an engine line's rank and a mate's count are written by citing its `s…`, and a mate is `M3` or
+    `-M3`;
+  - on a refusal, add the value's code to that sentence's `cites` first, and remove the value only
+    when no code has it;
+  - the opening and earlier scenes are written in words where no cited source has the move.
+- **The plain arms** serve `commentary_ko_v9` (`tools/rx/run.py` `guide_of`). A run with
+  `--reproduce` serves v8, the guide `lessons_v1` was written for, so its result can still be
+  reproduced. A v8 set used on a new run is refused as before (`lessons.use_problems`).
+- `tools/serve` accepts `--harness-revision 21`. The defaults (`score`, `serve`) stay 20 until
+  rev. 21's score row.
+
+**Tests.** `test_rev20_codes.py`: rev. 21's info is rev. 20's but the guide, and v5 is v4 with the
+additions and three lines changed. `test_guidance.py`: the plain arms' guide, v8 to reproduce.
+`test_rx4.py`: the synthetic sets are written for v9, and the reproduced one for v8.

@@ -247,7 +247,8 @@ OTHERS = (
         "How to write the commentary (Korean): v8's, and citing is checked per sentence (the "
         "commented or best move with the judgement j); on a refusal, cite the value's source "
         "before deleting the value; the opening and earlier scenes without moves nothing cites "
-        "(`game_overview`'s moves have no handle). Served to MCP clients and the web app.",
+        "(`game_overview`'s moves have no handle). Served to MCP clients, the web app and RX's "
+        "plain arms.",
         (),
         "agent change log 2026-12-04",
     ),
