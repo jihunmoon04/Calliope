@@ -41,10 +41,11 @@ def test_a_move_in_words(out) -> None:
 
 
 def test_the_engines_verdict_in_korean_and_the_players_errors(out) -> None:
+    # the badge names the grade; only a label's meaning is said again in words
     assert out["verdicts"] == [
-        "부정확한 수입니다.",
+        "",
         "결정적인 순간에 찾은 좋은 수입니다.",
-        "실수입니다. 상대의 실수를 응징할 기회를 놓쳤습니다.",
+        "상대의 실수를 응징할 기회를 놓쳤습니다.",
         "",
         "",
     ]

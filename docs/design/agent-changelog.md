@@ -1421,3 +1421,24 @@ engine's commentary and the AI commentary in one card.
 234 passed, 1 skipped. Checked in Chrome at 1920×1080, 1440×900 and 1100×800, and at 390 px.
 
 **No score row.** The commentary is unchanged.
+
+**After the Claude review (same branch).** A Claude worker tested 13 viewports in light and dark
+against the previous viewer. It found 6 bugs, 6 clear improvements and 3 owner decisions (report:
+`%TEMP%/claude-qa/REPORT.md`). Fixed:
+- **Board size.** The board is bounded by the width as well, so the commentary column keeps at
+  least 360 px: it had shrunk to 140 px at 900×1000.
+- **Height budget.** It is 342 px, so the graph's bottom is no longer cut.
+- **Key moments.** They are no longer cut to two rows, which had hidden 26.Kd2 ??.
+- **Graph.** The side labels sit on a chip and both read. The hover readout is an HTML box with a
+  pointer line instead of the slow native tooltip.
+- **Phone.** The players' error counts take their own line again; the bar had broken.
+- **`?ply`.** An out-of-range value is clamped to the game.
+- **Repeated text.** The Korean verdict says only a label's meaning; the badge already names the
+  grade.
+- **Start position.** Its hint describes sentence hover and pin, and a previewing sentence has a
+  tooltip.
+- **English fold.** It keeps its state across moves.
+- **「?」.** It closes on Esc, sits under the phone's header, and lists 「… 판정 보류」 again.
+- **「근거 보기」.** It appears only on a move with an AI commentary.
+- **Two columns.** The move list is `minmax(190px, 30%)` tall.
+`tests/viewer` passes: 36 passed.
