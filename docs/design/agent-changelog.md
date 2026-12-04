@@ -1453,3 +1453,142 @@ against the previous viewer. It found 6 bugs, 6 clear improvements and 3 owner d
   it cites, one after another; once pinned, ◀ ▶ steps through them.
 `tests/viewer`, `tests/server`, `tests/tools/test_serve_start.py` and
 `tests/test_package_boundaries.py` pass: 234 passed, 1 skipped.
+
+## 2026-12-04 — Black's mate as the digest writes it, `-M3` (branch `agent/signed-mate`)
+
+**Why.** An outside agent (Antigravity CLI, Gemini 4 Hydrogen low and medium) ran RX's task through
+the MCP server alone on 16 games of train, validation and corpus, two efforts, 32 runs. It wrote
+Black's mate as the digest serves it (`score_text`: `M3` White mates, `-M3` Black mates). S3 refused
+it 18 times as "'-M3' is neither a move, a score, a mate, a square nor a cited number": the mate
+pattern had no sign. Haiku 5.5 (arm A) and GPT-6 Luna hit the same refusal in RX's runs. The agents
+read the refusal as a notation rule ("Korean notation requires mate terminology") and deleted the
+mate.
+
+**What.**
+- S3's mate token is `[+-]?(M|#)n`. With a sign it names the side that mates, as a score's sign does,
+  and must be the cited mate: `-M3` is Black's mate in 3. Without a sign it is either side's, as
+  before (`sentences.check_token`).
+- `Allowed.mates` keeps a cited `engine_score`'s mate in White's view (`mate_white`), not its absolute
+  value (`propositions._engine_score`).
+- `token_rule.mate` in `agent_definitions_v1` says so.
+- Not changed: the guidance digest (`agent_guidance_v15`; the rule's statement is not in it) and the
+  build id (engine, profile, reasoning), so RX's bases stay valid.
+
+**Tests.** `test_commentary.py`: the token rule's table (`+M3`, `-M3`, `-#3` against White's mate),
+Black's mate written with and without a sign, in a sentence. `test_propositions.py`: an
+`engine_score` whose mate is Black's allows `-M1` and `M1`, not `+M1`.
+In WSL, `tests/agent`, `tests/tools`, `tests/test_package_boundaries.py` and
+`tests/test_definitions.py` pass: 962 passed, 70 skipped. Left out: the digest golden
+(`test_the_full_view_is_todays_answer_field_for_field`) and `test_calibrate_curve.py`, which fail on
+`main` in this environment too (the Linux engine build, `zstd` missing).
+
+**Score row.** Pending: `python -m tools.rx score run` needs the owner's approval for its API cost.
+
+## 2026-12-04 — a number on a Korean counter: the refusal says how to write it (branch `agent/signed-mate`)
+
+**Why.** In the agy diagnosis (the entry above), `1순위`, `7랭크` and `3수` were S3 number
+violations 33 times out of 41; Haiku 5.5 (arm A) had `1` refused 157 times or more. The refusal
+named the digit only, and the agents found "최선수" by trial, a round trip each.
+
+**What.** The rule is unchanged. A number violation whose token stands on a Korean counter word
+(`순위`, `랭크`, `번째`, `위`, `수`, `줄`) carries `hint` (`sentences.COUNTED_HINT`, Korean): such a
+number is checked as a number; without a cited source, write it without digits (1순위 → 최선수,
+7랭크 → 일곱째 줄, 2번째 후보 → 두 번째 후보), and a mate's count as a cited mate (`M3`).
+
+**Tests.** `test_commentary.py`: the four counter forms carry the hint, a bare number does not, a
+cited number on a counter passes.
+
+## 2026-12-04 — the guide `commentary_ko_v9`: citing per sentence, cite before deleting, the opening (branch `agent/signed-mate`)
+
+**Why.** The agy diagnosis (the entries above) showed three things the guide did not say.
+- Citing is checked per sentence. Most move and square refusals were values the agent had read,
+  including the commented move itself, written in a sentence that did not cite their source.
+- Refused values were deleted instead of cited: 45 of 93 (low) and 29 of 82 (medium) refused tokens
+  were gone from the next submission. Every commentary ended `SOURCE_VERIFIED`, with less in it.
+- v8 asks for the opening in the first scene. `game_overview`'s moves have no handle, so `1.e4`,
+  `2...d6` and `6.Bd3` were refused.
+
+**What.**
+- `commentary_ko_v9` is v8 with three additions in 「제출」:
+  - citing is checked per sentence, and a sentence that writes the commented or best move cites the
+    judgement (j);
+  - on a refusal, add the value's source to that sentence's `cites` first, and remove the value only
+    when no source has it;
+  - the opening and earlier scenes are written with move notation only where the sentence cites the
+    move, otherwise in words; `game_overview`'s moves cannot be cited.
+- The MCP server (`build_server`, `tools.mcp`) and the web app (`tools/serve/commentary.py`) serve
+  v9. RX stays on v8 (`tools/rx/run.py` `guide_of`): its lesson sets name v8 and would need to be
+  written and approved again (`tools/rx/lessons.py`).
+- `prompt.commentary_ko_v9` is in `agent_definitions_v1`; the build lists v9, v8 and `check_ko_v1`.
+  `agent_guidance_v16` pins v15's digest: the instructions, descriptions and searches it covers are
+  unchanged.
+
+**Tests.** `test_guidance.py`: v9 is v8 with the additions and no other line changed, the served
+guide is v9, RX's arm A keeps v8, `agent_guidance_v16`. `test_server.py`: the build's prompts.
+
+## 2026-12-04 — `submit_commentary`'s input schema carries its arguments' shapes (branch `agent/signed-mate`)
+
+**Why.** `items`, `sentences`, `propositions`, `position` and `agent` were free objects in the input
+schema; their shapes were only in the description (about 2 KB). In the agy diagnosis, agy (Gemini)
+sent `items: [null, …]` or `agent: [null]` 11 times in 10 of 32 runs. The SDK refused those before
+the session saw them, so they are not in `tools.jsonl`. RX's harness already gives Haiku a typed
+`submit_commentary` (rev. 20, `_codes_only_tools`).
+
+**What.**
+- `submit_commentary`'s schema gives an item (`ply`, `position`, `move`, `propositions`,
+  `sentences`; `sentences` required; at most 16), a sentence (`text`, `class` sourced |
+  interpretation, `cites` strings, `states`), a proposition (`id`, `kind` one of the kinds, more
+  fields allowed), a position (`ply` and `at`, or `from_root`) and `agent` (`name`, `model`)
+  (`server.py`, `WithJsonSchema`).
+- Only the schema changes. Validation is the free dicts' as before, so a malformed item is still
+  the session's refusal of that item, with its message, not an error of the whole call.
+- `agent_guidance_v17` pins v16's digest: the digest covers instructions, descriptions and
+  searches, not input schemas. `agent_tools_v11` is unchanged: the tools' behaviour and answers are
+  the same.
+- RX's harness still replaces the schema with its own when it does (`_codes_only_tools`).
+
+**Tests.** `test_server.py`: the schema's shapes, and a submission of a good and a malformed item
+answered accepted and refused per item. `test_guidance.py`: `agent_guidance_v17`.
+With the three entries above, in WSL: `tests/agent`, `tests/tools`, `tests/server`, `tests/viewer`,
+`tests/test_package_boundaries.py`, `tests/test_definitions.py` 1144 passed, 107 skipped;
+`tests/reasoning`, `tests/facts`, `tests/results` 1071 passed, 44 skipped. Left out as on `main` in
+this environment: the digest golden and `test_calibrate_curve.py`.
+
+## 2026-12-04 — the four changes above, measured (branch `agent/signed-mate`)
+
+**agy, the same 32 runs again** (16 games × Gemini 4 Hydrogen low and medium, MCP only, RX's task
+with the fixed moments; before → after, low / medium):
+
+| | before | after |
+| --- | --- | --- |
+| items refused | 26 % / 24 % | 28 % / 25 % |
+| refused tokens deleted on resubmission | 45 of 93 / 29 of 82 | 31 of 90 / 17 of 91 |
+| refused tokens kept with more cites | 24 / 24 | 50 / 41 |
+| refusals of a signed mate (`-M3`) | 7 / 11 | 0 / 0 |
+| refused opening moves (move 8 or earlier) | 5 / 8 | 1 / 0 |
+| required moments never accepted | 1 / 1 | 0 / 0 |
+| refused items never resubmitted | 3 / 2 | 0 / 0 |
+| calls refused by schema validation (`items: [null, …]`, `[true, …]`) | 6 in 5 runs / 5 in 5 | 10 in 4 / 7 in 3 |
+
+- The mate fix and guide v9 did what they were for. Signed mates pass, opening moves are no longer
+  written uncited, and refusals are met by citing more than before: deletion fell from 48 % to 34 %
+  (low) and from 35 % to 19 % (medium).
+- The refusal rate did not fall. The counter hint (`hint`) comes with a refusal, so it cannot prevent
+  the first one; number refusals stayed (15 → 13, 26 → 34).
+- The typed schema did not help agy. agy calls MCP tools through its own `call_mcp_tool`, whose
+  `Arguments` is a free object, and it kept sending `null` and `true` for items and agent. The
+  schema stays: it is what a client that binds MCP schemas natively sees, and RX's harness already
+  types the same shapes.
+- Examples of violations are capped at 40 a run, so the violation counts are lower bounds.
+
+**Score row** `agy-fixes-claude`. `python -m tools.rx score run` on 184800218248 and 185264271324
+(harness rev. 20, `claude-haiku-5-5` on the Claude API, $0.138). Judged by judge v2 in two fresh
+headless Claude Code sessions on the owner's login (`claude-opus-5-5`, the method of 2026-11-24);
+both audits passed on the first judging. Completion 6/6, M1b 9.76, M2b 0.833, score 4.0, 41
+sentences (`rev20-codes-claude` on the same two games: M1b 2.27, M2b 0.667, score 4.33, 44
+sentences).
+- The four wrong sentences are about material and attacks: material compared at the wrong point,
+  an attack that already stood written as new, the side of a double attack, a pawn's state placed
+  in the wrong line. None writes a mate or a counter word.
+- Under the harness the writer gets guide v8 and the harness's own schema, so only the S3 changes
+  reach it. The difference is within two games' spread (rev. 20 on 24 moments: M1b 4.57).

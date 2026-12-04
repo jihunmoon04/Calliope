@@ -127,7 +127,7 @@ def test_the_prompts_are_korean_and_the_resources_carry_the_build(tmp_path) -> N
     assert json.loads(glossary.contents[0].text)["grades"]["blunder"] == "블런더"
     agent_build = json.loads(build.contents[0].text)
     assert agent_build["agent_definitions"] == AGENT_DIGEST
-    assert set(agent_build["prompts"]) == {"commentary_ko_v8", "check_ko_v1"}
+    assert set(agent_build["prompts"]) == {"commentary_ko_v9", "commentary_ko_v8", "check_ko_v1"}
     assert len(agent_build["reasoning_build"]) == 64
 
 
@@ -177,6 +177,39 @@ def test_answers_are_compact_json_equal_to_their_structured_content(tmp_path) ->
     assert detail["item"] == full["analysis"]["judgements"][0]
     assert tools["ply"].output_schema["type"] == "object"  # the schema the dict gave, unchanged
     assert tools["detail"].input_schema["required"] == ["game", "ref"]
+
+
+def test_submit_commentary_schema_carries_the_shapes_and_validation_is_unchanged(tmp_path) -> None:
+    """Change log 2026-12-04: the items, sentences, propositions, position and agent carry their
+    shapes in the input schema (they were free objects); a malformed item is still the session's
+    refusal of that item, not a validation error of the call."""
+
+    async def body(client):
+        tool = next(t for t in (await client.list_tools()).tools if t.name == "submit_commentary")
+        await client.call_tool("open_game", {"pgn": GAME})
+        d = (await client.call_tool("ply", {"game": G1, "ply": 1})).structured_content
+        good = {"ply": 1, "propositions": [{"id": "p1", "kind": "judgement",
+                                            "judgement": d["judgement"]}],
+                "sentences": [{"text": "1.e4로 시작했다.", "class": "sourced", "cites": ["p1"]}]}  # fmt: skip
+        bad = {"ply": 1, "sentences": [{"text": "1.e4로 시작했다.", "class": "sourced",
+                                        "cites": [7]}]}  # fmt: skip
+        mixed = await client.call_tool("submit_commentary", {"game": G1, "agent": {"name": "t"},
+                                                             "items": [good, bad]})  # fmt: skip
+        return tool, mixed
+
+    tool, mixed = _run(tmp_path, body)
+    schema = tool.input_schema
+    item = schema["properties"]["items"]["items"]
+    assert item["required"] == ["sentences"] and schema["properties"]["items"]["maxItems"] == 16
+    sentence = item["properties"]["sentences"]["items"]
+    assert sentence["required"] == ["text", "class", "cites"]
+    assert sentence["properties"]["class"]["enum"] == ["sourced", "interpretation"]
+    assert item["properties"]["propositions"]["items"]["properties"]["kind"]["enum"][0] == "judgement"
+    assert schema["properties"]["agent"]["required"] == ["name"]
+    assert schema["required"] == ["game", "agent"]
+    assert not mixed.is_error
+    outcomes = [o["outcome"] for o in mixed.structured_content["items"]]
+    assert outcomes == ["accepted", "refused"]
 
 
 def test_several_subjects_in_one_submission_through_the_client(tmp_path) -> None:

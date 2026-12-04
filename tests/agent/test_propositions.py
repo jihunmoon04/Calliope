@@ -177,6 +177,26 @@ def test_engine_score_and_engine_line(s) -> None:
                             "move": searched["move"]["uci"], "score": searched["score"]})  # fmt: skip
 
 
+def test_an_engine_scores_mate_is_allowed_with_its_side(s, monkeypatch) -> None:
+    """A mate enters `Allowed` in White's view, as the digest writes it: Black's `-M1` is allowed,
+    White's `+M1` is not (agy diagnosis, 2026-12-04)."""
+
+    from types import SimpleNamespace
+
+    from calliope.agent.sentences import check_token
+
+    fools = "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2"  # before 2...Qh4#
+    item = {"move": {"uci": "d8h4"}, "score": {"mate": -1}, "depth": 12}
+    verifier = Verifier(s, s.game(G1))
+    line = SimpleNamespace(item=item, address={"fen": fools})
+    monkeypatch.setattr(verifier, "_search_line", lambda p, field="line": (line, ()))
+    record, allowed = verifier.verify({"id": "p", "kind": "engine_score", "line": "s1.x",
+                                       "move": "Qh4#", "score": {"mate": -1}, "depth": 12})  # fmt: skip
+    assert record["score"] == {"mate": -1} and allowed.mates == {-1}
+    assert check_token("-M1", allowed) is None and check_token("M1", allowed) is None
+    assert check_token("+M1", allowed) is not None
+
+
 def test_material_and_explored_lines(s) -> None:
     x = s.explore(G1, {"ply": 4, "at": "after"}, ["Nc3", "Nxd5", "Nxd5", "Qxd5"])
     p = {"kind": "material", "line": x["ref"], "from": 0, "to": 3, "side": "white", "balance": 2}

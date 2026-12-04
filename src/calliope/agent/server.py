@@ -22,6 +22,7 @@ from mcp.server.apps import Apps
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import Annotations, CallToolResult, TextContent
+from pydantic import WithJsonSchema
 
 from .budget import BudgetError
 from .build import agent_build, definitions_document, find_definitions, guide, text
@@ -73,8 +74,56 @@ definitions로 찾습니다. 프롬프트 calliope_commentary·calliope_check는
 인용한 근거의 값만 씁니다."""
 
 GUIDE_URIS = {
+    "commentary_ko_v9": "calliope://guides/commentary_ko",
     "commentary_ko_v8": "calliope://guides/commentary_ko",
     "check_ko_v1": "calliope://guides/check_ko",
+}
+# Change log 2026-12-04: `submit_commentary`'s arguments carry their shapes in the input schema;
+# they were free objects, the shapes only in the description, and agy (Gemini) sent
+# `items: [null, …]`.
+# Only the schema changes: validation is the free dicts' as before, so the session's own refusals
+# still name what is wrong, per item. An optional argument's schema is its value's (no null).
+SENTENCE_SCHEMA = {
+    "type": "object",
+    "required": ["text", "class", "cites"],
+    "properties": {
+        "text": {"type": "string"},
+        "class": {"type": "string", "enum": ["sourced", "interpretation"]},
+        "cites": {"type": "array", "items": {"type": "string"},
+                  "description": "handles this game served or proposition ids"},  # fmt: skip
+        "states": {"type": "array", "items": {"type": "string"}},
+    },
+}
+PROPOSITION_SCHEMA = {
+    "type": "object",
+    "required": ["id", "kind"],
+    "properties": {"id": {"type": "string"}, "kind": {"type": "string", "enum": list(KINDS)}},
+    "additionalProperties": True,
+    "description": 'the kind\'s fields: definitions(ids=["proposition.<kind>"])',
+}
+POSITION_SCHEMA = {
+    "type": "object",
+    "properties": {"ply": {"type": "integer"}, "at": {"type": "string", "enum": ["before", "after"]},
+                   "from_root": {"type": "array", "items": {"type": "string"}}},  # fmt: skip
+    "description": '{"ply": n, "at": "before" | "after"} or {"from_root": [moves]}',
+}
+AGENT_SCHEMA = {
+    "type": "object",
+    "required": ["name"],
+    "properties": {"name": {"type": "string"}, "model": {"type": "string"}},
+}
+PROPOSITIONS_SCHEMA = {"type": "array", "items": PROPOSITION_SCHEMA}
+SENTENCES_SCHEMA = {"type": "array", "items": SENTENCE_SCHEMA}
+ITEMS_SCHEMA = {
+    "type": "array",
+    "maxItems": 16,
+    "items": {
+        "type": "object",
+        "required": ["sentences"],
+        "properties": {"ply": {"type": "integer"}, "position": POSITION_SCHEMA,
+                       "move": {"type": "string"}, "propositions": PROPOSITIONS_SCHEMA,
+                       "sentences": SENTENCES_SCHEMA},  # fmt: skip
+    },
 }
 SUBMIT_COMMENTARY = (
     "Submit Korean commentary: one subject — a played ply (`ply`) or a judged move (`position` and "
@@ -152,7 +201,8 @@ def app_page(viewer: Path) -> str | None:
     return page[:head] + APP_MARKER + "\n" + page[head:]
 
 
-GUIDES = ("commentary_ko_v8", "commentary_min_v1")  # RX1-D §6: the min guide for arm A-min only
+# RX1-D §6: the min guide for arm A-min only; v8 for RX, whose lesson sets name it
+GUIDES = ("commentary_ko_v9", "commentary_ko_v8", "commentary_min_v1")
 
 
 def _unrecorded(name: str, kind: str = "call"):
@@ -160,7 +210,7 @@ def _unrecorded(name: str, kind: str = "call"):
 
 
 def build_server(session: Session, page: str | None = None,
-                 guide_name: str = "commentary_ko_v8") -> MCPServer:  # fmt: skip
+                 guide_name: str = "commentary_ko_v9") -> MCPServer:  # fmt: skip
     """The session's server; `page` is the App page (`app_page`) or None for a plain `show_game`;
     `guide_name` the commentary guide served at its resource and prompt (RX1-D §6)."""
 
@@ -389,14 +439,16 @@ def build_server(session: Session, page: str | None = None,
     @rec("submit_commentary")
     async def submit_commentary(
         game: str,
-        agent: dict[str, Any],
-        propositions: list[dict[str, Any]] | None = None,
-        sentences: list[dict[str, Any]] | None = None,
+        agent: Annotated[dict[str, Any], WithJsonSchema(AGENT_SCHEMA)],
+        propositions: Annotated[
+            list[dict[str, Any]] | None, WithJsonSchema(PROPOSITIONS_SCHEMA)
+        ] = None,
+        sentences: Annotated[list[dict[str, Any]] | None, WithJsonSchema(SENTENCES_SCHEMA)] = None,
         ply: int | None = None,
-        position: dict[str, Any] | None = None,
+        position: Annotated[dict[str, Any] | None, WithJsonSchema(POSITION_SCHEMA)] = None,
         move: str | None = None,
         language: str = "ko",
-        items: list[dict[str, Any]] | None = None,
+        items: Annotated[list[dict[str, Any]] | None, WithJsonSchema(ITEMS_SCHEMA)] = None,
     ) -> Answer:
         # the description is SUBMIT_COMMENTARY (AG5-D §5.2, AG6-D §5)
         return answer(await run(session.submit_commentary, game, ply, position, move, language,
@@ -430,7 +482,7 @@ def build_server(session: Session, page: str | None = None,
         return text("check_ko_v1.md").format(game=game, ply=ply)
 
     # AG5-D §4: the method for the agent, rendered from the prompts' own files.
-    @server.resource(GUIDE_URIS["commentary_ko_v8"], name="commentary_guide", mime_type="text/markdown",
+    @server.resource(GUIDE_URIS["commentary_ko_v9"], name="commentary_guide", mime_type="text/markdown",
                      title="Calliope 해설 작성 지침",
                      description="How to reason about a move and write its commentary (Korean)",
                      annotations=Annotations(audience=["assistant"], priority=1.0))  # fmt: skip

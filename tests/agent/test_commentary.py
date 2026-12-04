@@ -47,10 +47,50 @@ def _allowed() -> Allowed:
         ("5", False), ("0-0", False), ("Stockfish16", False), ("Ne9", False), ("O-O", False),
         ("O-O+", False), ("Ne3+", False), ("Ne3#", False), ("Nxe3", False), ("17...Re3", False),
         ("17...Rxe3+", True), ("17...Rxe3#", False), ("17", True),
+        ("+M3", True), ("-M3", False), ("-#3", False),  # the cited mate is White's (mate_white 3)
     ],
 )  # fmt: skip
 def test_each_token_rule(token: str, ok: bool) -> None:
     assert (check_token(token, _allowed()) is None) == ok, check_token(token, _allowed())
+
+
+def test_blacks_mate_is_written_as_the_digest_writes_it() -> None:
+    """The digest writes Black's mate `-M3` (`score_text`); S3 had no sign on a mate and refused
+    it as "neither a move, a score, a mate, …" (agy diagnosis, 2026-12-04). A sign names the side
+    that mates and must be the cited one; without a sign a mate is either side's, as before."""
+
+    a = Allowed()
+    a.mates.add(-3)  # Black mates in 3 (mate_white -3)
+    for token in ("-M3", "−M3", "-#3", "M3", "#3"):
+        assert check_token(token, a) is None, (token, check_token(token, a))
+    for token in ("+M3", "-M2", "M2"):
+        assert check_token(token, a) == f"the mate {token!r} is not cited", token
+    assert tokens("엔진은 (-M3), 즉 −M3를 본다.") == ["-M3", "-M3"]
+    ok = check_sentences("ko", [{"text": "엔진 라인에서 흑은 메이트한다(-M3).", "class": "sourced",
+                                 "cites": ["p"]}], {"p": a})  # fmt: skip
+    assert ok == []
+
+
+def test_a_number_on_a_korean_counter_is_refused_with_a_hint() -> None:
+    """`1순위`, `7랭크`, `3수 만에` are numbers to S3 (unchanged); their refusal carries a hint
+    on writing them without digits (agy diagnosis, 2026-12-04). A bare number has none."""
+
+    from calliope.agent.sentences import COUNTED_HINT
+
+    a = Allowed()
+    a.integers.add(2)
+    problems = lambda text: check_sentences(
+        "ko", [{"text": text, "class": "sourced", "cites": ["p"]}], {"p": a}
+    )
+    for text, token in (("엔진의 1순위는 다른 수였고 2점을 잃었다.", "1"),
+                        ("룩이 7랭크로 들어가 2점을 얻는다.", "7"),
+                        ("백은 3수 만에 이기고 2점을 얻는다.", "3"),
+                        ("2번째 후보도 3 번째 후보도 2점이다.", "3")):  # fmt: skip
+        found = problems(text)
+        assert [(v["token"], v.get("hint")) for v in found] == [(token, COUNTED_HINT)], found
+    plain = problems("백은 5점을 얻고 2점을 잃었다.")
+    assert [(v["token"], "hint" in v) for v in plain] == [("5", False)]
+    assert problems("엔진의 2순위 수다.") == []  # a cited number on a counter passes as before
 
 
 def test_capture_check_and_mate_marks_must_hold() -> None:

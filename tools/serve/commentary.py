@@ -545,7 +545,7 @@ async def run_commentary(
         py_entries.append(existing_pp)
     env["PYTHONPATH"] = os.pathsep.join(py_entries)
 
-    mcp_args = ["-m", "tools.mcp", "--data", str(resolved_data), "--guide", "commentary_ko_v8"]
+    mcp_args = ["-m", "tools.mcp", "--data", str(resolved_data), "--guide", "commentary_ko_v9"]
     parsed_pgn = parse_game(pgn)
     if parsed_pgn.root.fen is not None:
         norm_fen = FactEngine().normalize_open(OpenRequest(root=parsed_pgn.root)).root.fen
