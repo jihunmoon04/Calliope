@@ -1208,3 +1208,30 @@ corpus set is kept for a measurement on new games.
 **Tests.** `tests/agent/test_corpus.py`.
 
 **No score row.** No harness, tool or model changes; the set is not judged yet.
+
+## 2026-12-04 — a plain LLM against Calliope on the same 24 moments (branch `rx/baseline`)
+
+**Why.** The midterm review asked for a plain LLM's commentary and Calliope's to be compared on the
+same metric. No tool-free arm had ever been scored.
+
+**What.** The finding is in `rx-evidence/baseline-llm-2026-12.md`, and its scripts are in
+`rx-evidence/baseline/`. On the 24 moments of `m8-rev20-claude`, `claude-haiku-5-5` wrote two
+tool-free arms: B0, the moves only, and B1, the moves with the stored grade, evaluations and best
+line. Rev. 20's commentaries were judged with them, blind, under `judge_v2_nocite`. That judge is
+judge v2 without citations: the reference and its boards are the only evidence. Results:
+
+| Arm | M1b | M2b | Score |
+| --- | ---: | ---: | ---: |
+| B0 | 49.1 | 0.17 | 1.75 |
+| B1 | 32.7 | 0.26 | 2.62 |
+| Calliope rev. 20 | 9.1 | 0.87 | 4.25 |
+
+Rev. 20's own row is M1b 4.57, M2b 0.87, score 4.33. The protocol without evidence counts lines
+extended past the reference against Calliope. The API cost was $0.119; the judging ran on the
+owner's subscription.
+
+**Tests.** None. These are evidence scripts, not code under `src/` or `tools/rx/`; `validate.py`
+checked every judging against its schema and its bundle.
+
+**No score row.** `tools.rx score` makes a row from RX runs and their audited judging exports. It
+has no tool-free arm and no judge protocol without citations.
