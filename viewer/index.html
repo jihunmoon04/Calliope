@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Calliope Viewer</title>
+<title>Calliope</title>
 <style>
 :root {
   --bg: #f4f3ef; --panel: #ffffff; --text: #1f2328; --muted: #6b6f76; --border: #dcd9d1;
@@ -44,6 +44,9 @@ header {
   padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--panel);
 }
 header h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: 0.2px; }
+header h1 a { color: inherit; text-decoration: none; }
+body.served header label[for="file"] { display: none; }
+#analyse .open-file { font-size: 13px; color: var(--muted); cursor: pointer; text-decoration: underline; align-self: flex-start; }
 header .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 button, .button {
   font: inherit; font-size: 14px; color: var(--text); background: var(--panel);
@@ -177,6 +180,10 @@ details.claims li { margin: 2px 0; }
 #keys .keys-list { display: flex; flex-wrap: wrap; gap: 6px; }
 #keys button.key { display: inline-flex; gap: 6px; align-items: center; font-variant-numeric: tabular-nums; }
 #keys button.key.current { background: var(--sel); border-color: var(--accent); font-weight: 650; }
+#keys button.key.first { border: 2px solid var(--accent); font-weight: 650; }
+#ply .start-go { margin: 10px 0 4px; }
+#ply .start-go button { background: var(--accent); border-color: var(--accent); color: #fff; }
+#moves .mv.has-memo::after { content: "메모"; color: var(--muted); font-size: 10px; border: 1px solid var(--border); border-radius: 4px; padding: 0 3px; line-height: 1.3; }
 .ai-mark { font-size: 11px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 0 4px; }
 .san-ko { font-size: 14px; color: var(--muted); margin: -4px 0 8px; }
 #summary .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; color: var(--muted); }
@@ -248,7 +255,7 @@ details.notation p { margin: 4px 0; line-height: 1.6; }
 </head>
 <body>
 <header>
-  <h1>Calliope Viewer</h1>
+  <h1><a id="home" href="./">Calliope</a></h1>
   <div class="actions">
     <span id="filename" class="hint"></span>
     <a class="button" id="new" href="./" hidden>새 분석</a>
@@ -379,18 +386,18 @@ function keyMoments(doc, index) {
     if (!ai && !label && !grade) continue;
     const move = doc.game.moves[p.ply - 1];
     if (!move) continue;
+    const shown = grade || (p.grade === "inaccuracy" ? p.grade : null);  // an AI moment's own grade
     out.push({ ply: p.ply, title: p.fen_before ? numbered(p.fen_before, move.san) : move.san,
-               kind: label || grade, ai });
+               kind: label || shown, ai });
   }
   return out;
 }
 
-/** The ply a document opens at when none is asked for: its first AI commentary, else its first
- *  key moment, else the first analysed ply (`keptPly`). */
-function openingPly(doc, index) {
-  const moments = keyMoments(doc, index);
-  const withAi = moments.find((m) => m.ai);
-  return withAi ? withAi.ply : moments.length ? moments[0].ply : keptPly(doc);
+/** The ply a document opens at when none is asked for (owner, 2026-12-04: the start, with the
+ *  key moments one click away): the start position when the analysis begins at the first move,
+ *  else its first analysed ply. */
+function openingPly(doc) {
+  return doc.plies.length && doc.plies[0].ply > 1 ? doc.plies[0].ply : 0;
 }
 
 /** SAN of a line, numbered from its start FEN; `upto` marks the move shown on the board. */
@@ -1190,8 +1197,7 @@ if (typeof document !== "undefined") {
     state.view = view;
     state.positions = gamePositions(doc);
     state.plies = new Map(doc.plies.map((p) => [p.ply, p]));
-    state.ply = Number.isInteger(ply) ? keptPly(doc, ply) : openingPly(doc, commentaryIndex({ doc }, doc.game));
-    state.autoPly = !Number.isInteger(ply);  // UX-2: follows the AI commentary until the reader moves
+    state.ply = Number.isInteger(ply) ? keptPly(doc, ply) : openingPly(doc);
     state.preview = null;
     state.ai = { server: null, index: commentaryIndex({ doc }, doc.game), error: "", pending: false, shown: [],
                  job: null, jobError: "", starting: false, loadedAccepted: 0, loadedRunId: null };
@@ -1237,7 +1243,6 @@ if (typeof document !== "undefined") {
   }
 
   function go(ply) {
-    state.autoPly = false;
     const n = state.positions.length - 1;
     state.ply = Math.max(0, Math.min(n, ply));
     state.preview = null;
@@ -1257,7 +1262,8 @@ if (typeof document !== "undefined") {
     el.innerHTML = `<div class="keys-head"><h2>핵심 장면</h2><span class="hint">실수와 AI 해설이 있는 수로 바로 갑니다</span></div>` +
       `<div class="keys-list">` + moments.map((m) => {
         const info = GRADES[m.kind] || LABELS[m.kind];
-        return `<button class="key${m.ply === state.ply ? " current" : ""}" data-ply="${m.ply}">${esc(m.title)}` +
+        const first = m === (moments.find((x) => x.ai) || moments[0]) && state.ply === 0;
+        return `<button class="key${m.ply === state.ply ? " current" : ""}${first ? " first" : ""}" data-ply="${m.ply}">${esc(m.title)}` +
           (info ? ` <span class="sym" style="color:var(--${m.kind})">${esc(info.sym)} ${esc(info.ko)}</span>` : "") +
           (m.ai ? ` <span class="ai-mark">AI 해설</span>` : "") + "</button>";
       }).join("") + "</div>";
@@ -1322,7 +1328,11 @@ if (typeof document !== "undefined") {
   function renderPly() {
     const el = $("ply");
     if (state.ply === 0) {
-      el.innerHTML = `<h2>시작 위치</h2><div class="hint">▶ 버튼이나 기보를 눌러 수를 보세요. 위의 「핵심 장면」을 누르면 실수와 AI 해설이 있는 수로 바로 갑니다. 해설에서 밑줄 친 부분을 누르면 판에 표시됩니다.</div>` + NOTATION_HELP;
+      const moments = keyMoments(state.doc, state.ai && state.ai.index);
+      const first = moments.find((m) => m.ai) || moments[0];
+      const go1 = first ? `<div class="start-go"><button id="start-go">첫 핵심 장면 보기: ${esc(first.title)}</button></div>` : "";
+      el.innerHTML = `<h2>시작 위치</h2>${go1}<div class="hint">▶ 버튼이나 기보를 눌러 수를 보세요. 위의 「핵심 장면」을 누르면 실수와 AI 해설이 있는 수로 바로 갑니다. 해설에서 밑줄 친 부분을 누르면 판에 표시됩니다.</div>` + NOTATION_HELP;
+      if ($("start-go")) $("start-go").onclick = () => go(first.ply);
       return;
     }
     const move = state.doc.game.moves[state.ply - 1];
@@ -1536,10 +1546,6 @@ if (typeof document !== "undefined") {
     const got = await fetchCommentary(client, id, state.doc.game);
     if (state.ai !== ai || mine !== aiLoad) return false;  // another document or newer fetch superseded this
     if (got.index) ai.index = got.index;  // on an error the panel keeps what it showed
-    if (got.index && state.autoPly) {  // UX-2: open on the first AI commentary once it is known
-      const first = keyMoments(state.doc, got.index).find((m) => m.ai);
-      if (first && first.ply !== state.ply) { state.ply = first.ply; state.preview = null; render(); keepMoveVisible(); }
-    }
     ai.error = got.error;
     ai.pending = false;
     const ok = !!(got.index && !got.error);
@@ -1557,6 +1563,7 @@ if (typeof document !== "undefined") {
     renderAi();
     markAiMoves();
     renderKeys();
+    if (state.ply === 0) renderPly();  // its first-moment button follows the commentary
     return ok;
   }
 
@@ -1797,7 +1804,9 @@ if (typeof document !== "undefined") {
     document.querySelectorAll("#moves .mv").forEach((el) => {
       const ply = Number(el.dataset.ply);
       const slot = index && index.plies ? index.plies.get(ply) : null;
-      el.classList.toggle("has-ai", !!(slot && slot.main) || tier0Plies.has(ply));
+      const ai = !!(slot && slot.main);
+      el.classList.toggle("has-ai", ai);
+      el.classList.toggle("has-memo", !ai && tier0Plies.has(ply));
     });
   }
 
@@ -1840,7 +1849,8 @@ if (typeof document !== "undefined") {
     const row = (side) => `<tr><td>${side === "white" ? "백" : "흑"}</td>` +
       cols.map(([k, , group]) => `<td>${(s[side][group] || {})[k] || 0}</td>`).join("") + `<td>${s[side].inconclusive}</td></tr>`;
     const legend = cols.map(([k, info]) => `<span><b style="color:var(--${k})">${esc(info.sym)}</b> ${esc(info.ko)}</span>`).join("") +
-      `<span><b>…</b> 판정 보류</span><span><span class="ai-mark">AI</span> AI 해설이 있는 수</span>`;
+      `<span><b>…</b> 판정 보류</span><span><span class="ai-mark">AI</span> AI 해설이 있는 수</span>` +
+      `<span><span class="ai-mark" style="color:var(--muted);border-color:var(--border)">메모</span> 자동 메모만 있는 수</span>`;
     $("summary").innerHTML = `<table><tr><th></th>${head}<th title="판정 보류">…</th></tr>${row("white")}${row("black")}</table>` +
       `<div class="legend">${legend}</div>` + NOTATION_HELP;
   }
@@ -1948,6 +1958,7 @@ if (typeof document !== "undefined") {
   }
 
   function showAnalysePanel(games, aiAvailable) {
+    document.body.classList.add("served");  // the web app: the header keeps only its own buttons
     aiPolling += 1;
     aiPollingActive = false;
     aiLoad += 1;
@@ -1981,6 +1992,7 @@ if (typeof document !== "undefined") {
         <div class="hint">수 범위를 비워 두면 모든 수를 분석합니다. 한 게임에 몇 분 걸리며, 이미 분석한 수는 바로 나옵니다.</div>
         <div id="post-error" class="error"></div>
         ${rows ? `<h2>지난 분석</h2><table id="games">${rows}</table>` : ""}
+        <label class="open-file" for="file">저장해 둔 결과 파일(JSON) 열기</label>
       </section>`;
     $("pgnfile").onchange = (e) => {
       const file = e.target.files[0];
@@ -2075,6 +2087,7 @@ if (typeof document !== "undefined") {
   }
 
   async function openJob(id, first) {
+    document.body.classList.add("served");
     if (!first) followText = "";
     const mine = ++polling;
     setGameParam(id);
@@ -2171,6 +2184,7 @@ if (typeof document !== "undefined") {
   }
 
   if (typeof window !== "undefined") window.addEventListener("popstate", () => { if (location.protocol.startsWith("http")) location.reload(); });
+  if (!location.protocol.startsWith("http") && $("home")) $("home").removeAttribute("href");
   const embedded = document.getElementById("calliope-doc");  // a page built with its document
   const params = new URLSearchParams(location.search);
   const param = params.get("file"), game = params.get("game");

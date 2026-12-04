@@ -55,8 +55,8 @@ def test_key_moments_and_the_opening_ply(out) -> None:
         {"ply": 3, "title": "2.Qh5", "kind": "great", "ai": True},
     ]
     assert [k["ai"] for k in out["keysNoAi"]] == [False, False]
-    # the first AI commentary, else the first key moment, else the first analysed ply
-    assert out["opening"] == [3, 2, 1]
+    # the start position (owner, 2026-12-04), else the first ply of a partial analysis
+    assert out["opening"] == [0, 3, 0]
 
 
 def test_chip_labels_shorten_server_codes_only(out) -> None:

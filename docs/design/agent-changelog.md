@@ -1370,3 +1370,15 @@ progress line is now `3.Bb5`. In WSL, `tests/viewer`, `tests/server`,
 1 skipped. The phone layout was checked at 390 px in an iframe, and the desktop in Chrome.
 
 **No score row.** The commentary is unchanged.
+
+**The two decisions (owner, 2026-12-04).**
+- **The opening ply.** A game opens at the start position (`openingPly`). A partial analysis opens
+  at its first analysed ply, and nothing moves the board on its own any more. The start panel has
+  「첫 핵심 장면 보기」, and the first key moment's button is outlined. A key moment shows its
+  grade, 부정확 included. A ply with only a tier-0 note is marked 메모, not AI.
+- **The header.** The title is 「Calliope」, a link home (no link on a `file://` page). In the web
+  app, 「결과 파일 열기」 leaves the header and becomes a small link under 「지난 분석」. The static
+  viewer keeps it in the header.
+
+In WSL, `tests/viewer`, `tests/server`, `tests/tools/test_serve_start.py` and
+`tests/test_package_boundaries.py` pass: 233 passed, 1 skipped.
