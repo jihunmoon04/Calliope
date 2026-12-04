@@ -1525,3 +1525,31 @@ cited number on a counter passes.
 
 **Tests.** `test_guidance.py`: v9 is v8 with the additions and no other line changed, the served
 guide is v9, RX's arm A keeps v8, `agent_guidance_v16`. `test_server.py`: the build's prompts.
+
+## 2026-12-04 — `submit_commentary`'s input schema carries its arguments' shapes (branch `agent/signed-mate`)
+
+**Why.** `items`, `sentences`, `propositions`, `position` and `agent` were free objects in the input
+schema; their shapes were only in the description (about 2 KB). In the agy diagnosis, agy (Gemini)
+sent `items: [null, …]` or `agent: [null]` 11 times in 10 of 32 runs. The SDK refused those before
+the session saw them, so they are not in `tools.jsonl`. RX's harness already gives Haiku a typed
+`submit_commentary` (rev. 20, `_codes_only_tools`).
+
+**What.**
+- `submit_commentary`'s schema gives an item (`ply`, `position`, `move`, `propositions`,
+  `sentences`; `sentences` required; at most 16), a sentence (`text`, `class` sourced |
+  interpretation, `cites` strings, `states`), a proposition (`id`, `kind` one of the kinds, more
+  fields allowed), a position (`ply` and `at`, or `from_root`) and `agent` (`name`, `model`)
+  (`server.py`, `WithJsonSchema`).
+- Only the schema changes. Validation is the free dicts' as before, so a malformed item is still
+  the session's refusal of that item, with its message, not an error of the whole call.
+- `agent_guidance_v17` pins v16's digest: the digest covers instructions, descriptions and
+  searches, not input schemas. `agent_tools_v11` is unchanged: the tools' behaviour and answers are
+  the same.
+- RX's harness still replaces the schema with its own when it does (`_codes_only_tools`).
+
+**Tests.** `test_server.py`: the schema's shapes, and a submission of a good and a malformed item
+answered accepted and refused per item. `test_guidance.py`: `agent_guidance_v17`.
+With the three entries above, in WSL: `tests/agent`, `tests/tools`, `tests/server`, `tests/viewer`,
+`tests/test_package_boundaries.py`, `tests/test_definitions.py` 1144 passed, 107 skipped;
+`tests/reasoning`, `tests/facts`, `tests/results` 1071 passed, 44 skipped. Left out as on `main` in
+this environment: the digest golden and `test_calibrate_curve.py`.

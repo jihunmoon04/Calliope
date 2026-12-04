@@ -17,8 +17,9 @@ TOOLS_VERSION = "agent_tools_v11"  # the ledger names each piece's owner (change
 # The guidance an agent reads (AG5-D §6): the server's instructions, the tool descriptions and what
 # `definitions` finds. A change to any of them is a new version (tests pin it).
 # change log 2026-12-04: the guide `commentary_ko_v9` (citing per sentence, cite before deleting, the
-# opening without uncited moves); the descriptions and searches its digest covers are v15's
-GUIDANCE_VERSION = "agent_guidance_v16"
+# opening without uncited moves); the descriptions and searches its digest covers are v15's.
+# v17: `submit_commentary`'s input schema carries its arguments' shapes (validation unchanged)
+GUIDANCE_VERSION = "agent_guidance_v17"
 KINDS = ("proposition", "use", "sentence_class", "token_rule", "identity", "check", "prompt",
          "tools", "budget", "board", "remark")  # fmt: skip
 

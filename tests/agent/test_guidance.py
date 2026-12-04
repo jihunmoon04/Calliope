@@ -69,6 +69,9 @@ PINNED = {
     # change log 2026-12-04: the guide (`commentary_ko_v9`) changed; the instructions, descriptions
     # and searches this digest covers did not, so v16 pins the same digest
     "agent_guidance_v16": "6b55e7158a65c3f698c445534d13cc43edcd624797f22db8396968950ccc37db",
+    # change log 2026-12-04: `submit_commentary`'s input schema (not in this digest) carries its
+    # arguments' shapes; the instructions, descriptions and searches did not change
+    "agent_guidance_v17": "6b55e7158a65c3f698c445534d13cc43edcd624797f22db8396968950ccc37db",
 }
 SEARCH_REGISTRY = [
     {
@@ -351,7 +354,7 @@ def test_an_unknown_kind_answers_with_the_kinds_there_are() -> None:
 
 def test_the_guidance_is_in_the_agent_build_and_pinned(tmp_path, monkeypatch) -> None:
     build = agent_build("r" * 64)
-    assert build["guidance"] == GUIDANCE_VERSION == "agent_guidance_v16"
+    assert build["guidance"] == GUIDANCE_VERSION == "agent_guidance_v17"
     assert set(build) == {
         "agent_definitions",
         "prompts",
