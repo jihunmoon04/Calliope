@@ -47,10 +47,28 @@ def _allowed() -> Allowed:
         ("5", False), ("0-0", False), ("Stockfish16", False), ("Ne9", False), ("O-O", False),
         ("O-O+", False), ("Ne3+", False), ("Ne3#", False), ("Nxe3", False), ("17...Re3", False),
         ("17...Rxe3+", True), ("17...Rxe3#", False), ("17", True),
+        ("+M3", True), ("-M3", False), ("-#3", False),  # the cited mate is White's (mate_white 3)
     ],
 )  # fmt: skip
 def test_each_token_rule(token: str, ok: bool) -> None:
     assert (check_token(token, _allowed()) is None) == ok, check_token(token, _allowed())
+
+
+def test_blacks_mate_is_written_as_the_digest_writes_it() -> None:
+    """The digest writes Black's mate `-M3` (`score_text`); S3 had no sign on a mate and refused
+    it as "neither a move, a score, a mate, …" (agy diagnosis, 2026-12-04). A sign names the side
+    that mates and must be the cited one; without a sign a mate is either side's, as before."""
+
+    a = Allowed()
+    a.mates.add(-3)  # Black mates in 3 (mate_white -3)
+    for token in ("-M3", "−M3", "-#3", "M3", "#3"):
+        assert check_token(token, a) is None, (token, check_token(token, a))
+    for token in ("+M3", "-M2", "M2"):
+        assert check_token(token, a) == f"the mate {token!r} is not cited", token
+    assert tokens("엔진은 (-M3), 즉 −M3를 본다.") == ["-M3", "-M3"]
+    ok = check_sentences("ko", [{"text": "엔진 라인에서 흑은 메이트한다(-M3).", "class": "sourced",
+                                 "cites": ["p"]}], {"p": a})  # fmt: skip
+    assert ok == []
 
 
 def test_capture_check_and_mate_marks_must_hold() -> None:

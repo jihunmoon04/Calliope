@@ -197,7 +197,11 @@ _TOKEN_RULES = {
         "[+\\-−]?\\d+\\.\\d{1,2}: round_half_away(cp_white / 100, d) of a cited engine_score; a "
         "negative score has a minus sign."
     ),
-    "mate": "M\\d+ or #\\d+: |mate_white| of a cited engine_score.",
+    "mate": (
+        "[+\\-−]?(M|#)\\d+: the mate of a cited engine_score; without a sign either side's "
+        "(|mate_white|), with one the side that mates as the digest writes it (`M3`/`+M3` White, "
+        "`-M3` Black: mate_white)."
+    ),
     "square": (
         "[a-h][1-8]: a square field of a cited proposition or the from or to square of a cited "
         "move."

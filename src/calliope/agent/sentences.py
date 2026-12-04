@@ -27,7 +27,8 @@ _SAN = r"(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](=[QRBN])?|[
 # A number with one or three dots, or three dots alone (Black's move, AG7-D §5); one dot alone is none
 _MOVE = re.compile(rf"(?:(\d+)(\.\.\.|\.) ?|(\.\.\.))?({_SAN})")
 _SCORE = re.compile(r"[+\-−]?\d+\.\d{1,2}")
-_MATE = re.compile(r"(?:M|#)(\d+)")
+# a mate as the digest writes it (`M3` White mates, `-M3` Black mates; `score_text`); `+M3` too
+_MATE = re.compile(r"([+\-−]?)(?:M|#)(\d+)")
 _SQUARE = re.compile(r"[a-h][1-8]")
 _INTEGER = re.compile(r"[+\-−]?\d+")
 _PAWN_PUSH = re.compile(r"[a-h][1-8][+#]?")
@@ -140,7 +141,7 @@ class Allowed:
     squares: set[str] = field(default_factory=set)
     integers: set[int] = field(default_factory=set)
     scores: set[int] = field(default_factory=set)  # cp_white
-    mates: set[int] = field(default_factory=set)  # |mate_white|
+    mates: set[int] = field(default_factory=set)  # mate_white: > 0 White mates, < 0 Black
 
     def add_move(self, uci: str, fen: str) -> None:
         self.moves.append((uci, fen))
@@ -279,7 +280,12 @@ def check_token(token: str, allowed: Allowed) -> str | None:
         return None if _score_ok(token, allowed) else (
             f"the score {token!r} is not a cited engine score")  # fmt: skip
     if mate := _MATE.fullmatch(token):
-        return None if int(mate[1]) in allowed.mates else f"the mate {token!r} is not cited"
+        n = int(mate[2])
+        if mate[1]:  # a sign names the side that mates, as a score's sign does
+            ok = (n if mate[1] == "+" else -n) in allowed.mates
+        else:  # `M3`, `#3`: a mate in 3, either side's (as before)
+            ok = n in allowed.mates or -n in allowed.mates
+        return None if ok else f"the mate {token!r} is not cited"
     if _SQUARE.fullmatch(token):
         return None if token in allowed.squares else f"the square {token!r} is not cited"
     if _INTEGER.fullmatch(token):

@@ -333,7 +333,7 @@ class Verifier:
         if "cp" in score:
             allowed.scores.add(score["cp"])
         else:
-            allowed.mates.add(abs(score["mate"]))
+            allowed.mates.add(score["mate"])  # White's view, as the digest writes it
         if item.get("depth") is not None:
             allowed.integers.add(item["depth"])
         return {"line": p["line"], "move": move, "score": score, "depth": item.get("depth")}

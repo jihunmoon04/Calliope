@@ -1453,3 +1453,33 @@ against the previous viewer. It found 6 bugs, 6 clear improvements and 3 owner d
   it cites, one after another; once pinned, ◀ ▶ steps through them.
 `tests/viewer`, `tests/server`, `tests/tools/test_serve_start.py` and
 `tests/test_package_boundaries.py` pass: 234 passed, 1 skipped.
+
+## 2026-12-04 — Black's mate as the digest writes it, `-M3` (branch `agent/signed-mate`)
+
+**Why.** An outside agent (Antigravity CLI, Gemini 4 Hydrogen low and medium) ran RX's task through
+the MCP server alone on 16 games of train, validation and corpus, two efforts, 32 runs. It wrote
+Black's mate as the digest serves it (`score_text`: `M3` White mates, `-M3` Black mates). S3 refused
+it 18 times as "'-M3' is neither a move, a score, a mate, a square nor a cited number": the mate
+pattern had no sign. Haiku 5.5 (arm A) and GPT-6 Luna hit the same refusal in RX's runs. The agents
+read the refusal as a notation rule ("Korean notation requires mate terminology") and deleted the
+mate.
+
+**What.**
+- S3's mate token is `[+-]?(M|#)n`. With a sign it names the side that mates, as a score's sign does,
+  and must be the cited mate: `-M3` is Black's mate in 3. Without a sign it is either side's, as
+  before (`sentences.check_token`).
+- `Allowed.mates` keeps a cited `engine_score`'s mate in White's view (`mate_white`), not its absolute
+  value (`propositions._engine_score`).
+- `token_rule.mate` in `agent_definitions_v1` says so.
+- Not changed: the guidance digest (`agent_guidance_v15`; the rule's statement is not in it) and the
+  build id (engine, profile, reasoning), so RX's bases stay valid.
+
+**Tests.** `test_commentary.py`: the token rule's table (`+M3`, `-M3`, `-#3` against White's mate),
+Black's mate written with and without a sign, in a sentence. `test_propositions.py`: an
+`engine_score` whose mate is Black's allows `-M1` and `M1`, not `+M1`.
+In WSL, `tests/agent`, `tests/tools`, `tests/test_package_boundaries.py` and
+`tests/test_definitions.py` pass: 962 passed, 70 skipped. Left out: the digest golden
+(`test_the_full_view_is_todays_answer_field_for_field`) and `test_calibrate_curve.py`, which fail on
+`main` in this environment too (the Linux engine build, `zstd` missing).
+
+**Score row.** Pending: `python -m tools.rx score run` needs the owner's approval for its API cost.
