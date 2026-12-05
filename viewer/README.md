@@ -29,6 +29,9 @@ tinted pills.
   `<use href="#pc-…">`.
 - **Home** (UI-2): a hero with 「예시 대국 보기」 (the newest finished game), the start card with two
   tabs (online import, PGN / file), the earlier games, then three features.
+- **Motion** (UI-3): a moved piece glides one step at a time, evidence rings and arrows draw in,
+  panels rise in once; all off under `prefers-reduced-motion`. The home page shows the example
+  game's first AI-commented moment beside the headline.
 - **Result** (UI-2): from 1280 px three columns (board; key moments and commentary; graph and
   moves); from 861 px two, with 「해설」 / 「기보 · 평가 흐름」 tabs; under 861 px one column.
 
