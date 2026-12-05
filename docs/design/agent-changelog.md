@@ -1941,4 +1941,7 @@ commentary 357 s in all, $0.10, 24 plies accepted.
 
 **Defaults.** `python -m tools.rx score run` and the web app default to rev. 23.
 
-**Tests.** `test_serve_commentary.py` and `test_tb_score.py`: the default is 23.
+**Tests.** `test_serve_commentary.py` and `test_tb_score.py`: the default is 23. In WSL, the branch's
+whole suite: `tests/agent`, `tests/tools`, `tests/server`, `tests/viewer` and the boundary and
+definition tests 1,184 passed; `tests/reasoning`, `tests/facts` and `tests/results` 1,071 passed. Left
+out as on `main`: the digest golden and `test_calibrate_curve.py` (`zstd`).
