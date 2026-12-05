@@ -1677,3 +1677,101 @@ pass, and so do `tests/reasoning`, `tests/facts` and `tests/results`. Two timing
 (`test_game_path.py::test_the_job_budget_holds`, `test_uci_adapter.py::test_no_readyok_and_no_bestmove_after_stop_raise`)
 failed while the score run loaded the machine and pass alone. Left out as on `main`: the digest
 golden and `test_calibrate_curve.py` (`zstd`).
+
+## 2026-12-05 — Harness rev. 22: the same commentary, sooner (branch `agent/speed`)
+
+**Why.** One game's commentary took 16–17 min in the web app (rev. 21's score row: 1,058 s and
+959 s). Tier 2's three moments ran one after another and took three quarters of it. Over the 14
+rev. 20/21 score runs, a moment's facts stage (facts, the code check, the judge, its retries) took
+130 s on average (51–323 s) and its writer 57 s (25–172 s). Each accepted tier-2 submission was
+followed by one more request whose answer was never used (6–13 s). Tier 1 fetched its `ply`
+digests one batch at a time after tier 2 (31 s, 34 s and 12 s before its three batches in
+`01M907GPBJMW7RMGSD4EH7NBGP`).
+
+**What.** Rev. 22 is rev. 21 with three changes. The tier-1 guide, the frames, the writer and the
+checks are rev. 21's.
+- **Tier 2's facts at once.** The moments gather and check their facts concurrently, at most three
+  at a time (`CONCURRENT_MOMENTS`). Each has its own gate (`Gate.fork`: the moment's state its own,
+  the game's accepted commentary, cites and `ply` sources shared), its own guard and its own list.
+  The facts stage is told no story, because the other moments are still running.
+- **The writers in order.** A moment's writer starts once the moment before it has ended, so the
+  writers run one at a time in the moments' order and each is told the moments accepted before it
+  (TB-D B1's story). Replaying the 14 runs' stage times, tier 2 would take 341 s on average instead
+  of 568 s; running the writers at once too would take 245 s but lose the story between adjacent
+  moments (57/58, 30/31/32, 138/139/140 in this corpus).
+- **No closing answer.** A tier-2 writer ends once its submission is accepted
+  (`Gate.done_early`), as a tier-1 batch has since rev. 13. A refused or held submission still gets
+  its answer.
+- **Tier 1's digests ahead.** Once every moment has passed its facts stage, the overview and the
+  tier-1 plies' `ply` digests are fetched while the writers run (`tier1_ahead`); tier 1 uses them
+  instead of fetching them before each batch. Waiting until then keeps a cold `game_overview`
+  (48 s on an idle machine, 208 s in `01M907GPBKZCD1T0MKZK45GJ72`) off the facts stages: the server
+  answers one call at a time.
+
+**The record.** The run checker pairs the tool calls the agent's record asks for with the server's
+`call` lines in order (`check.asked_calls`). Concurrent moments would interleave them, so a turn
+holds the run's lock from its `response` line to its last tool answer, and a harness call from its
+line to its answer (`tools/rx/turns.py`; re-entrant within a task). The server runs one call at a
+time anyway (AG-D C9). Revisions before 22 have no lock and run as before. The web app's progress
+counts the moments under way (`tier2.running`) and shows the writer's ply.
+
+**Bounds.** The run's turn, token and cost bounds are checked against the shared totals before
+each request, so concurrent moments can pass a bound by the requests already in flight (at most
+two).
+
+**Tests.** `test_rev22_speed.py`: with a slow fake model, the facts stages overlap; the writers run
+3, 4, 6 in order, the first told no story and the next told the earlier moments; each moment makes
+one facts and one writer request; tier 1's digest is fetched before `tiers_plan` and once; the
+record pairs with the server's calls. Rev. 21 on the same fakes stays serial with its closing
+answer. The turn lock is re-entrant and orders a call made outside a turn after it. The progress
+follows concurrent moments and the writer. `test_tb_score.py` expected the score command's default
+revision 20 since rev. 21 became the default; it now expects 21.
+
+## 2026-12-05 — A spare request child (branch `agent/speed`)
+
+**Why.** Every Claude API call, `create` and the free `count_tokens` alike, ran in a new
+`python -m tools.rx.request` process that imported the SDK first: 1.2–2.2 s a call in WSL, about
+65 calls a game.
+
+**What.** The launcher in `tools/rx/model.py` keeps one spare child started, its SDK already
+imported (`tools/rx/request.py` imports it before reading stdin). A call takes the spare and starts
+the next one. One request still runs in one process: the deadline and the cancel event still kill
+it. The launcher compares the environment at checkout, so a key read later from `--env-file` reaches
+the next call. Normal exit kills the spare. OpenRouter calls use the same launcher. Calls running
+at once (rev. 22) each take their own child; one that finds no spare starts one as before.
+
+**Evidence.** Ten fake calls in WSL with the real SDK import: 12.84 s before and 7.08 s after
+back to back; 12.73 s and 3.21 s with 2.5 s between calls (calls 2–10: 1.26 s to 0.21 s each).
+
+**Tests.** `test_rx_model.py`: the preload, reuse, refill, simultaneous checkouts, a late key, both
+deadline paths, cancel and exit, with a fake SDK in real child processes. `test_record.py`: the
+killed OpenRouter request process is the checked-out child. Done by an Orca worker (Codex) on
+`malpleneko/speed-a2-child`, merged into this branch.
+
+## 2026-12-05 — The guard reuses a count and bounds a fresh request (branch `agent/speed`)
+
+**Why.** A count costs a child process and an API round trip (median about 8 s in rev. 21's runs).
+A tier-1 batch counted its first request to decide its split, then the guard counted the same
+request again. The append bound needs an earlier checked answer, so the first request of each facts
+stage, writer and batch was always counted.
+
+**What.** In `tools/rx/guard.py`:
+- a native Claude count made by `size` is handed to the next `check` of the same request (the same
+  model, messages, tools and effective tool choice);
+- when the append bound is not available, the bound is the request's UTF-8 JSON bytes (messages and
+  tools) plus 50 tokens a message and a 1,000-token margin, on the premise that a Claude token
+  covers at least one byte. Under 80k the request is sent as `bounded` (`parts.bytes_bound`);
+  otherwise it is counted. The tier-1 split still counts. `CALLIOPE_GUARD_BOUND=0` turns both bounds
+  off; OpenRouter keeps its count plus usage or estimate. The owner approved the fresh bound on
+  2026-12-05 (TB-D B4's 100k guarantee rests on it as on the append bound: measured, not proven).
+
+**Evidence.** Replayed on 1,975 of the 1,976 counted requests in 54 Haiku 5.5 score runs (message
+lists rebuilt from the records, the tool schemas of their commits): 1.98 / 2.42 / 3.48 bytes per
+counted token (min / median / max), the bound never under the count, its smallest gap 12,638
+tokens. The one left out stopped at `moment_budget` without a logged request. The four rev. 20/21
+runs would make 7–8 fewer counts a game.
+
+**Tests.** `test_latency.py`: the opt-out, the reuse and tool-choice equivalence, changed messages
+and tools, the fresh bound, the 80k threshold, the append bound and its floor, missing usage, a new
+moment, the OpenRouter path. Done by an Orca worker (Codex) on `malpleneko/speed-a3-guard`, merged
+into this branch.
