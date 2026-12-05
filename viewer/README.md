@@ -27,7 +27,10 @@ tinted pills.
 - **Pieces**: the "celtic" set by Maurizio Monge (MIT, `fonts/MIT-celtic-pieces.txt`), inlined once
   in the page as `<symbol id="pc-wK">` … each holding its SVG as a data URI, and drawn by
   `<use href="#pc-…">`.
-- **Home**: a hero, the start card (import, or PGN), three features and the earlier games.
+- **Home** (UI-2): a hero with 「예시 대국 보기」 (the newest finished game), the start card with two
+  tabs (online import, PGN / file), the earlier games, then three features.
+- **Result** (UI-2): from 1280 px three columns (board; key moments and commentary; graph and
+  moves); from 861 px two, with 「해설」 / 「기보 · 평가 흐름」 tabs; under 861 px one column.
 
 A game opens on its first AI commentary, else on its first key moment. The **key moments** panel
 lists the blunders, the mistakes, the miss / brilliant / great labels and the plies with an AI

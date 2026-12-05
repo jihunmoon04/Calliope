@@ -24,6 +24,8 @@
   --hover: rgba(255, 255, 255, 0.045); --sel: rgba(212, 177, 106, 0.15);
   --accent: #d4b16a; --accent-2: #ecd294; --accent-ink: #1b1508; --accent-soft: rgba(212, 177, 106, 0.14);
   --glow: rgba(212, 177, 106, 0.09);
+  --accent-text: #d9b874; --btn-1: #ecd294; --btn-2: #d4b16a; --btn-ink: #1b1508; --placeholder: #80848d;
+  --graph-black: #1d2026; --graph-white: #e6dfd0;
   --sq-light: #e6dcc8; --sq-dark: #a1846a; --coord-light: #a1846a; --coord-dark: #efe6d4;
   --last: rgba(236, 196, 92, 0.5); --ref: #f0894a; --ref-soft: rgba(240, 137, 74, 0.22);
   --eval-white: #ece6d8; --eval-black: #1a1c21; --eval-line: #d4b16a;
@@ -41,6 +43,8 @@
   --hover: rgba(60, 45, 20, 0.05); --sel: rgba(170, 128, 48, 0.14);
   --accent: #a67c32; --accent-2: #c79a4b; --accent-ink: #fffaf0; --accent-soft: rgba(166, 124, 50, 0.12);
   --glow: rgba(166, 124, 50, 0.08);
+  --accent-text: #7d5a1e; --btn-1: #e2bb6c; --btn-2: #c4964a; --btn-ink: #1e1c19; --placeholder: #776f63;
+  --graph-black: #d9d0bf; --graph-white: #fffdf8;
   --sq-light: #ece3d1; --sq-dark: #a88a6d; --coord-light: #a88a6d; --coord-dark: #f3ecdf;
   --eval-white: #fdfbf6; --eval-black: #2b2a28; --eval-line: #a67c32;
   --eval-on-white: #1e1c19; --eval-on-black: #f4f1ea;
@@ -62,7 +66,7 @@ body {
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
 }
 ::selection { background: var(--accent-soft); }
-a { color: var(--accent); }
+a { color: var(--accent-text); }
 header {
   position: sticky; top: 0; z-index: 30; height: var(--header);
   display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 0 20px;
@@ -92,8 +96,8 @@ button:focus-visible, .button:focus-visible, input:focus-visible, textarea:focus
 a.button { text-decoration: none; color: var(--text); }
 button:disabled { opacity: 0.4; cursor: default; }
 button.primary, .button.primary, #analyse .primary, #job .primary, #ai .ai-actions .primary, #ply .start-go button {
-  background: linear-gradient(180deg, var(--accent-2), var(--accent)); border-color: transparent; color: var(--accent-ink);
-  font-weight: 650; box-shadow: 0 6px 20px -8px var(--accent);
+  background: linear-gradient(180deg, var(--btn-1), var(--btn-2)); border-color: transparent; color: var(--btn-ink);
+  font-weight: 650; box-shadow: 0 6px 20px -8px var(--btn-2);
 }
 button.primary:hover:not(:disabled), #analyse .primary:hover:not(:disabled), #ai .ai-actions .primary:hover:not(:disabled),
 #ply .start-go button:hover { filter: brightness(1.06); }
@@ -112,11 +116,11 @@ main {
 #empty code { background: var(--raised); padding: 2px 6px; border-radius: 6px; color: var(--text); }
 #empty pre {
   display: inline-block; text-align: left; background: var(--input); color: var(--text); border: 1px solid var(--border);
-  padding: 12px 16px; border-radius: var(--radius-sm); overflow-x: auto; max-width: 100%;
+  padding: 12px 16px; border-radius: var(--radius-sm); overflow-x: auto; max-width: 100%; white-space: pre-wrap; word-break: break-all;
 }
 .drop { outline: 2px dashed var(--accent); outline-offset: -10px; }
 #error { color: var(--blunder); font-weight: 600; }
-.eyebrow { font-size: 11px; font-weight: 650; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.eyebrow { font-size: 11px; font-weight: 650; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-text); }
 .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
 .muted { color: var(--muted); }
 
@@ -131,22 +135,28 @@ main {
 .players .errs { display: inline-flex; gap: 5px; font-size: 12px; white-space: nowrap; }
 .players .errs .pill { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px;
   background: color-mix(in srgb, var(--k) 13%, transparent); color: var(--k); font-weight: 650; font-variant-numeric: tabular-nums; }
-.players .errs .pill.zero { opacity: 0.4; }
 .players .side-info { margin-left: auto; color: var(--muted); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.players .side-info.result { font: 600 18px/1 var(--serif); color: var(--text); letter-spacing: 0.02em; }
+.players .side-info.result { font: 750 15px/1 var(--font); color: var(--text); letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.player .name { min-width: 3em; }
+.left { container-type: inline-size; }
+@container (max-width: 560px) { .players .side-info .date { display: none; } }
 #preview {
-  display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; min-height: 44px;
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; min-height: 52px;
   font-size: 14px; border-color: color-mix(in srgb, var(--ref) 55%, var(--border));
   position: absolute; top: 0; left: 0; right: 0; z-index: 4; box-shadow: var(--shadow-pop);
   background: var(--panel);
 }
 #preview .caption { flex: 1; min-width: 0; }
 #preview .caption b { color: var(--ref); }
-#preview button { height: 30px; min-width: 30px; padding: 0 8px; }
+#preview button { height: 32px; min-width: 32px; padding: 0 8px; }
+#preview .pv-tag { flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 999px;
+  color: var(--ref); background: var(--ref-soft); }
+#preview .step { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 #preview[hidden] { display: none; }
 .board-wrap { display: flex; gap: 8px; align-items: stretch; }
 #board { flex: 1; min-width: 0; }
-#board svg { display: block; width: 100%; height: auto; border-radius: 10px;
+#board { scroll-margin-top: calc(var(--header) + 74px); }
+#board svg { display: block; width: 100%; height: auto; border-radius: 5px;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 22px 50px -20px rgba(0, 0, 0, 0.7); }
 #evalbar {
   position: relative; width: 24px; flex: none; overflow: hidden; border-radius: 8px;
@@ -155,6 +165,7 @@ main {
 #evalbar .fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--eval-white);
   transition: height 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
 #evalbar.flipped .fill { bottom: auto; top: 0; }
+#evalbar::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--accent); opacity: 0.55; }
 #evalbar .num {
   position: absolute; left: 0; right: 0; text-align: center; font-size: 9.5px; font-weight: 750;
   font-variant-numeric: tabular-nums; letter-spacing: -0.4px;
@@ -169,11 +180,13 @@ main {
 #graph { padding: 10px 10px 8px; position: relative; }
 #graph .ghead { display: flex; justify-content: space-between; align-items: baseline; margin: 0 4px 6px; }
 #graph .ghead .title { font-size: 12px; font-weight: 650; color: var(--muted); letter-spacing: 0.02em; }
-#graph svg { display: block; width: 100%; height: 76px; cursor: pointer; border-radius: 8px; }
-#graph .gwrap { position: relative; }
+#graph svg { display: block; width: 100%; height: 76px; cursor: pointer; border-radius: 6px; }
+#graph .gwrap { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 6px; }
+#graph .gplot { position: relative; }
+#graph .gaxis { display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 3px 0;
+  font-size: 10.5px; font-weight: 700; color: var(--muted); }
 #graph .gmark { position: absolute; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%);
   box-shadow: 0 0 0 2px var(--panel); pointer-events: none; }
-#graph .gside { position: absolute; left: 6px; font-size: 10px; color: var(--muted); pointer-events: none; }
 #graph .gline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--accent); pointer-events: none; }
 #graph .greadout { position: absolute; top: -30px; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 600;
   background: var(--raised); border: 1px solid var(--border-strong); border-radius: 7px; padding: 2px 8px;
@@ -194,29 +207,38 @@ details.engine-en #text { font-size: 14px; margin-top: 6px; }
 #ai:not(.evidence) .chip, #ai:not(.evidence) .ai-props { display: none; }
 #ai .ai-sentences .sent.has-frames { text-decoration: none; }
 #ai .ai-sentences .sent.has-frames:hover, #ai .ai-sentences .sent.has-frames.active { background: var(--ref-soft); }
-#helpbox { position: fixed; top: calc(var(--header) + 8px); right: 16px; z-index: 40; width: min(440px, calc(100vw - 32px));
-  padding: 16px 18px; box-shadow: var(--shadow-pop); font-size: 13px; background: var(--panel); }
+#helpbox { position: fixed; top: calc(var(--header) + 8px); right: 16px; z-index: 40; width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - var(--header) - 24px); overflow-y: auto;
+  padding: 14px 18px 16px; box-shadow: var(--shadow-pop); font-size: 13px; background: var(--raised); border-color: var(--border-strong); }
+#helpbox .help-head { display: flex; align-items: center; justify-content: space-between; }
+#helpbox .help-head button { width: 30px; height: 30px; }
 #helpbox[hidden] { display: none; }
-#helpbox .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 10px; color: var(--muted); }
+#helpbox .legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; margin: 6px 0 10px; color: var(--muted); }
 #meta { padding: 4px 2px; }
 @media (min-width: 861px) {
-  /* one screen, no page scroll: the board, the commentary and the move list side by side (UX-6) */
-  :root { --board: min(720px, calc(100vh - 380px), calc(100vw - 40px - 28px - 32px - 380px - 260px)); }
+  /* one screen, no page scroll: the board, the commentary and the move list side by side (UX-6).
+     UI-2: the board's column is the players, the board and the controls (266 px besides the board),
+     so the board is as large as the height allows and nothing is cut */
+  :root { --side: 280px; --board: min(720px, calc(100vh - 272px), calc(100vw - 40px - 32px - 32px - 380px - var(--side))); }
   #app.result { height: calc(100vh - var(--header)); max-width: 1760px; padding: 14px 20px; gap: 16px;
-    grid-template-columns: calc(var(--board) + 32px) minmax(380px, 1fr) 260px; overflow: hidden; }
+    grid-template-columns: calc(var(--board) + 32px) minmax(380px, 1fr) var(--side); overflow: hidden; }
   #app.result #moves .mv { gap: 4px; padding: 2px 6px; }
   #app.result .left { min-height: 0; }
   #app.result .center { min-height: 0; }
   #app.result #comment { flex: 1; min-height: 0; overflow-y: auto; }
   #app.result .side { min-height: 0; }
   #app.result #moves { flex: 1; min-height: 0; max-height: none; }
+  #app.result .viewtabs { display: none; }
 }
 @media (min-width: 861px) and (max-width: 1279px) {
-  :root { --board: min(720px, calc(100vh - 380px), calc(100vw - 40px - 16px - 32px - 380px)); }
-  #app.result { grid-template-columns: calc(var(--board) + 32px) minmax(380px, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(190px, 30%); }
+  /* two columns: the commentary and the move list share the right one, by tab (UI-2) */
+  :root { --board: min(720px, calc(100vh - 272px), calc(100vw - 40px - 16px - 32px - 380px)); }
+  #app.result { grid-template-columns: calc(var(--board) + 32px) minmax(380px, 1fr); grid-template-rows: auto minmax(0, 1fr); row-gap: 12px; }
   #app.result .left { grid-row: 1 / 3; }
-  #app.result .side { grid-column: 2; grid-row: 2; }
+  #app.result .viewtabs { display: flex; grid-column: 2; grid-row: 1; }
+  #app.result .center, #app.result .side { grid-column: 2; grid-row: 2; }
+  #app.result:not(.show-moves) .side { display: none; }
+  #app.result.show-moves .center { display: none; }
 }
 #ply { padding: 20px 22px 18px; }
 #ply h2 { margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -260,14 +282,14 @@ body.mcp-app label[for="file"], body.mcp-app #new, body.mcp-app #theme { display
 .ai-head .who { font-weight: 650; color: var(--muted); }
 .ai-head .hint { margin: 0; font-size: 12px; }
 .tag { font-size: 11.5px; font-weight: 600; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--border-strong); color: var(--muted); white-space: nowrap; }
-.tag.level { border-color: color-mix(in srgb, var(--accent) 50%, transparent); color: var(--accent); cursor: help; }
+.tag.level { border-color: color-mix(in srgb, var(--accent) 50%, transparent); color: var(--accent-text); cursor: help; }
 .tag.interp { border-color: var(--border-strong); }
 .tag.agent { border-color: color-mix(in srgb, var(--warn-text) 50%, transparent); color: var(--warn-text); }
 .tag.other { background: var(--raised); }
 .ai-sentences { margin: 10px 0 4px; padding: 0; list-style: none; counter-reset: sent; }
 .ai-sentences li { margin: 6px 0; line-height: 1.75; padding: 2px 6px 2px 30px; position: relative; border-radius: 6px; counter-increment: sent; }
 .ai-sentences li::before { content: counter(sent); position: absolute; left: 4px; top: 5px; width: 18px; height: 18px; border-radius: 50%;
-  font-size: 10.5px; font-weight: 700; line-height: 18px; text-align: center; color: var(--accent); background: var(--accent-soft);
+  font-size: 10.5px; font-weight: 700; line-height: 18px; text-align: center; color: var(--accent-text); background: var(--accent-soft);
   font-variant-numeric: tabular-nums; }
 .ai-sentences .sent.interpretation { color: var(--muted); }
 .ai-sentences .sent.interpretation::before { color: var(--muted); background: var(--raised); }
@@ -295,7 +317,7 @@ details.claims li { margin: 2px 0; }
 #moves .mv { cursor: pointer; border-radius: 6px; padding: 2px 6px; display: inline-flex; gap: 5px; align-items: center; font-weight: 520; }
 #moves .mv:hover { background: var(--raised); }
 #moves .mv.current { background: var(--sel); color: var(--accent-2); font-weight: 700; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
-:root[data-theme="light"] #moves .mv.current { color: var(--accent); }
+:root[data-theme="light"] #moves .mv.current { color: var(--accent-text); }
 #moves .mv.unanalysed { color: var(--muted); }
 #moves .mv.pending { color: var(--muted); font-style: italic; }
 #moves .mv.has-ai::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
@@ -315,8 +337,9 @@ details.claims li { margin: 2px 0; }
 #keys button.key.first { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 #ply .start-go { margin: 16px 0 6px; }
 #ply .start-go button { height: 42px; padding: 0 18px; font-size: 14.5px; }
+#ply .eyebrow + h2.start { margin-top: 6px; }
 #ply .start-lead { color: var(--muted); margin: 4px 0 0; line-height: 1.7; }
-.ai-mark { display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 700; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 5px; padding: 0 5px; }
+.ai-mark { display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 700; color: var(--accent-text); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 5px; padding: 0 5px; }
 .san-ko { font-size: 14px; color: var(--muted); margin: 0 0 4px; }
 details.notation { margin-top: 12px; font-size: 13px; }
 details.notation p { margin: 6px 0; line-height: 1.65; }
@@ -331,7 +354,7 @@ details.notation p { margin: 6px 0; line-height: 1.65; }
 #analyse { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 22px; width: 100%; max-width: 880px; margin: 0 auto; padding: 28px 0 40px; }
 #analyse .hero { text-align: center; padding: 26px 8px 4px; }
 #analyse .hero h2 { margin: 14px 0 14px; font: 600 clamp(34px, 5.4vw, 56px)/1.18 var(--serif); letter-spacing: -0.02em; }
-#analyse .hero h2 em { font-style: normal; color: var(--accent);
+#analyse .hero h2 em { font-style: normal; color: var(--accent-text);
   background: linear-gradient(180deg, var(--accent-2), var(--accent)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 #analyse .hero h2, #analyse .hero .lead { text-wrap: balance; }
 #analyse .hero .lead { margin: 0 auto; max-width: 560px; color: var(--muted); font-size: 16px; line-height: 1.7; }
@@ -347,7 +370,7 @@ details.notation p { margin: 6px 0; line-height: 1.65; }
   font: inherit; font-size: 14px; color: var(--text); background: var(--input); width: 11em; height: 36px;
   border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 12px;
 }
-#analyse input[type="text"]::placeholder, #analyse textarea::placeholder { color: var(--faint); }
+#analyse input[type="text"]::placeholder, #analyse textarea::placeholder { color: var(--placeholder); }
 #analyse .error, #job .error { color: var(--blunder); font-weight: 600; }
 #analyse .error:empty { display: none; }
 #analyse .search { position: relative; flex: 1; min-width: 0; display: flex; }
@@ -380,7 +403,7 @@ details.notation p { margin: 6px 0; line-height: 1.65; }
 #analyse .features { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 #analyse .features li { padding: 16px 18px; border-radius: var(--radius); border: 1px solid var(--border); background: color-mix(in srgb, var(--panel) 60%, transparent); }
 #analyse .features .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 10px;
-  color: var(--accent); background: var(--accent-soft); }
+  color: var(--accent-text); background: var(--accent-soft); }
 #analyse .features .ic svg { width: 18px; height: 18px; }
 #analyse .features b { display: block; font-size: 14px; margin-bottom: 3px; }
 #analyse .features span { color: var(--muted); font-size: 13px; line-height: 1.55; }
@@ -405,6 +428,66 @@ details.notation p { margin: 6px 0; line-height: 1.65; }
   box-shadow: 0 0 16px var(--accent); transition: width 0.5s ease; }
 #job-text { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { #job .bar div { transition: none; } }
+/* UI-2: the review's rounds 1 and 2 */
+#app .viewtabs { display: none; }  /* shown only by the two-column layout */
+.seg { display: inline-flex; padding: 4px; gap: 2px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.viewtabs button, #analyse .tabs button { flex: 1; height: 34px; border: 0; background: transparent; border-radius: 8px; color: var(--muted); font-weight: 650; }
+.viewtabs button:hover, #analyse .tabs button:hover { background: var(--raised); color: var(--text); }
+.viewtabs button.on, #analyse .tabs button.on { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
+button.link { height: auto; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: 12.5px; font-weight: 650; }
+button.link:hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
+.button.small, button.small { height: 30px; padding: 0 10px; font-size: 12.5px; }
+#keys .keys-legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+#keys .keys-legend button.link { margin-left: 8px; }
+#keys .keys-list.collapsed { max-height: 66px; overflow: hidden; }
+#keys .keys-list:not(.collapsed) { max-height: none; }
+#keys .ai-dot, #moves .mv.has-ai::after { box-shadow: none; }
+#keys button.key.first { box-shadow: none; border-color: var(--accent); }
+#keys button.key.current { background: var(--accent-soft); color: var(--accent-text); }
+#ai .ai-sentences .sent.echo { font-size: inherit; color: color-mix(in srgb, var(--text) 74%, transparent); }
+.ai-sentences .sent.has-frames .t { text-decoration: underline dotted color-mix(in srgb, var(--ref) 42%, transparent);
+  text-underline-offset: 5px; text-decoration-thickness: 1px; }
+.ai-sentences .sent.has-frames:focus-visible, .has-frames:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ai-one > .ai-head .who, .ai-one > .ai-head > .hint { display: none; }
+#ai .ai-more { position: relative; }
+#ai .ai-more > summary { list-style: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); font-weight: 800; letter-spacing: 0.05em; }
+#ai .ai-more > summary::-webkit-details-marker { display: none; }
+#ai .ai-more > summary:hover { color: var(--text); border-color: var(--border-strong); }
+#ai .ai-more .menu { position: absolute; right: 0; top: 38px; z-index: 8; min-width: 200px; padding: 6px; display: flex; flex-direction: column; gap: 4px;
+  background: var(--raised); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow-pop); }
+#ai .ai-more .menu button { justify-content: flex-start; border: 0; background: transparent; }
+#ai .ai-more .menu button:hover:not(:disabled) { background: var(--hover); }
+#ai .ai-more .menu .hint { margin: 4px 8px 4px; font-size: 12px; line-height: 1.5; }
+.ai-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px;
+  padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--border-strong); color: var(--muted); font-size: 13.5px; }
+.ai-empty b { color: var(--text); }
+#moves { padding-top: 0; }
+#moves thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); font-size: 11.5px; font-weight: 650; color: var(--faint);
+  text-align: left; padding: 8px 8px 6px; border-bottom: 1px solid var(--border); }
+#moves thead th.no { text-align: right; padding-right: 6px; }
+#analyse .hero .cta { margin-top: 22px; }
+#analyse .hero .ghost { height: 42px; padding: 0 16px; border-radius: 999px; gap: 10px; background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); }
+#analyse .hero .ghost:hover { border-color: var(--accent); }
+#analyse .hero .ghost .muted { font-weight: 500; max-width: 28ch; overflow: hidden; text-overflow: ellipsis; }
+#analyse .hero .ghost .arrow { color: var(--accent-text); }
+#analyse .tabs { display: flex; padding: 4px; gap: 2px; border-radius: 12px; background: var(--input); border: 1px solid var(--border); }
+#analyse .mode { display: flex; flex-direction: column; gap: 10px; }
+#analyse .field { font-size: 12.5px; font-weight: 650; color: var(--muted); }
+#analyse textarea { min-height: 96px; }
+#analyse .history-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+#analyse .history-head h3 { margin: 0; }
+#games .state .arrow { margin-left: 10px; color: var(--faint); font-size: 16px; }
+#games tr.game:hover .arrow { color: var(--accent-text); }
+#job .eyebrow { letter-spacing: 0.04em; }
+#job .vs { font: italic 600 0.7em var(--serif); color: var(--muted); margin: 0 4px; }
+#job .sub { color: var(--muted); font-size: 13px; margin-top: -8px; }
+#job .meter { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 6px; }
+#job .meter .big { font: 600 34px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+#job .meter .of { font: 500 14px var(--font); color: var(--muted); }
+#job .meter .eta { font-size: 13px; color: var(--muted); }
+#job-text.detail { font-size: 12.5px; color: var(--muted); }
 @media (max-width: 860px) {
   /* one column: the explanation right under the board, the move list and the rest after it */
   header { padding: 0 12px; gap: 8px; }
@@ -448,6 +531,15 @@ details.notation p { margin: 6px 0; line-height: 1.65; }
   #job { margin-top: 2vh; padding: 22px 18px; }
   #job h2 { font-size: 24px; }
   #helpbox { top: calc(var(--header) + 8px); }
+  /* UI-2: a pinned preview floats under the header, the board scrolls to just below it */
+  #preview { position: fixed; top: calc(var(--header) + 6px); left: 12px; right: 12px; z-index: 26; order: 0; }
+  #import-list tr.pick { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; border-top: 1px solid var(--border); padding: 8px 2px; }
+  #import-list tr.pick td { border: 0; padding: 0; }
+  #import-list tr.pick td:first-child { grid-column: 1 / -1; font-weight: 600; }
+  #import-list tr.pick td.muted { font-size: 12.5px; display: inline; }
+  #analyse .hero .ghost .muted { display: none; }
+  #helpbox .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #job .meter .big { font-size: 28px; }
 }
 </style>
 </head>
@@ -741,7 +833,7 @@ function boardSvg(board, opts = {}) {
     if (!p) continue;
     const [x, y] = xy(squareName(i));
     const white = p === p.toUpperCase();  // UI-1: the "celtic" set, one symbol a piece (#pieces)
-    out.push(`<use class="pc" href="#pc-${white ? "w" : "b"}${p.toUpperCase()}" x="${x + 1}" y="${y + 1}" width="${S - 2}" height="${S - 2}"><title>${GLYPH[p.toLowerCase()]}</title></use>`);
+    out.push(`<use class="pc" href="#pc-${white ? "w" : "b"}${p.toUpperCase()}" x="${x + 4}" y="${y + 4}" width="${S - 8}" height="${S - 8}"><title>${GLYPH[p.toLowerCase()]}</title></use>`);
   }
   for (const [from, to] of opts.arrows || []) {
     const [x1, y1] = xy(from), [x2, y2] = xy(to);
@@ -1465,7 +1557,9 @@ if (typeof document !== "undefined") {
           <button id="next" title="다음 (→)" aria-label="다음">${ICON.next}</button><button id="last" title="끝 (End)" aria-label="끝">${ICON.last}</button>
           <button id="flip" title="판 뒤집기 (F)" aria-label="판 뒤집기">${ICON.flip}</button>
         </div></div>
-        <div class="panel" id="graph"></div>
+      </div>
+      <div class="viewtabs seg" role="tablist">
+        <button data-view="comment" class="on" role="tab">해설</button><button data-view="moves" role="tab">기보 · 평가 흐름</button>
       </div>
       <div class="center">
         <div class="panel" id="keys" hidden></div>
@@ -1475,10 +1569,19 @@ if (typeof document !== "undefined") {
         </div>
       </div>
       <div class="side">
+        <div class="panel" id="graph"></div>
         <div class="panel" id="moves"></div>
         <div id="meta"></div>
       </div>`;
     $("app").classList.add("result");
+    $("app").classList.remove("show-moves");
+    document.querySelectorAll(".viewtabs button").forEach((b) => {
+      b.onclick = () => {
+        $("app").classList.toggle("show-moves", b.dataset.view === "moves");
+        document.querySelectorAll(".viewtabs button").forEach((x) => x.classList.toggle("on", x === b));
+        if (b.dataset.view === "moves") keepMoveVisible();
+      };
+    });
     $("first").onclick = () => go(0);
     $("prev").onclick = () => go(state.ply - 1);
     $("next").onclick = () => go(state.ply + 1);
@@ -1509,8 +1612,11 @@ if (typeof document !== "undefined") {
     const moments = keyMoments(state.doc, state.ai && state.ai.index);
     if (!moments.length) { el.hidden = true; el.innerHTML = ""; return; }
     el.hidden = false;
-    el.innerHTML = `<div class="keys-head"><h2>핵심 장면 <span class="muted">${moments.length}</span></h2><span class="hint">실수·묘수와 AI 해설이 있는 수</span></div>` +
-      `<div class="keys-list">` + moments.map((m) => {
+    const anyAi = moments.some((m) => m.ai);
+    el.innerHTML = `<div class="keys-head"><h2>핵심 장면 <span class="muted">${moments.length}</span></h2>` +
+      `<span class="keys-legend">${anyAi ? `<span class="ai-dot"></span>AI 해설` : ""}` +
+      `<button id="keys-more" class="link" hidden>${state.keysOpen ? "접기" : `전체 ${moments.length}개`}</button></span></div>` +
+      `<div class="keys-list${state.keysOpen ? "" : " collapsed"}">` + moments.map((m) => {
         const info = GRADES[m.kind] || LABELS[m.kind];
         const first = m === (moments.find((x) => x.ai) || moments[0]) && state.ply === 0;
         const title = [info ? info.ko : "", m.ai ? "AI 해설 있음" : ""].filter(Boolean).join(" · ");
@@ -1519,6 +1625,11 @@ if (typeof document !== "undefined") {
           (m.ai ? `<span class="ai-dot" aria-label="AI 해설"></span>` : "") + "</button>";
       }).join("") + "</div>";
     el.querySelectorAll("button.key").forEach((b) => { b.onclick = () => go(Number(b.dataset.ply)); });
+    const list = el.querySelector(".keys-list"), more = $("keys-more");
+    if (list && more) {  // 「전체」 only when the two rows hide some (UI-2)
+      more.hidden = !state.keysOpen && list.scrollHeight <= list.clientHeight + 2;
+      more.onclick = () => { state.keysOpen = !state.keysOpen; renderKeys(); };
+    }
   }
 
   /** The bar beside the board: White's share from the bottom (from the top when flipped). */
@@ -1527,8 +1638,8 @@ if (typeof document !== "undefined") {
     const score = p && p.evaluation && p.evaluation.played;
     const share = score ? (scoreValue(score) + 1) / 2 : 0.5;
     const white = !score || share >= 0.5;
-    let text = score ? scoreText(score).replace(/^[+−]/, "") : (state.ply ? "–" : "");
-    if (/^\d{2,}\.\d+$/.test(text)) text = Number(text).toFixed(1);
+    let text = score ? scoreText(score) : (state.ply ? "–" : "");
+    if (score && !("mate" in score)) text = (score.cp > 0 ? "+" : score.cp < 0 ? "−" : "") + Math.abs(score.cp / 100).toFixed(1);
     // the number sits on the side that is ahead, at the bar's end on that side
     const atBottom = white !== state.flipped;
     const pos = atBottom ? "bottom: 3px" : "top: 3px";
@@ -1543,14 +1654,23 @@ if (typeof document !== "undefined") {
   function renderPlayers() {
     const h = state.doc.game.headers;
     const one = (side) => `<div class="player">${avatar(side)}` +
-      `<span class="name">${esc(h[side] || (side === "white" ? "백" : "흑"))}</span>` +
+      `<span class="name" title="${esc(h[side] || "")}">${esc(h[side] || (side === "white" ? "백" : "흑"))}</span>` +
       (h[side + "_rating"] ? `<span class="rating">(${h[side + "_rating"]})</span>` : "") + "</div>";
     const [top, bottom] = state.flipped ? ["white", "black"] : ["black", "white"];
     const errs = (side) => `<span class="errs" title="블런더 · 실수 · 부정확 (그 밖의 기호는 「?」)">` + errorCounts(state.doc.summary, side)
-      .map((c) => `<span class="pill${c.n ? "" : " zero"}" style="--k:var(--${c.kind})">${c.sym} ${c.n}</span>`).join("") + "</span>";
+      .filter((c) => c.n).map((c) => `<span class="pill" style="--k:var(--${c.kind})">${c.sym} ${c.n}</span>`).join("") + "</span>";
     $("top").innerHTML = one(top) + errs(top) + `<span class="side-info result">${esc(h.result || "")}</span>`;
     $("bottom").innerHTML = one(bottom) + errs(bottom) +
-      `<span class="side-info">${esc([h.time_control, h.date].filter(Boolean).join(" · "))}</span>`;
+      `<span class="side-info">${esc(clockKo(h.time_control))}${h.time_control && h.date ? `<span class="date"> · ${esc(h.date)}</span>` : h.date ? `<span class="date">${esc(h.date)}</span>` : ""}</span>`;
+  }
+
+  /** "600" → "10분", "180+2" → "3분+2초"; anything else as it is (UI-2). */
+  function clockKo(tc) {
+    const m = /^(\d+)(?:\+(\d+))?$/.exec(String(tc || ""));
+    if (!m) return tc || "";
+    const base = Number(m[1]), inc = m[2] ? Number(m[2]) : 0;
+    const head = base % 60 === 0 ? `${base / 60}분` : `${base}초`;
+    return inc ? `${head}+${inc}초` : head;
   }
 
   function renderBoard() {
@@ -1560,9 +1680,9 @@ if (typeof document !== "undefined") {
       const f = pv.frames[pv.i];
       svg = boardSvg(f.board, { flipped: state.flipped, rings: f.rings, arrows: f.arrows });
       const steps = pv.frames.length > 1
-        ? `<button id="pv-prev" ${pv.i === 0 ? "disabled" : ""}>◀</button><span class="hint">${pv.i + 1}/${pv.frames.length}</span>` +
-          `<button id="pv-next" ${pv.i === pv.frames.length - 1 ? "disabled" : ""}>▶</button>` : "";
-      $("preview").innerHTML = `<span class="caption">${f.caption}</span>${steps}<button id="pv-close" title="닫기 (Esc)">✕</button>`;
+        ? `<button id="pv-prev" aria-label="이전 근거" ${pv.i === 0 ? "disabled" : ""}>${ICON.prev}</button><span class="step">${pv.i + 1} / ${pv.frames.length}</span>` +
+          `<button id="pv-next" aria-label="다음 근거" ${pv.i === pv.frames.length - 1 ? "disabled" : ""}>${ICON.next}</button>` : "";
+      $("preview").innerHTML = `<span class="pv-tag">근거</span><span class="caption">${f.caption}</span>${steps}<button id="pv-close" title="닫기 (Esc)" aria-label="닫기">✕</button>`;
       $("preview").hidden = false;
       if ($("pv-prev")) $("pv-prev").onclick = () => step(-1);
       if ($("pv-next")) $("pv-next").onclick = () => step(1);
@@ -1586,7 +1706,7 @@ if (typeof document !== "undefined") {
       const first = moments.find((m) => m.ai) || moments[0];
       const go1 = first ? `<div class="start-go"><button id="start-go">첫 핵심 장면 보기: ${esc(first.title)}</button></div>` : "";
       el.innerHTML = `<div class="eyebrow">Game review</div><h2 class="start">시작 위치</h2>` +
-        `<p class="start-lead">▶ 버튼이나 기보를 눌러 수를 보세요. 「핵심 장면」을 누르면 실수와 AI 해설이 있는 수로 바로 갑니다. AI 해설 문장에 마우스를 올리면 판에 표시되고, 누르면 고정됩니다(Esc로 해제).</p>${go1}` + NOTATION_HELP;
+        `<p class="start-lead">판 아래 › 버튼이나 기보를 눌러 수를 보세요. 「핵심 장면」을 누르면 실수와 AI 해설이 있는 수로 바로 갑니다. AI 해설 문장에 마우스를 올리면 판에 표시되고, 누르면 고정됩니다(Esc로 해제).</p>${go1}` + NOTATION_HELP;
       if ($("start-go")) $("start-go").onclick = () => go(first.ply);
       return;
     }
@@ -1649,12 +1769,19 @@ if (typeof document !== "undefined") {
     document.querySelectorAll(".active").forEach((x) => x.classList.remove("active"));
     state.preview = null;
     renderBoard();
+    const back = state.returnTo;  // UI-2: on a phone, back to the sentence that was read
+    state.returnTo = null;
+    if (back && back.isConnected) back.scrollIntoView({ behavior: smooth(), block: "center" });
   }
+
+  const smooth = () => (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
   /** Hover previews, a click pins, a second click (or Esc) clears — as Calliope's segments. */
   function previewOn(el, frames) {
     if (!frames.length) return;
     el.classList.add("has-frames");  // listeners, not on* handlers: a chip keeps its own (agy #2)
+    if (!el.hasAttribute("tabindex")) el.tabIndex = 0;  // UI-2: Enter previews, as a click
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } });
     el.addEventListener("mouseenter", () => { if (!state.preview || !state.preview.pinned) showFrames(frames, el, false); });
     el.addEventListener("mouseleave", () => { if (state.preview && !state.preview.pinned) clearPreview(); });
     el.addEventListener("click", (e) => {
@@ -1663,7 +1790,8 @@ if (typeof document !== "undefined") {
       else {
         showFrames(frames, el, true);
         if (window.matchMedia && window.matchMedia("(max-width: 860px)").matches) {  // the board is far up
-          $("board").scrollIntoView({ behavior: "smooth", block: "center" });
+          state.returnTo = el;
+          $("board").scrollIntoView({ behavior: smooth(), block: "start" });
         }
       }
     });
@@ -1696,26 +1824,36 @@ if (typeof document !== "undefined") {
     const actionsEl = el.querySelector(".ai-actions"), jobEl = $("ai-job-wrap");
     if (!actionsEl || !jobEl) return;
     const index = ai.index;
-    let actions = "";
+    const any = !!(index && index.any);
+    let shown = "";
+    const menu = [];  // UI-2: what manages the commentary waits behind 「⋯」 once there is some
+    let reason = "";
     if (ai.server && !app) {
       const job = ai.job;
       const active = !!(job && (job.state === "queued" || job.state === "running"));
       const disabledReason = job && job.available === false ? job.reason : "";
+      reason = disabledReason || "";
       const genBtn = active
         ? `<button id="ai-cancel" ${job.cancelling ? "disabled" : ""}>해설 중단</button>`
-        : `<button id="ai-generate" class="${index && index.any ? "" : "primary"}" ${ai.starting || disabledReason ? "disabled" : ""}>` +
-          `${index && index.any ? "AI 해설 다시 생성" : "AI 해설 생성"}</button>`;
-      actions = `${genBtn}<button id="ai-refresh" ${ai.pending ? "disabled" : ""}>해설 새로고침</button>`;
+        : `<button id="ai-generate" class="${any ? "" : "primary"}" ${ai.starting || disabledReason ? "disabled" : ""}>` +
+          `${any ? "AI 해설 다시 생성" : "AI 해설 생성"}</button>`;
+      if (active || !any) shown += genBtn; else menu.push(genBtn);
+      menu.push(`<button id="ai-refresh" ${ai.pending ? "disabled" : ""}>해설 새로고침</button>`);
     } else if (app) {
-      actions = `<button id="ai-refresh" ${app.canRefresh() ? "" : "disabled"}>해설 새로고침</button>`;
+      menu.push(`<button id="ai-refresh" ${app.canRefresh() ? "" : "disabled"}>해설 새로고침</button>`);
     }
     const hereMain = index && index.plies && index.plies.get(state.ply) && index.plies.get(state.ply).main;
-    if (hereMain) actions = `<button id="ai-evidence" aria-pressed="${ai.evidence ? "true" : "false"}">${ai.evidence ? "근거 숨기기" : "근거 보기"}</button>` + actions;
-    actionsEl.innerHTML = actions;
+    if (hereMain) shown = `<button id="ai-evidence" aria-pressed="${ai.evidence ? "true" : "false"}">${ai.evidence ? "근거 숨기기" : "근거 보기"}</button>` + shown;
+    const more = menu.length
+      ? `<details class="ai-more"><summary title="해설 관리" aria-label="해설 관리">⋯</summary><div class="menu">${menu.join("")}` +
+        (reason && any ? `<div class="hint">${esc(reason)}</div>` : "") + "</div></details>"
+      : "";
+    actionsEl.innerHTML = shown + more;
     el.classList.toggle("evidence", !!ai.evidence);
     if ($("ai-evidence")) $("ai-evidence").onclick = () => { ai.evidence = !ai.evidence; renderAiControls(); };
     const jobLine = ai.server && !app ? commentaryJobText(ai.job) : "";
-    const disabledHint = ai.server && !app && !jobLine && ai.job && ai.job.available === false && ai.job.reason
+    // UI-2: the reason it cannot write shows only while there is nothing to read
+    const disabledHint = ai.server && !app && !jobLine && ai.job && ai.job.available === false && ai.job.reason && !any
       ? `<div id="ai-job" class="hint">${esc(ai.job.reason)}</div>` : "";
     const jobHtml = jobLine
       ? `<div id="ai-job" class="${ai.job.state === "failed" ? "error" : ""}">${esc(jobLine)}</div>`
@@ -1758,7 +1896,17 @@ if (typeof document !== "undefined") {
     const entry = state.view ? state.view.states.get(state.ply) : null;
     if (here && here.main) body += one(here.main);
     else if (entry && entry.omitted === "commentary") placeholder = `<div class="hint">이 수의 해설은 판에 다 담지 못했습니다. show_game을 이 수의 범위로 다시 열어 보세요.</div>`;
-    else if ((ai.server || app) && index && !tier0Notes.length) placeholder = `<div class="hint">이 수의 AI 해설이 없습니다.</div>`;
+    else if ((ai.server || app) && index && !tier0Notes.length) {
+      const withAi = (index.plies ? [...index.plies.entries()] : []).filter(([, slot]) => slot && slot.main).map(([ply]) => ply).sort((a, b) => a - b);
+      const next = withAi.find((x) => x > state.ply) || withAi[withAi.length - 1];
+      if (state.ply === 0) {
+        placeholder = withAi.length ? `<div class="ai-empty"><span>AI 해설이 있는 수 <b>${withAi.length}</b>개</span>` +
+          `<button id="ai-jump" class="link" data-ply="${next}">첫 해설 보기 →</button></div>` : "";
+      } else {
+        placeholder = `<div class="ai-empty"><span>이 수에는 AI 해설이 없습니다.</span>` +
+          (next !== undefined && next !== state.ply ? `<button id="ai-jump" class="link" data-ply="${next}">${next > state.ply ? "다음" : "이전"} 해설 보기 →</button>` : "") + "</div>";
+      }
+    }
     if (here && here.others.length) {
       body += `<details class="ai-others"><summary>다른 해설 ${here.others.length}개</summary>` +
         here.others.map((o) => one(o.c, o)).join("") + "</details>";
@@ -1775,6 +1923,8 @@ if (typeof document !== "undefined") {
       (ai.server && !index && !ai.error ? `<div class="hint">해설을 불러오는 중…</div>` : "") +
       body + placeholder +
       tier0Html;
+    const jump = bodyEl.querySelector ? bodyEl.querySelector("#ai-jump") : null;
+    if (jump) jump.onclick = () => go(Number(jump.dataset.ply));
     bodyEl.querySelectorAll(".ai-one").forEach((box) => {
       const c = ai.shown[Number(box.dataset.k)];
       box.querySelectorAll(".prop").forEach((li) => previewOn(li, propositionFrames(c.propositions[Number(li.dataset.j)])));
@@ -2054,7 +2204,8 @@ if (typeof document !== "undefined") {
       if (!white) fullmove += 1;
       white = !white;
     });
-    $("moves").innerHTML = `<table>${rows.map((r) => `<tr><td class="no">${r.no}.</td><td>${r.w}</td><td>${r.b}</td></tr>`).join("")}</table>`;
+    $("moves").innerHTML = `<table><thead><tr><th class="no">#</th><th>백</th><th>흑</th></tr></thead><tbody>` +
+      `${rows.map((r) => `<tr><td class="no">${r.no}.</td><td>${r.w}</td><td>${r.b}</td></tr>`).join("")}</tbody></table>`;
     $("moves").querySelectorAll(".mv").forEach((el) => { el.onclick = () => go(Number(el.dataset.ply)); });
   }
 
@@ -2093,13 +2244,13 @@ if (typeof document !== "undefined") {
       const p = state.plies.get(ply);
       pts.push(p && p.evaluation && p.evaluation.played ? [ply, scoreValue(p.evaluation.played), p] : null);
     }
-    const x = (ply) => (ply / n) * W, y = (v) => mid - v * (mid - 4);
+    const x = (ply) => (ply / n) * W, y = (v) => mid - v * (mid - 10);
     let area = "", line = "", marks = "";
     let run = [];
     const flush = () => {
       if (run.length) {
         const d = run.map(([ply, v], k) => `${k ? "L" : "M"}${x(ply).toFixed(1)},${y(v).toFixed(1)}`).join("");
-        area += `<path d="${d}L${x(run[run.length - 1][0]).toFixed(1)},${H}L${x(run[0][0]).toFixed(1)},${H}Z" fill="var(--eval-white)"/>`;
+        area += `<path d="${d}L${x(run[run.length - 1][0]).toFixed(1)},${H}L${x(run[0][0]).toFixed(1)},${H}Z" fill="var(--graph-white)"/>`;
         line += `<path d="${d}" fill="none" stroke="var(--eval-line)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`;
       }
       run = [];
@@ -2115,11 +2266,10 @@ if (typeof document !== "undefined") {
     const cur = `<line x1="${x(state.ply).toFixed(1)}" x2="${x(state.ply).toFixed(1)}" y1="0" y2="${H}" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
     const here = state.plies.get(state.ply), hereScore = here && here.evaluation && here.evaluation.played;
     $("graph").innerHTML = `<div class="ghead"><span class="title">평가 흐름</span><span class="hint" style="margin:0">${hereScore ? `현재 ${esc(scoreText(hereScore))}` : ""}</span></div>` +
-      `<div class="gwrap"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="평가 그래프">` +
-      `<rect width="${W}" height="${H}" fill="var(--eval-black)"/>${area}${line}` +
+      `<div class="gwrap"><div class="gaxis"><span>백</span><span>흑</span></div><div class="gplot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="평가 그래프">` +
+      `<rect width="${W}" height="${H}" fill="var(--graph-black)"/>${area}${line}` +
       `<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" stroke="var(--muted)" stroke-opacity="0.5" stroke-dasharray="3 4" stroke-width="1" vector-effect="non-scaling-stroke"/>${cur}</svg>` +
-      `${marks}<span class="gside" style="top:2px">백 우세 ↑</span><span class="gside" style="bottom:2px">흑 우세 ↓</span>` +
-      `<span class="gline" hidden></span><span class="greadout" hidden></span></div>`;
+      `${marks}<span class="gline" hidden></span><span class="greadout" hidden></span></div></div>`;
     $("graph").onmousemove = (e) => {  // which move and its evaluation, under the pointer
       const svgEl = e.currentTarget.querySelector("svg");
       if (!svgEl) return;
@@ -2132,7 +2282,7 @@ if (typeof document !== "undefined") {
       const line = e.currentTarget.querySelector(".gline"), box = e.currentTarget.querySelector(".greadout");
       if (line && box) {
         line.style.left = left; line.hidden = false;
-        box.style.left = left; box.textContent = text; box.hidden = !text;
+        box.style.left = `clamp(56px, ${left}, calc(100% - 56px))`; box.textContent = text; box.hidden = !text;
       }
     };
     $("graph").onmouseleave = (e) => {
@@ -2188,13 +2338,15 @@ if (typeof document !== "undefined") {
     const file = e.dataTransfer.files[0];
     if (!file) return;
     if (/\.pgn$/i.test(file.name) && $("pgn")) {  // a PGN dropped on the analyse panel
-      file.text().then((t) => { $("pgn").value = t; });
+      file.text().then((t) => { $("pgn").value = t; if (setStartMode) setStartMode("pgn"); });
     } else {
       readFile(file);
     }
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && $("helpbox") && !$("helpbox").hidden) { $("helpbox").hidden = true; return; }
+    if (e.key === "Escape" && $("helpbox") && !$("helpbox").hidden) {
+      $("helpbox").hidden = true; $("help-btn").setAttribute("aria-expanded", "false"); return;
+    }
     if (!state.doc || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;  // Ctrl+F, Alt+← stay the browser's
     const pv = state.preview;
@@ -2213,16 +2365,19 @@ if (typeof document !== "undefined") {
     .map(([k, info]) => `<span><b style="color:var(--${k})">${esc(info.sym)}</b> ${esc(info.ko)}</span>`).join("") +
     `<span><b>…</b> 판정 보류</span><span><span class="legend-dot ai"></span> AI 해설이 있는 수</span>` +
     `<span><span class="legend-dot memo"></span> 자동 메모만 있는 수</span>`;
-  $("helpbox").innerHTML = `<b>기호</b><div class="legend">${helpLegend}</div>` +
-    NOTATION_HELP.replace('<details class="notation">', '<details class="notation" open>') +
-    `<p class="hint">AI 해설의 「출처 확인」: ${esc(AI_NOTE)} 「근거 보기」를 켜면 문장마다 인용한 근거가 보입니다.</p>`;
-  $("help-btn").onclick = (e) => {
-    e.stopPropagation();
-    $("helpbox").hidden = !$("helpbox").hidden;
-    $("help-btn").setAttribute("aria-expanded", String(!$("helpbox").hidden));
+  const narrow = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 860px)").matches;
+  $("helpbox").innerHTML = `<div class="help-head"><b>기호</b><button id="help-close" class="icon" aria-label="닫기">✕</button></div>` +
+    `<div class="legend">${helpLegend}</div>` +
+    NOTATION_HELP.replace('<details class="notation">', `<details class="notation"${narrow ? "" : " open"}>`) +
+    `<details class="notation"${narrow ? "" : " open"}><summary>AI 해설의 출처</summary><p>「출처 확인」: ${esc(AI_NOTE)} 「근거 보기」를 켜면 문장마다 인용한 근거가 보입니다.</p></details>`;
+  const setHelp = (open) => {
+    $("helpbox").hidden = !open;
+    if ($("help-btn").setAttribute) $("help-btn").setAttribute("aria-expanded", String(open));
   };
+  $("help-btn").onclick = (e) => { e.stopPropagation(); setHelp($("helpbox").hidden); };
+  $("help-close").onclick = (e) => { e.stopPropagation(); setHelp(false); $("help-btn").focus && $("help-btn").focus(); };
   document.addEventListener("click", (e) => {
-    if (!$("helpbox").hidden && !e.target.closest("#helpbox")) $("helpbox").hidden = true;
+    if (!$("helpbox").hidden && !e.target.closest("#helpbox")) setHelp(false);
   });
 
   const themes = ["dark", "light"];  // UI-1: dark is the product's look; a stored "light" keeps light
@@ -2247,6 +2402,7 @@ if (typeof document !== "undefined") {
   let polling = 0;  // a newer job view stops an older poll
   let followText = "";  // UX-4: the progress screen's line on the AI commentary that follows
   let askedPly;  // UX-6: `?ply=N` opens the first game shown at that move
+  let setStartMode = null;  // UI-2: the home card's tab, once the home page is on screen
 
   function setGameParam(id) {
     const url = new URL(location.href);
@@ -2274,44 +2430,60 @@ if (typeof document !== "undefined") {
     $("filename").textContent = "";
     const dot = (g) => (g.state === "done" ? "done" : g.state === "failed" ? "failed" : "running");
     const rows = games.map((g) => `<tr class="game" data-id="${esc(g.id)}"><td>${esc(gameTitle(g.game))}</td>` +
-      `<td class="state"><span class="dot ${dot(g)}"></span>${esc(progressText(g))}</td></tr>`).join("");
+      `<td class="state"><span class="dot ${dot(g)}"></span>${esc(progressText(g))}<span class="arrow">›</span></td></tr>`).join("");
+    const demo = games.find((g) => g.state === "done");  // UI-2: the newest finished game, one click away
     $("app").innerHTML = `
       <section id="analyse">
         <div class="hero">
-          <div class="eyebrow">AI Chess Commentary</div>
           <h2>한 판의 체스를,<br><em>한 편의 이야기</em>로.</h2>
           <p class="lead">Stockfish가 모든 수를 채점하고, AI가 승부를 가른 장면을 근거와 함께 한국어로 해설합니다.</p>
+          ${demo ? `<div class="cta"><button id="demo-go" class="ghost" data-id="${esc(demo.id)}">예시 대국 보기 <span class="muted">${esc(`${(demo.game || {}).white || "백"} – ${(demo.game || {}).black || "흑"}`)}</span><span class="arrow">→</span></button></div>` : ""}
         </div>
         <div class="panel start">
-          <div class="label"><h3>온라인 대국 불러오기</h3><span class="muted" style="font-size:12.5px">Chess.com · Lichess</span></div>
-          <div class="import">
+          <div class="tabs" role="tablist">
+            <button id="mode-import" class="on" role="tab" aria-selected="true">온라인 대국</button><button id="mode-pgn" role="tab" aria-selected="false">PGN · 파일</button>
+          </div>
+          <div class="mode import" id="pane-import">
+            <label class="field" for="import-q">Chess.com 아이디 또는 Lichess 대국 링크</label>
             <div class="row">
-              <div class="search">${ICON.search}<input type="text" id="import-q" placeholder="Chess.com 아이디 또는 Lichess 대국 링크" spellcheck="false"></div>
+              <div class="search">${ICON.search}<input type="text" id="import-q" placeholder="예: hikaru" spellcheck="false"></div>
               <button id="import-go" class="primary">불러오기</button>
             </div>
-            <div id="import-msg" class="hint">Chess.com은 아이디로 최근 대국 목록을, Lichess는 대국 링크로 그 대국을 가져옵니다. 고른 대국은 바로 분석을 시작합니다.</div>
+            <div id="import-msg" class="hint">Chess.com은 최근 두 달의 대국 목록을, Lichess는 링크의 대국을 가져옵니다. 고른 대국은 바로 분석을 시작합니다.</div>
             <table id="import-list"></table>
           </div>
-          <div class="or">또는 PGN</div>
-          <textarea id="pgn" placeholder="PGN을 붙여넣으세요 (chess.com의 공유 → PGN 복사)" spellcheck="false"></textarea>
-          <div class="row">
-            <label class="button" for="pgnfile">PGN 파일 선택</label>
-            <input type="file" id="pgnfile" accept=".pgn,text/plain,application/x-chess-pgn">
-            <input type="text" id="plies" placeholder="수 범위 (예: 1-40)" inputmode="numeric" title="비워 두면 모든 수를 분석합니다">
-            <button id="go" class="primary">분석 시작</button>
+          <div class="mode pgn" id="pane-pgn" hidden>
+            <label class="field" for="pgn">PGN</label>
+            <textarea id="pgn" placeholder="PGN을 붙여넣으세요 (chess.com의 공유 → PGN 복사)" spellcheck="false"></textarea>
+            <div class="row">
+              <label class="button" for="pgnfile">PGN 파일 선택</label>
+              <input type="file" id="pgnfile" accept=".pgn,text/plain,application/x-chess-pgn">
+              <input type="text" id="plies" placeholder="수 범위 (예: 1-40)" inputmode="numeric" title="비워 두면 모든 수를 분석합니다">
+              <button id="go" class="primary">분석 시작</button>
+            </div>
           </div>
           <label class="auto-ai" ${aiAvailable ? "" : "hidden"}><input type="checkbox" id="auto-ai" ${autoAi() ? "checked" : ""}>
             <span>분석이 끝나면 <b>AI 해설</b>도 바로 만들기</span> <span class="hint">대국당 약 $0.1 · 5–8분 · 분석 결과는 먼저 열립니다</span></label>
           <div id="post-error" class="error"></div>
         </div>
+        ${rows ? `<div class="panel history"><div class="history-head"><h3>지난 분석</h3><label class="button small" for="file">결과 파일 열기</label></div><table id="games">${rows}</table></div>` : ""}
         <ul class="features">
           <li><span class="ic">${ICON.engine}</span><b>모든 수를 채점</b><span>Stockfish가 수마다 평가하고 최선·실수·블런더를 가립니다. 이미 분석한 수는 바로 나옵니다.</span></li>
           <li><span class="ic">${ICON.moments}</span><b>핵심 장면</b><span>승부가 갈린 수와 묘수를 모아, 누르면 그 장면으로 갑니다.</span></li>
           <li><span class="ic">${ICON.voice}</span><b>근거 있는 AI 해설</b><span>엔진이 확인한 사실만 인용합니다. 문장을 누르면 근거가 판에 그려집니다.</span></li>
         </ul>
-        ${rows ? `<div class="panel history"><h3>지난 분석</h3><table id="games">${rows}</table></div>` : ""}
-        <label class="open-file" for="file">저장해 둔 결과 파일(JSON) 열기</label>
+        ${rows ? "" : `<label class="open-file" for="file">저장해 둔 결과 파일(JSON) 열기</label>`}
       </section>`;
+    setStartMode = (mode) => {
+      const pgn = mode === "pgn";
+      if (!$("pane-pgn")) return;
+      $("pane-pgn").hidden = !pgn; $("pane-import").hidden = pgn;
+      $("mode-pgn").classList.toggle("on", pgn); $("mode-import").classList.toggle("on", !pgn);
+      $("mode-pgn").setAttribute("aria-selected", String(pgn)); $("mode-import").setAttribute("aria-selected", String(!pgn));
+    };
+    $("mode-import").onclick = () => setStartMode("import");
+    $("mode-pgn").onclick = () => setStartMode("pgn");
+    if ($("demo-go")) $("demo-go").onclick = () => openJob($("demo-go").dataset.id);
     $("pgnfile").onchange = (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -2391,15 +2563,18 @@ if (typeof document !== "undefined") {
       after_analysis: "분석이 끝나면 AI 해설이 이어서 만들어집니다. 결과 화면은 해설을 기다리지 않고 먼저 열립니다.",
       started: "AI 해설을 만들기 시작했습니다.", exists: "이 대국에는 이미 AI 해설이 있습니다.",
     }[status.commentary] || "";
-    const p = status.plies || {};
+    const p = status.plies || {}, g = status.game || {};
     const share = p.total ? (100 * p.done) / p.total : 0;
     const warnings = (status.warnings || []).map((w) => `<div class="warn">${esc(w)}</div>`).join("");
     $("app").innerHTML = `
       <section id="job" class="panel">
-        <div class="eyebrow">${status.state === "done" ? "분석 완료" : status.state === "failed" ? "분석 실패" : "분석 중"}</div>
-        <h2>${esc(gameTitle(status.game))}</h2>
+        <div class="eyebrow">${status.state === "done" ? "분석 완료 · 결과 여는 중" : status.state === "failed" ? "분석 실패" : status.state === "queued" ? "대기 중" : "분석 중"}</div>
+        <h2>${esc(g.white || "백")} <span class="vs">vs</span> ${esc(g.black || "흑")}</h2>
+        ${g.date ? `<div class="sub">${esc(g.date)}</div>` : ""}
+        <div class="meter"><span class="big">${p.total ? `${p.done || 0}<span class="of"> / ${p.total}수</span>` : "…"}</span>` +
+          `${status.eta_seconds != null && status.state === "running" ? `<span class="eta">남은 시간 약 ${esc(durationText(status.eta_seconds))}</span>` : ""}</div>
         <div class="bar"><div style="width:${share.toFixed(1)}%"></div></div>
-        <div id="job-text" class="${status.state === "failed" ? "error" : ""}">${esc(progressText(status))}</div>
+        <div id="job-text" class="${status.state === "failed" ? "error" : "detail"}">${esc(progressText(status))}</div>
         ${warnings}
         ${followText ? `<div class="hint">${esc(followText)}</div>` : ""}
         <div class="hint">이 화면을 떠나도 분석은 계속됩니다. 「지난 분석」에서 다시 열 수 있습니다.</div>
