@@ -2193,5 +2193,29 @@ instruction.
 `tests/agent/test_commentary.py` (S1 on a kind, the kind kept on sourced sentences only),
 `tests/viewer/test_viewer_models.py` (the order and the fold).
 
-**Score rows.** Pending: rev. 24 and rev. 23 controls on the development games.
+**Score rows.** `rev24-kinds-claude-1`, `-2` and the controls `rev23-control-kinds-1`, `-2`, all at
+7b2e2b5 on Haiku 5.5 (Claude API), each pair run at the same time. The API was slow that hour
+(706–1,392 s a game for both revisions alike).
+
+| | rev. 24 (two runs) | rev. 23 controls (two runs) |
+|---|---|---|
+| tier-2 wrong sentences (M1b, per 100) | 4.35, 2.27 (3 of 90) | 8.89, 11.36 (9 of 89) |
+| tier-2 M2b | 0.667, 1.0 | 0.833, 0.667 |
+| tier-2 score | 4.17, 4.67 | 4.33, 3.83 |
+| tier-1 M1b | 0.0, 5.88 | 0.0, 5.88 |
+| cost, whole run | $0.177, $0.187 | $0.167, $0.177 |
+
+No regression. Fewer wrong tier-2 sentences (3 of 90 against 9 of 89; Fisher's two-sided p ≈ 0.13,
+so not shown to be better). Earlier rev. 23 runs had 6 of 89. Cost is the same.
+
+**The marks.** The two rev. 24 runs' 84 accepted commentaries had 284 sentences:
+- 165 facts, 100 inferences, 19 interpretations; no sourced sentence went without a kind.
+- 83 of the 84 open with an inference, and every inference cites two sources or more.
+- Read by hand: 8 facts carry a causal word ("~지만", "~면서"), and most of them set two facts side
+  by side. 20 inferences have no causal word but tie a move to its consequence ("~여서", "~면 … 열린다").
+- The sentence-by-sentence table went to the owner for review.
+
+Two judging sessions of `rev24-kinds-claude-1` part 1 failed the audit: they listed or wrote outside
+the judging folder (their own scratchpad). Their files were set aside under `discarded-part01` and
+`discarded-part01b`, and a third fresh session passed.
 
