@@ -116,3 +116,39 @@ def test_the_listing_says_when_commentary_can_follow(tmp_path: Path) -> None:
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_a_model_can_be_picked_for_the_commentary(tmp_path: Path) -> None:
+    """UI-4: the listing names the models; a posted game and the commentary route take one; a
+    model the server does not offer is refused."""
+
+    seen: list[str] = []
+
+    def runner(pgn, data_dir, stockfish, config, *, ply_range, cancel_event, on_update):
+        seen.append(config.model)
+        return {"reason": "done", "totals": {"cost": 0.0}, "accepted": 0}
+
+    config = CommentaryConfig(enabled=True, model="claude-haiku-5-5", cost_limit=1.0,
+                              extra_models=("claude-sonnet-5-5",))  # fmt: skip
+    cjobs = CommentaryJobs(tmp_path, "stockfish", config, runner=runner)
+    table, server, port = _server(tmp_path, cjobs)
+    try:
+        _, _, raw = call(port, "GET", "/api/games")
+        assert [m["id"] for m in json.loads(raw)["commentary_models"]] == ["claude-haiku-5-5", "claude-sonnet-5-5"]
+        code, body = _post(port, {"pgn": RATED, "plies": "1-4", "commentary": True,
+                                  "commentary_model": "claude-sonnet-5-5"})  # fmt: skip
+        jid = body["id"]
+        table.run_next()
+        assert cjobs.status(jid)["model"] == "claude-sonnet-5-5"
+        cjobs.run_next()
+        assert seen == ["claude-sonnet-5-5"]
+        route = f"/api/games/{jid}/commentary"
+        code, _, raw = call(port, "POST", route, json.dumps({"model": "claude-opus-5-5"}).encode(), JSON)
+        assert code == 400
+        assert call(port, "POST", route, json.dumps({"model": 5}).encode(), JSON)[0] == 400
+        code, _, raw = call(port, "POST", route, json.dumps({"model": "claude-haiku-5-5"}).encode(), JSON)
+        assert code == 202 and json.loads(raw)["model"] == "claude-haiku-5-5"
+        assert _post(port, {"pgn": RATED, "commentary": True, "commentary_model": ""})[0] == 400
+    finally:
+        server.shutdown()
+        server.server_close()

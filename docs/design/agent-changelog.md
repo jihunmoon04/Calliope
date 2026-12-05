@@ -2077,3 +2077,35 @@ and the phone layout; the rings' and arrows' end state checked on a rendered boa
 
 **No score row.** No harness, tool, guide or model change: the commentary is the same.
 
+## 2026-12-05 — Sonnet 5.5 can be picked for a game's commentary (branch `agent/sonnet`, temporary)
+
+**Why.** The owner asked (2026-12-05) to be able to pick Claude Sonnet for the commentary for now,
+from the web app as well.
+
+**What (UI-4).**
+- **Server.** On the Claude API the generator offers `claude-sonnet-5-5` beside its default
+  (`CommentaryConfig.extra_models`; `tools/serve/commentary.py`). OpenRouter offers only its model; a
+  server started with `--model claude-sonnet-5-5` offers only Sonnet.
+  - A job runs on the model it was started with (`CommentaryJobs.start(model=…)`, the job's
+    `model` in its status). A model the server does not offer is refused (400).
+  - Sonnet's prices are about 20 times Haiku's in `tools/rx/claude.py`'s table. A rev. 23 game cost
+    $0.078 on Haiku (845k input, 82k output tokens; `rev23-guide6-claude-1`), so about $1.5 on
+    Sonnet. Its run stops at `SONNET_COST_LIMIT` ($3), not the general $1.
+  - `GET /api/games` lists `commentary_models` (id, label, estimate, stop threshold);
+    `POST /api/games` takes `commentary_model` with `commentary: true`; the commentary route takes
+    `model`.
+- **Viewer.** A Haiku / Sonnet switch with each one's estimate under the home page's AI toggle, and
+  beside 「AI 해설 생성」 (in 「⋯」 next to 「다시 생성」 once there is commentary). The pick is kept in
+  `localStorage`; the default sends no model. The running job's line names its model; each
+  commentary card shows the model that wrote it (`modelLabel`).
+- The default stays Haiku 5.5. Sonnet is not part of the RX evidence: no score row was made with it.
+
+**Tests.** `tests/server/test_serve_commentary.py` (the offered models, the job's model and stop
+threshold, a refused model), `tests/server/test_auto_commentary.py` (the listing, a posted game's
+model, the route's model and its 400s), `tests/viewer/test_viewer_models.py` with `check_models.js`
+(the requests' bodies, the short names, the card's tag). In WSL, `tests/viewer`, `tests/server`,
+`tests/test_package_boundaries.py`: 243 passed, 1 skipped; the app / MCP / serve tests of
+`tests/agent`: 36 passed, 1 skipped. No Sonnet run was made.
+
+**No score row.** The default model, harness, tools and guide are unchanged.
+
