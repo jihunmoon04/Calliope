@@ -1775,3 +1775,43 @@ runs would make 7–8 fewer counts a game.
 and tools, the fresh bound, the 80k threshold, the append bound and its floor, missing usage, a new
 moment, the OpenRouter path. Done by an Orca worker (Codex) on `malpleneko/speed-a3-guard`, merged
 into this branch.
+
+## 2026-12-05 — A ply's summary kept beside the ply cache; the web app writes a game's ahead (branch `agent/speed`)
+
+**Why.** Every commentary job in the web app starts a new MCP process, and its first
+`game_overview` of the whole game (to choose the moments) replayed every ply from the ply cache to
+make the ply's summary: 48–55 s for the 86 plies of 185264271324 on an idle machine, 207.9 s in an
+RX run under load (`01M907GPBKZCD1T0MKZK45GJ72`). The wait came before any model call.
+
+**What.**
+- A ply's summary (`_ply_summary`) is kept as `<key>.summary` beside its pair
+  (`PlyCache.summary_path`, `stored_summary`, `store_summary`, written with `atomic_write`). The
+  replay, the analysis job and `ply` write it; `_summary` reads it after the summaries kept in
+  memory and before any replay, and again under the game's lock. A file is read only when its stamp
+  (`ply_summary_v1` and the sha256 of the source that makes a summary: `facts`, `reasoning`,
+  `results`, `server` and agent's `session`, `digest`, `remarks`), its key, the pair's current file
+  digests, its ply and its move all match. The cache key names the reasoning build, not the code
+  that renders a ply's record, hence the source digest. A damaged or mismatched file is replayed
+  and written again; a cache that cannot be written is logged once.
+- `calliope.server` cannot make an agent summary (the package boundary), so the web app's analysis
+  job does not write them. `tools/serve` does: when a game's analysis ends, it opens the game in a
+  `tools.mcp` process and asks its whole overview once in the background (`warm_overview`,
+  `CommentaryJobs.warm`), unless a commentary of the game is already queued or running. A
+  commentary job of the game started meanwhile waits for it (at most 300 s) rather than replay the
+  game a second time. A failed warm-up is logged and the job replays as before.
+- An RX run copies its sealed base, which holds no summaries, so RX still makes them in each run;
+  rev. 22 asks the overview only after the facts stages (above).
+
+**Evidence.** A fresh `python -m tools.mcp` over a copy of the validation base, `open_game` then
+two whole-game `game_overview` calls: before, 55.1 s then 0.03 s; with this change, the first
+process 53.7 s (it writes 86 files), the next process 0.30 s. The answers from the replay and from
+the files are byte-identical (8,652 bytes).
+
+**Tests.** `test_latency.py`: a fresh process's overview read from the files with no replay and
+byte-identical to a replay; `rx_moments` and `show_game` the same either way; a damaged file, another
+stamp, other files and another ply's summary each ignored, replayed and rewritten; a changed source
+reads no file; the prewarm reads the files; an unwritable cache answers the same. `test_cache_cost.py`:
+the side file's round trip and its mismatches. `test_serve_commentary.py`: a game is warmed after its
+analysis and its job waits for it; one warm-up a game; none when its commentary is queued; a failed
+warm-up lets the job run; none when commentary is off. The summaries were done by an Orca worker
+(Claude) on `malpleneko/speed-a1-summaries`, merged into this branch; the web app's warm-up here.
