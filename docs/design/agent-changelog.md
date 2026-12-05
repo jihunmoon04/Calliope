@@ -1962,3 +1962,89 @@ out as on `main`: the digest golden and `test_calibrate_curve.py` (`zstd`).
   default goes to the Claude API while `DEFAULT_MODEL` stays OpenRouter's).
 - Score row: none new. The rows `rev23-guide6-claude-1` and `rev23-guide6-claude-2` were made with this
   exact configuration (rev. 23, `claude-haiku-5-5`), so the new default reproduces them.
+
+## 2026-12-05 — The web app's product look (branch `agent/ui`)
+
+**Why.** The owner wants the app to look like a finished product for the semester's demo
+(2026-12-05): a premium dark look, a full redesign of the home, progress and result screens, and
+fonts kept in the repository so an offline demo looks the same.
+
+**What (UI-1).**
+- **Look.** Dark by default, gold as the one accent, a light set behind the header's sun / moon
+  button (the old 「테마: 자동」 cycle is gone; a stored `light` is kept). Design tokens on `:root`;
+  panels with soft gradients and shadows; grades and labels as tinted pills.
+- **Type.** Pretendard Variable (subset to Latin and KS X 1001 Hangul, 465 KB), Cormorant Garamond
+  600 for the wordmark and move titles, Noto Serif KR SemiBold subset to the headline's glyphs
+  (7 KB). All OFL; files and licences in `viewer/fonts/`. `word-break: keep-all` for Korean.
+- **Pieces.** The "celtic" set (Maurizio Monge, MIT) instead of Unicode glyphs, inlined once as
+  symbols; `boardSvg` draws `<use href="#pc-wK">`.
+- **Screens.**
+  - Header: monogram, wordmark and tagline; icon buttons.
+  - Home: a hero line, the start card (Chess.com / Lichess import first, then PGN), the AI toggle
+    as a switch, three feature cards, the earlier games with a state dot.
+  - Progress: a centred card with a gold bar.
+  - Result: players with a king avatar and error pills; segmented icon controls; an evaluation
+    graph with a head line; key moments as compact chips with a gold dot for AI commentary; the
+    move's title in serif with the played / best evaluation as chips; the AI commentary as a card
+    with numbered sentences; the move list with a gold current move and dots for AI / memo.
+  - Phone: the same one column; the header keeps icon buttons only (checked at a true 390 px
+    width).
+- **Server.** `tools.serve` serves `GET /fonts/<name>.woff2` from `viewer/fonts/` only
+  (`calliope.server.web.FONT`); every other path stays 404.
+- A styled `.button` no longer shows when `hidden` (`[hidden] { display: none !important; }`): the
+  home page showed 「새 분석」.
+
+**Tests.** `tests/server/test_web.py` (the font route; `/fonts/README.md`, `/fonts/../index.html`, a
+missing font and a sub-path are 404); `tests/viewer/check.js` counts the sprite's pieces. In WSL,
+`tests/viewer`, `tests/server/test_web.py`, `tests/server/test_serve_commentary.py`,
+`tests/test_package_boundaries.py`: 105 passed, 1 skipped; `tests/tools` and the app / MCP / serve
+tests of `tests/agent`: 43 passed, 1 skipped. Screens checked by headless Chrome at 1440 px (dark
+and light) and 390 px.
+
+**No score row.** No harness, tool, guide or model change: the commentary is the same.
+
+## 2026-12-05 — The web app after the design review (branch `agent/ui`)
+
+**Why.** Two reviewers (Codex and Antigravity, as Orca workers, read-only) looked at UI-1 in dark,
+light, 1024–1440 px and 390 px. Their reports are in `viewer/local/ui-review/` (not tracked). The
+owner asked for their rounds 1 (small fixes) and 2 (structure).
+
+**What (UI-2).**
+- **Laptop sizes.** The evaluation graph moved beside the move list, so the board's column is the
+  players, the board and the controls (266 px besides the board): the board is as large as the
+  height allows and nothing is cut at 1024×768, 1280×720 or 1440×900 (at 1280×720 the board went
+  from 320 to 448 px). Between 861 and 1279 px the right column has tabs, 「해설」 and
+  「기보 · 평가 흐름」. A narrow board column drops the date from the player bar.
+- **AI panel.** Reading first: 「근거 보기」 stays, and 「다시 생성」 and 「해설 새로고침」 go behind 「⋯」
+  once there is commentary. The missing-key line shows only while there is nothing to read. At
+  the start position and on a move without commentary, a dashed line points to the next one
+  (「첫 해설 보기」, 「다음 해설 보기」). The author and time are no longer printed on each card.
+  Sentences that preview the board are underlined and focusable (Enter previews).
+- **Phone.** A pinned preview floats under the header instead of pushing the board down; closing
+  it scrolls back to the sentence that was read. Imported games list as two-line rows.
+- **Key moments.** Two rows, then 「전체 N개」; the first moment and the current one look different;
+  a legend for the AI dot.
+- **Board and bars.** Pieces at 52 of 60 px so the coordinates show; a 5 px corner; the result in
+  the text face (「1-0」 no longer reads 「I-O」); zero error pills hidden; the clock in words
+  (「10분」); the evaluation bar keeps its sign (+6.2) and has a centre tick.
+- **Graph.** An axis column (백 / 흑) instead of labels over the plot, room for the marks at the
+  extremes, its own colours in the light theme, the readout kept inside.
+- **Contrast.** Light-theme buttons use dark ink on gold (≥ 4.5:1); small gold text uses a darker
+  `--accent-text`; placeholders have their own colour.
+- **Home.** Tabs 「온라인 대국」 / 「PGN · 파일」, each with its one gold button; a labelled import
+  field; 「예시 대국 보기」 under the headline opens the newest finished game; 「지난 분석」 comes
+  before the features, with 「결과 파일 열기」 in its head.
+- **Progress.** The players as the title, the count large (107 / 107수), the time left beside it,
+  the status line small; 「결과 여는 중」 when done.
+- **Help.** A close button, a grid legend, scrolls when long; on a phone the long parts start
+  folded.
+- **Moves.** A sticky head row (# · 백 · 흑).
+
+**Tests.** In WSL, `tests/viewer`, `tests/server/test_web.py`, `tests/server/test_serve_commentary.py`,
+`tests/test_package_boundaries.py`, `tests/tools`: 168 passed, 1 skipped; the 2 failures and 2 errors
+are `tests/tools/test_calibrate_curve.py`, which fail the same way without this change. The app / MCP /
+serve tests of `tests/agent`: 36 passed, 1 skipped. Screens checked by headless Chrome at 1440×900,
+1280×720, 1024×768 (dark), 1280×720 and 1440×900 (light) and 390 px (in an iframe).
+
+**No score row.** No harness, tool, guide or model change: the commentary is the same.
+

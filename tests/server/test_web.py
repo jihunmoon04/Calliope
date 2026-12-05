@@ -67,6 +67,16 @@ def test_the_routes(api) -> None:
     assert set(json.loads(body)["games"][0]) == {"id", "state", "created", "game", "plies"}
 
 
+def test_the_viewer_fonts_are_served(api) -> None:
+    """UI-1: the page's fonts, from `viewer/fonts/` by name, as `font/woff2`."""
+
+    _, port = api
+    status, headers, body = call(port, "GET", "/fonts/PretendardVariable.subset.woff2")
+    assert status == 200 and headers["Content-Type"] == "font/woff2"
+    assert body == (VIEWER / "fonts" / "PretendardVariable.subset.woff2").read_bytes()
+    assert body[:4] == b"wOF2"
+
+
 @pytest.mark.parametrize(
     ("path", "method"),
     [
@@ -75,6 +85,10 @@ def test_the_routes(api) -> None:
         ("/api/games/abc", "GET"),
         ("/api/games/" + "0" * 64 + "/result", "GET"),
         ("/viewer/local/g.json", "GET"),  # no other file
+        ("/fonts/README.md", "GET"),  # UI-1: only .woff2 files by name
+        ("/fonts/../index.html", "GET"),
+        ("/fonts/missing.woff2", "GET"),
+        ("/fonts/sub/PretendardVariable.subset.woff2", "GET"),
         ("/../README.md", "GET"),
         ("/api/other", "POST"),
     ],

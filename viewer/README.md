@@ -5,9 +5,32 @@ grades and labels, an evaluation graph, and each ply's explanation. Hover an und
 explanation to see what it names on the board, each in its own position (AR-D §4): the piece, the
 move, or the line, step by step. Click to pin it; `Esc` releases it.
 
-It is one file, `index.html`, with no dependencies. It needs no server and no API: the analysis is
-done beforehand by `tools/explain_game`. Its only network access is the import on the analyse
-panel, made when the reader asks for it.
+It is one file, `index.html`, with no script or style dependencies. It needs no server and no API:
+the analysis is done beforehand by `tools/explain_game`. Its only network access is the import on
+the analyse panel, made when the reader asks for it.
+
+## Look (UI-1)
+
+Dark by default, with a light set behind the header's sun / moon button (kept in `localStorage`;
+an MCP host's theme wins). Gold is the one accent; grades and labels keep their own colours as
+tinted pills.
+
+- **Fonts** sit in `viewer/fonts/` and are loaded by relative URL, so they work from `tools.serve`
+  (which serves `/fonts/<name>.woff2` from that folder and nothing else) and from a local copy of
+  the folder. Without them (an MCP host, a lone HTML file) the page falls back to system fonts.
+  - Pretendard Variable, subset to Latin and the 2,350 KS X 1001 syllables (OFL,
+    `OFL-Pretendard.txt`): the text.
+  - Cormorant Garamond 600 (OFL, `OFL-CormorantGaramond.txt`): the wordmark and move titles.
+  - Noto Serif KR SemiBold (OFL, `OFL-NotoSerifKR.txt`), subset to the headline's glyphs only
+    (`한 판의 체스를, 한 편의 이야기로. 시작 위치`). A new serif headline needs its glyphs added:
+    `pyftsubset NotoSerifKR-SemiBold.otf --text="…" --flavor=woff2 --layout-features='*'`.
+- **Pieces**: the "celtic" set by Maurizio Monge (MIT, `fonts/MIT-celtic-pieces.txt`), inlined once
+  in the page as `<symbol id="pc-wK">` … each holding its SVG as a data URI, and drawn by
+  `<use href="#pc-…">`.
+- **Home** (UI-2): a hero with 「예시 대국 보기」 (the newest finished game), the start card with two
+  tabs (online import, PGN / file), the earlier games, then three features.
+- **Result** (UI-2): from 1280 px three columns (board; key moments and commentary; graph and
+  moves); from 861 px two, with 「해설」 / 「기보 · 평가 흐름」 tabs; under 861 px one column.
 
 A game opens on its first AI commentary, else on its first key moment. The **key moments** panel
 lists the blunders, the mistakes, the miss / brilliant / great labels and the plies with an AI
