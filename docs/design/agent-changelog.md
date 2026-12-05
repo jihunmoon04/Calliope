@@ -1865,3 +1865,45 @@ rev. 21 became the default; it now reads the number and asks for 18 or later. In
 tests pass (1,183, with the fix above), and so do `tests/reasoning`, `tests/facts` and
 `tests/results` (1,071). Left out as on `main`: the digest golden and `test_calibrate_curve.py`
 (`zstd`).
+
+## 2026-12-05 — The analysis job writes each ply's summary (branch `agent/speed2`)
+
+**Why.** In the end-to-end run above, the first commentary job waited 80 s for the game's summaries:
+the background warm-up opened the game in a new `tools.mcp` process and replayed all 107 plies from
+the ply cache (73.7 s), while the analysis job had held every ply's pair in memory moments before.
+Two outside surveys (agy, Codex; 2026-12-05) both ranked this first.
+
+**What.**
+- `analyse_game` takes `on_loaded`, called with `(parsed, ply, key, loaded, identity, profile)` once
+  a ply's pair is read or written; what it raises is logged and the analysis goes on. `Jobs.on_loaded`
+  passes it. `calliope.server` still imports nothing of `calliope.agent`.
+- `calliope.agent.session.write_ply_summary` makes the ply's summary from the pair in memory as a
+  replay does (`ply_record`, `_ply_summary`; `Session._record` now calls `ply_record`) and persists it
+  beside the pair unless the file already holds it (A1's stamp and digests).
+- `tools/serve` sets `jobs.on_loaded = summary_writer(jobs.cache)` when AI commentary is on. A write
+  that fails is logged once. The background warm-up (`warm_overview`, `CommentaryJobs.warm`) is
+  removed: the summaries are on disk when the analysis ends, cached plies included.
+
+**Tests.** `test_serve_commentary.py`: an analysis job with the writer leaves one summary a ply; a
+fresh agent session's overview then reads them with no replay, byte for byte the overview a replay
+gives; a writer that raises never fails the analysis. The warm-up's tests are removed with it.
+
+## 2026-12-05 — Harness rev. 23: `harness_guide_v6`, and no `game_overview` in tier 2 (branch `agent/speed2`)
+
+**Why.** In rev. 22's eight runs, 4 of the 14 `facts` calls failed with "no fact family": the model
+asked for `exposed` (3) and `pawn` (1). `harness_guide_v5` listed the kinds of `facts`' citable items
+(`status`, `exposed`, `pawn`, `file`, `pattern`) where the call takes family names. The MCP guide
+(`commentary_ko_v9`) already names the families. One tier-2 moment called `game_overview` itself
+(plies 41–50) and waited 69.7 s for the game's summaries.
+
+**What.** Rev. 23 is rev. 22 with:
+- `harness_guide_v6`: v5 with its `facts` line naming the families (`status`, `pieces`,
+  `exchange` for exposure, `pawns` for pawns and files, `patterns`; the default `status`, `material`,
+  `pieces`), and saying that `exposed`, `pawn`, `file` and `pattern` are kinds of items, not
+  families;
+- tier 2 is not offered `game_overview` (`NO_OVERVIEW`); tier 1 never was, and the harness's own
+  overview for tier 1 is unchanged.
+
+**Tests.** `test_rev22_speed.py`: rev. 23's tables are rev. 22's but the guide; v6 differs from v5 in
+its title and the `facts` line, which names the families; on the same fakes, rev. 22 offers
+`game_overview` to tier 2 and rev. 23 does not.
