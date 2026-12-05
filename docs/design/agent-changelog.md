@@ -1815,3 +1815,47 @@ the side file's round trip and its mismatches. `test_serve_commentary.py`: a gam
 analysis and its job waits for it; one warm-up a game; none when its commentary is queued; a failed
 warm-up lets the job run; none when commentary is off. The summaries were done by an Orca worker
 (Claude) on `malpleneko/speed-a1-summaries`, merged into this branch; the web app's warm-up here.
+
+## 2026-12-05 — The speed changes, measured; rev. 22 is the default (branch `agent/speed`)
+
+**Score rows.** Rev. 22 (this branch, with the spare child, the guard's bounds and the kept
+summaries) ran four times on 184800218248 and 185264271324 (`rev22-speed-claude`, `-2`, `-3`,
+`-4`). Rev. 21 on `main` (89808ec, a detached worktree) ran three times beside them as the control
+(`rev21-control-speed`, `-2`, `-3`). The first runs went one after the other; the later pairs ran
+at the same time, a rev. 22 and a control together. All 14 judgings (judge v2, fresh headless Claude
+Code sessions on the owner's login) passed their audits at the first judging.
+
+| | seconds a game (each run) | mean | cost a run | M1b | M1s | M2b | score |
+|---|---|---|---|---|---|---|---|
+| rev. 22 | 343/296, 322/284, 358/296, 334/291 | 316 | $0.11–0.14 | 13.04, 6.38, 8.70, 10.64 | 0, 0, 2.17, 0 | 0.667 ×4 | 3.83, 4.17, 4.0, 4.0 |
+| rev. 21 control | 606/619, 514/470, 700/649 | 593 | $0.10–0.15 | 4.35, 9.30, 6.67 | 2.17, 0, 0 | 0.667 ×3 | 4.17, 4.0, 4.33 |
+
+- **Time.** A game takes about 1.9 times less (316 s against 593 s). Rev. 21's own row of
+  2026-12-04 took 1,061 s and 962 s; the API was slower that day. Tier 2 took 96–210 s a moment
+  with three at once; the last moment ended at 155–214 s instead of 462–518 s.
+- **Cost.** The same: rev. 22's requests are rev. 21's less the closing answer.
+- **Quality.** Tier 2's wrong sentences pooled: rev. 22 18 of 186 (9.7 per 100), the control 9 of
+  134 (6.7); with rev. 21's row of 2026-12-04, rev. 21 10 of 180 (5.6). Fisher's exact test: p = 0.42
+  against the control, 0.17 against all of rev. 21. M2b was 0.667 in all seven runs. The wrong
+  sentences are the usual kinds (`cause_not_in_lines`, `source`, `piece_or_side`,
+  `old_attack_as_new`); none repeats another moment or mixes two moments up, which concurrent
+  moments could have caused. The difference is within the runs' spread (rev. 20 ran 2.27 and 9.76
+  on these games), but it leans towards rev. 22. The only change to what the agent is told is that
+  the facts stage no longer gets the story.
+- **The record.** Every run's record pairs with the server's calls (`check.check`: whole), and
+  each completed 6/6 moments and every tier-1 ply.
+- **The guard.** Rev. 22's runs counted 5–11 requests a game against the control's 13–17. The
+  counts left are tier 1's split decisions, requests whose append bound passed 80k after a long
+  tool answer, and the first request after a judge's retry.
+
+**The web app, end to end.** `tools/serve --harness-revision 22` on an empty data directory, the
+107-ply 184800218248 pasted, then 「AI 해설 생성」 as soon as its analysis ended: analysis 54 s;
+commentary 427 s, of which 80 s waiting for the game's summaries (written in 73.7 s after the
+analysis), tier 2 203 s with three moments at once, tier 1 144 s for 21 plies; $0.093, 23 plies
+accepted. About 8 minutes in all, against 16–17 minutes for the commentary alone before. A game
+whose commentary is asked later finds its summaries written.
+
+**Defaults.** `python -m tools.rx score run` and the web app (`DEFAULT_HARNESS_REVISION`) default
+to rev. 22; `--harness-revision 21` still runs rev. 21. The API spent on this work: about $1.0.
+
+**Tests.** `test_serve_commentary.py` and `test_tb_score.py`: the default is 22.
