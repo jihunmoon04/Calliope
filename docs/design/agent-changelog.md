@@ -1907,3 +1907,38 @@ asked for `exposed` (3) and `pawn` (1). `harness_guide_v5` listed the kinds of `
 **Tests.** `test_rev22_speed.py`: rev. 23's tables are rev. 22's but the guide; v6 differs from v5 in
 its title and the `facts` line, which names the families; on the same fakes, rev. 22 offers
 `game_overview` to tier 2 and rev. 23 does not.
+
+## 2026-12-05 — Rev. 23 and the analysis job's summaries, measured; rev. 23 is the default (branch `agent/speed2`)
+
+**Score rows.** Rev. 23 ran twice (`rev23-guide6-claude-1`, `-2`), each at the same time as a rev. 22
+control on the same commit (`rev22-control-guide6-1`, `-2`). Another worker's analysis benchmarks ran
+on the machine throughout, so the seconds are slower than the morning's. All judgings passed their
+audits. The control's second judging failed `finish` once (part 2: an item's key causes were not
+judged one each, and the part held a `check_boards.py` the judge wrote); its files were moved out of
+the part and part 2 was judged again in a fresh session, which passed.
+
+| | seconds a game | cost a run | M1b | M2b | score | tier-2 wrong (judged not ok) |
+|---|---|---|---|---|---|---|
+| rev. 23 | 389/329, 343/341 | $0.111–0.117 | 6.52, 6.98 | 0.5, 0.833 | 3.83, 4.17 | 6 of 89 (6.7 per 100) |
+| rev. 22 control | 476/431, 592/450 | $0.124–0.131 | 8.33, 6.38 | 0.833, 0.833 | 4.0, 4.33 | 7 of 95 (7.4 per 100) |
+
+- **What it fixed.** Rev. 23's four runs made 3 `facts` calls and no family error; the controls made
+  3 with one (`exposed`), and the model called `game_overview` itself three times. Rev. 23 offers it
+  no overview.
+- **Quality.** Within the runs' spread: the wrong sentences are fewer, M2b once lower (3 of 6
+  moments explained in `-1`). Rev. 22's six runs today pooled M2b 0.72, rev. 23's two 0.667.
+- **Time.** Rev. 23 was faster than its control in both pairs (by 87–249 s a game) under the same
+  load; the controls' own overview calls, waiting for summaries while the machine was busy, are the
+  likely cause. Not claimed beyond these four runs.
+
+**The web app, end to end** (rev. 23, the same empty-directory run as before, the analysis worker's
+benchmarks running): analysis 80 s (54 s on the idle machine before; the writer's own cost is below);
+the commentary job waited **8 s** before tier 2 started, against 80 s with the background warm-up;
+commentary 357 s in all, $0.10, 24 plies accepted.
+
+**The writer's cost.** Writing the 107 summaries from pairs already in memory took 2.33 s in all
+(21.7 ms a ply; `write_ply_summary` timed alone after loading every pair).
+
+**Defaults.** `python -m tools.rx score run` and the web app default to rev. 23.
+
+**Tests.** `test_serve_commentary.py` and `test_tb_score.py`: the default is 23.

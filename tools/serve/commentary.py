@@ -24,7 +24,7 @@ from calliope.server.web import CommentaryUnavailable
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_COST_LIMIT = 1.0
-DEFAULT_HARNESS_REVISION = 22  # change log 2026-12-05: rev. 22, the same commentary sooner
+DEFAULT_HARNESS_REVISION = 23  # change log 2026-12-05: rev. 23, guide v6, no tier-2 overview
 DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5"
 DEFAULT_OPENROUTER_MODEL = "anthropic/claude-haiku-5.5"
 MOMENT_PRIORITY = {
