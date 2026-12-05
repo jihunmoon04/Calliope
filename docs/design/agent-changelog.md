@@ -1859,3 +1859,9 @@ whose commentary is asked later finds its summaries written.
 to rev. 22; `--harness-revision 21` still runs rev. 21. The API spent on this work: about $1.0.
 
 **Tests.** `test_serve_commentary.py` and `test_tb_score.py`: the default is 22.
+`test_survey_rules.py` read the score command's default as the text `default=20` and failed since
+rev. 21 became the default; it now reads the number and asks for 18 or later. In WSL:
+`tests/agent`, `tests/tools`, `tests/server`, `tests/viewer` and the boundary and definition
+tests pass (1,183, with the fix above), and so do `tests/reasoning`, `tests/facts` and
+`tests/results` (1,071). Left out as on `main`: the digest golden and `test_calibrate_curve.py`
+(`zstd`).
