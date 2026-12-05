@@ -2048,3 +2048,32 @@ serve tests of `tests/agent`: 36 passed, 1 skipped. Screens checked by headless 
 
 **No score row.** No harness, tool, guide or model change: the commentary is the same.
 
+## 2026-12-05 — Motion and a real scene on the home page (branch `agent/ui3`)
+
+**Why.** The design review's round 3, which the owner asked for after merging UI-2: what makes a
+live demo feel finished — the board and the commentary reacting together, and the product shown on
+its first screen.
+
+**What (UI-3).**
+- **The home page's scene.** Beside the headline, the example game's first key moment with an AI
+  commentary: the board after the move, the move with its grade, the commentary's first sentence,
+  「이 장면의 해설 보기」. A click opens the game at that move. It is fetched after the page shows
+  (`loadScene`: the result and the commentary listing, 158 KB for the demo game), with a shimmering
+  placeholder; any failure removes the card and the headline centres again. On a phone it is a
+  compact row (a 108 px board and the sentence).
+- **Pieces glide.** One step forward or back slides the moved piece from its square (190 ms, Web
+  Animations on the piece's `<use>`; `boardSvg` marks each piece with `data-sq`).
+- **Evidence draws in.** Rings scale in and arrows draw from their start (`fx-ring`, `fx-arrow`; the
+  arrow is now a `<path pathLength="1">`); the board glows in the preview colour while it shows
+  evidence.
+- **Entrances.** The result's columns, the home page's sections and the progress card rise in once;
+  the progress bar has a moving sheen while the analysis runs.
+- Every animation is off under `prefers-reduced-motion: reduce`.
+
+**Tests.** In WSL, `tests/viewer`, `tests/server/test_web.py`, `tests/server/test_serve_commentary.py`,
+`tests/test_package_boundaries.py`: 105 passed, 1 skipped; the app / MCP / serve tests of
+`tests/agent`: 36 passed, 1 skipped. The home page checked by headless Chrome at 1440×900, 1280×720
+and the phone layout; the rings' and arrows' end state checked on a rendered board.
+
+**No score row.** No harness, tool, guide or model change: the commentary is the same.
+

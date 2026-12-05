@@ -488,6 +488,50 @@ button.link:hover { background: none; text-decoration: underline; text-underline
 #job .meter .of { font: 500 14px var(--font); color: var(--muted); }
 #job .meter .eta { font-size: 13px; color: var(--muted); }
 #job-text.detail { font-size: 12.5px; color: var(--muted); }
+/* UI-3: motion, and the home page's scene */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes ring-in { from { opacity: 0; transform: scale(0.55); } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.fx-ring { transform-box: fill-box; transform-origin: center; animation: ring-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.fx-arrow { stroke-dasharray: 1; animation: draw 280ms cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+#board svg { transition: box-shadow 0.2s ease; }
+#board.previewing svg { box-shadow: 0 0 0 2px var(--ref), 0 0 28px -6px var(--ref), 0 22px 50px -20px rgba(0, 0, 0, 0.7); }
+#app.result > .left, #app.result > .center, #app.result > .side { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+#app.result > .center { animation-delay: 70ms; }
+#app.result > .side { animation-delay: 140ms; }
+#analyse > * { animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+#analyse > :nth-child(2) { animation-delay: 80ms; }
+#analyse > :nth-child(3) { animation-delay: 160ms; }
+#analyse > :nth-child(n + 4) { animation-delay: 220ms; }
+#job { animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+#job.running .bar div { background-image: linear-gradient(90deg, var(--accent), var(--accent-2), #fff6dc, var(--accent-2), var(--accent));
+  background-size: 200% 100%; animation: shimmer 2.2s linear infinite; }
+.skel { background: linear-gradient(90deg, var(--raised) 25%, color-mix(in srgb, var(--raised) 55%, var(--border-strong)) 50%, var(--raised) 75%);
+  background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: 8px; }
+#analyse .hero.has-scene { display: grid; grid-template-columns: minmax(0, 1fr) 288px; gap: 48px; align-items: center; text-align: left; padding-top: 8px; }
+#analyse .hero.has-scene h2 { margin-top: 0; }
+#analyse .hero.has-scene .lead { margin: 0; }
+#analyse .scene { display: flex; flex-direction: column; gap: 12px; padding: 12px; cursor: pointer; text-align: left;
+  box-shadow: var(--shadow), 0 26px 60px -38px var(--accent); transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease; }
+#analyse .scene:hover, #analyse .scene:focus-visible { transform: translateY(-3px); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); outline: none; }
+#analyse .scene .scene-board svg { display: block; width: 100%; height: auto; border-radius: 6px; }
+#analyse .scene .scene-board.skel { aspect-ratio: 1; }
+#analyse .scene .scene-text { display: flex; flex-direction: column; gap: 8px; padding: 0 4px 4px; }
+#analyse .scene .skel.line { height: 12px; } #analyse .scene .skel.short { width: 60%; }
+#analyse .scene .scene-head { display: flex; align-items: center; gap: 8px; }
+#analyse .scene .scene-head .move { font: 600 22px/1 var(--serif); font-variant-numeric: lining-nums; }
+#analyse .scene .quote { margin: 0; font-size: 13.5px; line-height: 1.65; color: color-mix(in srgb, var(--text) 86%, transparent);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#analyse .scene .quote .spark { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 5px; margin-right: 6px; vertical-align: -2px;
+  background: linear-gradient(180deg, var(--accent-2), var(--accent)); color: var(--accent-ink); }
+#analyse .scene .quote .spark svg { width: 10px; height: 10px; }
+#analyse .scene .scene-go { font-size: 12.5px; font-weight: 650; color: var(--accent-text); }
+@media (prefers-reduced-motion: reduce) {
+  .fx-ring, .fx-arrow, .skel, #job, #job.running .bar div, #analyse > *,
+  #app.result > .left, #app.result > .center, #app.result > .side { animation: none; }
+  #analyse .scene, #board svg { transition: none; }
+}
 @media (max-width: 860px) {
   /* one column: the explanation right under the board, the move list and the rest after it */
   header { padding: 0 12px; gap: 8px; }
@@ -540,6 +584,12 @@ button.link:hover { background: none; text-decoration: underline; text-underline
   #analyse .hero .ghost .muted { display: none; }
   #helpbox .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #job .meter .big { font-size: 28px; }
+  #analyse .hero.has-scene { display: block; text-align: center; padding-top: 16px; }
+  #analyse .hero.has-scene .lead { margin: 0 auto; }
+  #analyse .scene { display: grid; grid-template-columns: 108px minmax(0, 1fr); align-items: center; gap: 12px; margin-top: 20px; padding: 10px; }
+  #analyse .scene .scene-text { padding: 0; gap: 5px; }
+  #analyse .scene .scene-head .move { font-size: 18px; }
+  #analyse .scene .quote { font-size: 12.5px; line-height: 1.55; }
 }
 </style>
 </head>
@@ -826,19 +876,19 @@ function boardSvg(board, opts = {}) {
   }
   for (const sq of opts.rings || []) {
     const [x, y] = xy(sq);
-    out.push(`<circle cx="${x + S / 2}" cy="${y + S / 2}" r="${S / 2 - 3.5}" fill="var(--ref-soft)" stroke="var(--ref)" stroke-width="3.5"/>`);
+    out.push(`<circle class="fx-ring" cx="${x + S / 2}" cy="${y + S / 2}" r="${S / 2 - 3.5}" fill="var(--ref-soft)" stroke="var(--ref)" stroke-width="3.5"/>`);
   }
   for (let i = 0; i < 64; i++) {
     const p = board[i];
     if (!p) continue;
     const [x, y] = xy(squareName(i));
     const white = p === p.toUpperCase();  // UI-1: the "celtic" set, one symbol a piece (#pieces)
-    out.push(`<use class="pc" href="#pc-${white ? "w" : "b"}${p.toUpperCase()}" x="${x + 4}" y="${y + 4}" width="${S - 8}" height="${S - 8}"><title>${GLYPH[p.toLowerCase()]}</title></use>`);
+    out.push(`<use class="pc" href="#pc-${white ? "w" : "b"}${p.toUpperCase()}" data-sq="${squareName(i)}" x="${x + 4}" y="${y + 4}" width="${S - 8}" height="${S - 8}"><title>${GLYPH[p.toLowerCase()]}</title></use>`);
   }
   for (const [from, to] of opts.arrows || []) {
     const [x1, y1] = xy(from), [x2, y2] = xy(to);
     const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, cut = S * 0.32;
-    out.push(`<line x1="${x1 + S / 2}" y1="${y1 + S / 2}" x2="${x2 + S / 2 - (dx / len) * cut}" y2="${y2 + S / 2 - (dy / len) * cut}" ` +
+    out.push(`<path class="fx-arrow" pathLength="1" d="M${x1 + S / 2} ${y1 + S / 2}L${x2 + S / 2 - (dx / len) * cut} ${y2 + S / 2 - (dy / len) * cut}" fill="none" ` +
       `stroke="var(--ref)" stroke-width="${S * 0.15}" stroke-linecap="round" opacity="0.9" marker-end="url(#ah)"/>`);
   }
   out.push("</svg>");
@@ -1597,7 +1647,9 @@ if (typeof document !== "undefined") {
 
   function go(ply) {
     const n = state.positions.length - 1;
+    const from = state.ply;
     state.ply = Math.max(0, Math.min(n, ply));
+    state.glideFrom = state.preview ? null : from;  // UI-3: one step glides
     state.preview = null;
     render();
     keepMoveVisible();
@@ -1693,6 +1745,33 @@ if (typeof document !== "undefined") {
       $("preview").hidden = true;
     }
     $("board").innerHTML = svg;
+    $("board").classList.toggle("previewing", !!pv);
+    const from = state.glideFrom;
+    state.glideFrom = null;
+    if (!pv && from !== null && from !== undefined && Math.abs(from - state.ply) === 1) glide(from);
+  }
+
+  /** UI-3: the moved piece slides from its square (forward) or back to it (backward). */
+  function glide(from) {
+    const moves = state.doc.game.moves, forward = state.ply === from + 1;
+    const m = moves[forward ? from : state.ply];
+    if (!m || !$("board").querySelector || reducedMotion()) return;
+    const [a, b] = [m.uci.slice(0, 2), m.uci.slice(2, 4)];
+    const [start, end] = forward ? [a, b] : [b, a];
+    const piece = $("board").querySelector(`use.pc[data-sq="${end}"]`);
+    if (!piece || typeof piece.animate !== "function") return;
+    const at = (sq) => {
+      let c = FILES.indexOf(sq[0]), r = 8 - Number(sq[1]);
+      if (state.flipped) { c = 7 - c; r = 7 - r; }
+      return [c * 60, r * 60];
+    };
+    const [x0, y0] = at(start), [x1, y1] = at(end);
+    piece.animate([{ transform: `translate(${x0 - x1}px, ${y0 - y1}px)` }, { transform: "translate(0px, 0px)" }],
+      { duration: 190, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+  }
+
+  function reducedMotion() {
+    return typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
   function badge(kind, info, provisional) {
@@ -2434,10 +2513,14 @@ if (typeof document !== "undefined") {
     const demo = games.find((g) => g.state === "done");  // UI-2: the newest finished game, one click away
     $("app").innerHTML = `
       <section id="analyse">
-        <div class="hero">
-          <h2>한 판의 체스를,<br><em>한 편의 이야기</em>로.</h2>
-          <p class="lead">Stockfish가 모든 수를 채점하고, AI가 승부를 가른 장면을 근거와 함께 한국어로 해설합니다.</p>
-          ${demo ? `<div class="cta"><button id="demo-go" class="ghost" data-id="${esc(demo.id)}">예시 대국 보기 <span class="muted">${esc(`${(demo.game || {}).white || "백"} – ${(demo.game || {}).black || "흑"}`)}</span><span class="arrow">→</span></button></div>` : ""}
+        <div class="hero${demo ? " has-scene" : ""}">
+          <div class="hero-text">
+            <h2>한 판의 체스를,<br><em>한 편의 이야기</em>로.</h2>
+            <p class="lead">Stockfish가 모든 수를 채점하고, AI가 승부를 가른 장면을 근거와 함께 한국어로 해설합니다.</p>
+            ${demo ? `<div class="cta"><button id="demo-go" class="ghost" data-id="${esc(demo.id)}">예시 대국 보기 <span class="muted">${esc(`${(demo.game || {}).white || "백"} – ${(demo.game || {}).black || "흑"}`)}</span><span class="arrow">→</span></button></div>` : ""}
+          </div>
+          ${demo ? `<div id="scene" class="scene panel loading" role="button" tabindex="0" aria-label="예시 장면 열기">` +
+            `<div class="scene-board skel"></div><div class="scene-text"><div class="skel line"></div><div class="skel line"></div><div class="skel line short"></div></div></div>` : ""}
         </div>
         <div class="panel start">
           <div class="tabs" role="tablist">
@@ -2484,6 +2567,7 @@ if (typeof document !== "undefined") {
     $("mode-import").onclick = () => setStartMode("import");
     $("mode-pgn").onclick = () => setStartMode("pgn");
     if ($("demo-go")) $("demo-go").onclick = () => openJob($("demo-go").dataset.id);
+    if (demo) loadScene(demo.id);
     $("pgnfile").onchange = (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -2498,6 +2582,44 @@ if (typeof document !== "undefined") {
     $("import-go").onclick = importGames;
     $("import-q").onkeydown = (e) => { if (e.key === "Enter") importGames(); };
     document.querySelectorAll("#games tr.game").forEach((tr) => { tr.onclick = () => openJob(tr.dataset.id); });
+  }
+
+  /** UI-3: the example game's first key moment with an AI commentary, drawn beside the headline;
+   *  a click opens the game there. Any failure removes the card and the headline centres again. */
+  async function loadScene(id) {
+    const el = $("scene");
+    const drop = () => {
+      if ($("scene") !== el) return;
+      el.remove();
+      const hero = document.querySelector("#analyse .hero");
+      if (hero) hero.classList.remove("has-scene");
+    };
+    try {
+      const r = await client.result(id);
+      if (!r.ok) return drop();
+      const doc = viewDocument(r.body).doc;
+      const got = await fetchCommentary(client, id, doc.game);
+      if ($("scene") !== el) return;
+      const index = got.index;
+      const moments = keyMoments(doc, index);
+      const m = moments.find((x) => x.ai) || moments[0];
+      const slot = m && index && index.plies ? index.plies.get(m.ply) : null;
+      const said = slot && slot.main && slot.main.sentences.length ? slot.main.sentences[0].text : "";
+      if (!m || !said) return drop();
+      const mv = doc.game.moves[m.ply - 1];
+      const info = GRADES[m.kind] || LABELS[m.kind];
+      const svg = boardSvg(gamePositions(doc)[m.ply], { last: [mv.uci.slice(0, 2), mv.uci.slice(2, 4)] });
+      el.innerHTML = `<div class="scene-board">${svg}</div><div class="scene-text">` +
+        `<div class="scene-head"><span class="move">${esc(m.title)}</span>${info ? badge(m.kind, info) : ""}</div>` +
+        `<p class="quote"><span class="spark">${ICON.spark}</span>${esc(said)}</p>` +
+        `<span class="scene-go">이 장면의 해설 보기 →</span></div>`;
+      el.classList.remove("loading");
+      const open = () => { askedPly = m.ply; openJob(id); };
+      el.onclick = open;
+      el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
+    } catch (_) {
+      drop();
+    }
   }
 
   const importer = importClient((url) => fetch(url));
@@ -2567,7 +2689,7 @@ if (typeof document !== "undefined") {
     const share = p.total ? (100 * p.done) / p.total : 0;
     const warnings = (status.warnings || []).map((w) => `<div class="warn">${esc(w)}</div>`).join("");
     $("app").innerHTML = `
-      <section id="job" class="panel">
+      <section id="job" class="panel${status.state === "running" || status.state === "queued" ? " running" : ""}">
         <div class="eyebrow">${status.state === "done" ? "분석 완료 · 결과 여는 중" : status.state === "failed" ? "분석 실패" : status.state === "queued" ? "대기 중" : "분석 중"}</div>
         <h2>${esc(g.white || "백")} <span class="vs">vs</span> ${esc(g.black || "흑")}</h2>
         ${g.date ? `<div class="sub">${esc(g.date)}</div>` : ""}
