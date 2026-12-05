@@ -25,6 +25,8 @@ from types import SimpleNamespace
 import anyio
 import chess.pgn
 
+from .turns import Ordered, TurnLock, held
+
 PROMPTS = Path(__file__).resolve().parent / "prompts"
 REVISION = 8  # AF-D §4: rev. 7's stages with the code frame check in place of the sentence check
 # revision → (messages, judge rubric, sentence check)
@@ -47,6 +49,7 @@ VERSIONS = {
     19: ("harness_v7", "harness_judge_v3", None),  # rev. 18, a writing turn of its own (change log)
     20: ("harness_v8", "harness_judge_v3", None),  # rev. 20, atomic codes & lightweight submit
     21: ("harness_v8", "harness_judge_v3", None),  # rev. 20 with harness_guide_v5 (change log)
+    22: ("harness_v8", "harness_judge_v3", None),  # rev. 21, faster: concurrent facts (change log)
 }
 # AF-D §4.4: the frame check (code); v2 holds a change written with "물질 차이"/"물질은" too;
 # v3 reads the cited line's ledger, crossovers, "no change" and ledger terms
@@ -56,45 +59,52 @@ FRAMES = {8: "harness_frames_v1", 9: "harness_frames_v1", 10: "harness_frames_v2
           13: "harness_frames_v4", 14: "harness_frames_v4", 15: "harness_frames_v4",
           16: "harness_frames_v5", 17: "harness_frames_v5", 18: "harness_frames_v6",
           19: "harness_frames_v6", 20: "harness_frames_v7",
-          21: "harness_frames_v7"}  # fmt: skip
+          21: "harness_frames_v7", 22: "harness_frames_v7"}  # fmt: skip
 # TB-D B1: the revisions with a conversation per moment and the guard
-PER_MOMENT = (9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21)
+PER_MOMENT = (9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22)
 # TB-D B2: the tools a rev. 9 harness serves, and its system message
 HARNESS_TOOLS = ("ply", "judge_move", "detail", "facts", "explore", "compare_lines", "squares",
                  "game_overview", "submit_commentary", "definitions")  # fmt: skip
-TIERED = (12, 13, 14, 15, 16, 17, 18, 19, 20, 21)  # WG-D: the revisions that comment the whole game in three tiers
+TIERED = (12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22)  # WG-D: the revisions that comment the whole game in three tiers
 TIER1_GUIDE = "harness_tier1_v1"  # WG-D §2.1: tier 1's system message (rev. 12)
 TIER1_GUIDES = {12: TIER1_GUIDE, 13: "harness_tier1_v2", 14: "harness_tier1_v2",
                 15: "harness_tier1_v3", 16: "harness_tier1_v3", 17: "harness_tier1_v3",
                 18: "harness_tier1_v4", 19: "harness_tier1_v4", 20: "harness_tier1_v5",
-                21: "harness_tier1_v5"}  # v2: no handle in a sentence's text; v3: what a number cites  # fmt: skip
+                21: "harness_tier1_v5", 22: "harness_tier1_v5"}  # v2: no handle in a sentence's text; v3: what a number cites  # fmt: skip
 # rev. 13 (the change log, "tier 1 cheaper"): handles written into a tier-1 sentence's text are
 # taken out before the call is sent, and a batch ends once every ply of it is accepted
-LEAN_TIER1 = (13, 14, 15, 16, 17, 18, 19, 20, 21)
+LEAN_TIER1 = (13, 14, 15, 16, 17, 18, 19, 20, 21, 22)
 # rev. 14: a tier-1 cite written by its short name ("j7" for "j7.<24 hex>") is the handle of that
 # name in its ply's digest, when the digest has exactly one
-SHORT_HANDLES = (14, 15, 16, 17, 18, 19, 20, 21)
+SHORT_HANDLES = (14, 15, 16, 17, 18, 19, 20, 21, 22)
 # rev. 15: a tier-1 sentence that writes a score or a rank ("1순위") its ply's digest gives under a
 # handle the sentence does not cite has that handle added to its `cites`
-COMPLETE_CITES = (15, 16, 17, 18, 19, 20, 21)
+COMPLETE_CITES = (15, 16, 17, 18, 19, 20, 21, 22)
 # rev. 16 (RV-1, docs/design/review-2026-11-11.md): tier 1's story holds every accepted ply (P5-2),
 # tier 1 refuses tools it does not offer (P5-5), its rewrites read normalized arguments (P5-9) and
 # keep a bracketed square (P5-10), and tier 0 needs the line to start at the commented ply or the
 # next (P5-4); the frame check is v5 (P5-1, P5-6, P5-7, P5-8)
-REVIEWED = (16, 17, 18, 19, 20, 21)
+REVIEWED = (16, 17, 18, 19, 20, 21, 22)
 # rev. 17 (the eight-game survey): tier 2's submissions get tier 1's rewrites. A missing `agent`
 # is the commentator; a short cite is resolved from the handles the moment's answers wrote; a
 # comparison (`k`) or fact (`f`) handle cited alone is dropped; handles named in a sentence's text
 # are taken out; a score or rank a `ply` answer gives is cited by its handle
-TIER2_LEAN = (17, 18, 19, 20, 21)
+TIER2_LEAN = (17, 18, 19, 20, 21, 22)
 # rev. 19 (rev19-wrong-sentence-causes.md): a tier-2 moment is written in a conversation of its own
 # that holds the facts answer and the checked claims as code writes them, not the tool answers;
 # the writer has `WRITER_TOOLS` only. The server allows a material proposition's standings (S3)
-WRITER = (19, 20, 21)
+WRITER = (19, 20, 21, 22)
 WRITER_TOOLS = ("detail", "submit_commentary")
-STANDING_NUMBERS = (19, 20, 21)
+STANDING_NUMBERS = (19, 20, 21, 22)
 # rev. 20: code-only citation handles (atomic `b`/`m`) and minimal `submit_commentary` schema
-CODES_ONLY = (20, 21)
+CODES_ONLY = (20, 21, 22)
+# rev. 22 (change log 2026-12-05): the same commentary, sooner. Tier 2's moments gather and check
+# their facts concurrently (at most `CONCURRENT_MOMENTS` at once), without the story; their writers
+# then run one at a time in the moments' order, each told the moments written before it. A tier-2
+# writer ends once its submission is accepted (no closing answer), and tier 1's `ply` digests are
+# fetched while tier 2 runs
+CONCURRENT = (22,)
+CONCURRENT_MOMENTS = 3
 TIER2_DROPPED = ("k", "f")  # handles the server refuses as a citation by themselves
 TIER1_TOOLS = ("detail", "submit_commentary")  # WG-D §2: no explore, facts or ply
 TIER1_FIRST = 60_000  # WG-D §2: a batch's first message, counted tokens at most
@@ -106,7 +116,7 @@ HARNESS_GUIDE = "harness_guide_v1"  # TB-D B2: v2 (9,019 tokens) had twice v1's 
 # rev. 21 (change log 2026-12-04): v5 is v4 with guide v9's additions — citing per sentence, a
 # refusal met by citing first, the opening without uncited moves — and S3's ranks, counts, mates
 GUIDES = {18: "harness_guide_v3", 19: "harness_guide_v3", 20: "harness_guide_v4",
-          21: "harness_guide_v5"}
+          21: "harness_guide_v5", 22: "harness_guide_v5"}
 
 
 def guide_of(rev: int, given: str | None = None) -> str:
@@ -832,8 +842,9 @@ async def read_record(session, game_id: str, ref, log,
     line = {"type": "harness_call", "tool": "detail", "ref": ref}
     if before is not None:  # made while the model's call `before` waits: the server has it first
         line["before"] = before
-    log.write(line)
-    result = await session.call_tool("detail", {"game": game_id, "ref": ref})
+    async with held(session):  # rev. 22: the line and its call together (turns.py)
+        log.write(line)
+        result = await session.call_tool("detail", {"game": game_id, "ref": ref})
     text = "\n".join(getattr(c, "text", "") for c in (result.content or [])
                      if getattr(c, "type", None) == "text")  # fmt: skip
     if getattr(result, "isError", False):
@@ -1432,6 +1443,18 @@ class Gate:
         self.line_materials_ambiguous: set[str] = set()
         self.citable_facts: dict[str, dict] = {}
         self.score_roots: dict[str, list[str]] = {}
+        self.turn_lock = None  # rev. 22: the run's lock (turns.py), shared by the moments' gates
+        self.end_on_accept = False  # rev. 22: a tier-2 writer ends once its submission is accepted
+
+    def fork(self) -> Gate:
+        """Rev. 22: a moment's own gate. The game's state is shared (the accepted commentary, its
+        cites, the `ply` answers' sources and judgements, the lock); the moment's is its own."""
+
+        own = object.__new__(Gate)  # not copy.copy: `__getattr__` reads the session
+        own.__dict__.update(self.__dict__)
+        own.blocked, own.next_call_id = 0, None
+        own.new_moment()
+        return own
 
     def new_moment(self) -> None:
         self.checked, self.holds, self.state = [], 0, "not_run"
@@ -1642,6 +1665,8 @@ class Gate:
     def done_early(self) -> bool:
         """Rev. 13: the batch has every ply accepted, so the loop needs no further answer."""
 
+        if self.end_on_accept and not self.current_plies and self.phase == "submit":
+            return self.submitted  # rev. 22: the moment's submission is in; nothing follows it
         return bool(self.end_when_all and self.current_plies
                     and all(p in self.accepted for p in self.current_plies))  # fmt: skip
 
@@ -2095,7 +2120,11 @@ async def harness_loop_v9(session, model, messages, tools, spec, log, totals, pl
 
     rev = revision_of(spec)
     texts = ALL_MESSAGES[rev]
+    if rev in CONCURRENT:  # rev. 22: the moments' turns and harness calls kept in order (turns.py)
+        session = Ordered(session, TurnLock())
     gate = Gate(session, Game(spec.pgn), log, spec.game_id)
+    gate.turn_lock = getattr(session, "turn_lock", None)
+    gate.end_on_accept = rev in CONCURRENT  # rev. 22: no closing answer after an accepted submit
     gate.messages = texts
     gate.hide_full, gate.cap = True, ANSWER_CAP
     gate.tier2_lean = rev in TIER2_LEAN  # rev. 17: tier 1's rewrites for tier 2
@@ -2103,6 +2132,7 @@ async def harness_loop_v9(session, model, messages, tools, spec, log, totals, pl
     guard = Guard(log)
     base = [dict(m) for m in messages]  # the system message and the task
     moves = dict(moments)
+    ahead: dict = {}  # rev. 22: tier 1's overview and digests, fetched while tier 2 writes
 
     def count(usage: dict) -> None:
         totals["input_tokens"] += usage["input_tokens"]
@@ -2112,156 +2142,165 @@ async def harness_loop_v9(session, model, messages, tools, spec, log, totals, pl
         totals["judge_tokens"] = (totals.get("judge_tokens", 0) + usage["input_tokens"]
                                   + usage["output_tokens"])  # fmt: skip
 
-    async def frame_check(arguments):
-        from . import frames
-
-        args = normalized(arguments)
-        records = {}
-        needed = set(frames.refs_needed(args))
-        if FRAMES[rev] in frames.CLAIM_VERSIONS:  # v6: F7 reads the cited claims
-            needed |= frames.claims_needed(args)
-        if FRAMES[rev] in frames.JUDGEMENT_VERSIONS:  # v7: F3 reads direct `j` cites
-            needed |= frames.judgements_needed(args)
-        for ref in sorted(needed):
-            records[ref] = await read_record(session, spec.game_id, ref, log,
-                                             gate.next_call_id)  # fmt: skip
-        return frames.check(args, records, FRAMES[rev])
-
-    gate.frame_check = frame_check
-    # `facts`: the moment's last facts reply; `passed`: whether the judge passed it (review N1)
-    state = {"sent": 0, "last_runner": None, "facts": None, "passed": False, "ply": None}
-
-    def runner(content: str) -> None:
-        messages.append({"role": "user", "content": content})
-        state["last_runner"] = content
-
-    def rebuild(extra: list[str]) -> None:
-        """B1, B7: the moment's list from its parts, logged once; `sent` is its length (N3)."""
-
-        story = story_of({p: s for p, s in gate.accepted.items() if p != state["ply"]}, moves)
-        parts = [dict(m) for m in base]
-        if story:
-            parts.append({"role": "user", "content": texts["story"].format(story=story)})
-        parts += [{"role": "user", "content": x} for x in extra]
-        messages[:] = parts
-        state["sent"] = len(messages)
-
     def over_budget() -> bool:
         return totals["input_tokens"] + totals["output_tokens"] >= spec.bounds.tokens or (
             spec.bounds.cost is not None and totals["cost"] >= spec.bounds.cost
         )
 
-    def offered() -> list[dict]:
-        """The tools a request offers: rev. 19's writer has its own, and its compaction must offer
-        the same list (the Claude API binds a thinking block to the tools it was made with)."""
+    async def run_moment(ply: int, move: str, gate, guard, messages: list[dict],
+                         before_writer=None) -> str:
+        """One tier-2 moment: facts, checks, judge, then its writer. `next` when the moment
+        ends and the run goes on, else the run's reason. Rev. 22: each moment its own gate,
+        guard and list; `before_writer` waits for the earlier moments' writers."""
 
-        if gate.writer and gate.phase == "submit":
-            writer_tools = [x for x in tools if x["function"]["name"] in WRITER_TOOLS]
-            return _codes_only_tools(writer_tools, tier=2) if gate.codes_only else writer_tools
-        return tools
+        async def frame_check(arguments):
+            from . import frames
 
-    async def compact() -> str | None:
-        """B4.3: notes from the last list within the limit, then the moment's restart. None when
-        the moment restarted; otherwise the end (`moment_budget`, `moment_refused`, a run bound)."""
+            args = normalized(arguments)
+            records = {}
+            needed = set(frames.refs_needed(args))
+            if FRAMES[rev] in frames.CLAIM_VERSIONS:  # v6: F7 reads the cited claims
+                needed |= frames.claims_needed(args)
+            if FRAMES[rev] in frames.JUDGEMENT_VERSIONS:  # v7: F3 reads direct `j` cites
+                needed |= frames.judgements_needed(args)
+            for ref in sorted(needed):
+                records[ref] = await read_record(session, spec.game_id, ref, log,
+                                                 gate.next_call_id)  # fmt: skip
+            return frames.check(args, records, FRAMES[rev])
 
-        tools = offered()
-        full = list(messages)
-        last = max((i for i, m in enumerate(full) if m.get("role") == "assistant"), default=None)
-        prefixes = [full] + ([full[:last]] if last is not None else [])
-        if guard.last_size > guard.limit(guard.last_how) and last is not None:
-            prefixes = [full[:last]]  # the last answer and its tool answers pushed it over
-        ask = None
-        for prefix in prefixes:  # review F3: the cut prefix is tried when the whole one is over
-            trial = prefix + [{"role": "user", "content": texts["compact"]}]
-            size, how = await anyio.to_thread.run_sync(guard.size, model, trial, tools, "none",
-                                                       abandon_on_cancel=True)  # fmt: skip
-            log.write({"type": "compact", "ply": state["ply"], "counted_tokens": size,
-                       "how": how, "cut_at": len(prefix) if len(prefix) < len(full) else None})  # fmt: skip
-            if size <= guard.limit(how):
-                ask = trial
-                break
-        if ask is None:
-            return "moment_budget"
-        notes = None
-        for attempt in range(2):
-            if over_budget():  # review N2: the run's bounds hold for compaction too
-                return (
-                    "cost"
-                    if spec.bounds.cost is not None and totals["cost"] >= spec.bounds.cost
-                    else "tokens"
-                )
-            log.write(
-                {
-                    "type": "request",
-                    "stage": "compact",
-                    "messages": ask,
-                    "tools_offered": len(tools),
-                }
-            )  # fmt: skip  review F5
-            reply = await anyio.to_thread.run_sync(_complete_none, model, ask, tools,
-                                                   abandon_on_cancel=True)  # fmt: skip
-            guard.answered(reply.usage, len(ask))
-            totals["turns"] += 1
-            for k in ("input_tokens", "output_tokens"):
-                totals[k] += reply.usage.get(k) or 0
-            totals["cost"] += reply.usage.get("cost") or 0.0
-            log.write({"type": "response", "stage": "compact", "message": reply.message,
-                       "usage": reply.usage})  # fmt: skip
-            text = reply.message.get("content") or ""
-            if getattr(reply, "refused", False):
-                return "moment_refused"
-            if getattr(reply, "cut", False) or not text:
-                return "moment_budget"
-            size_notes, _ = await anyio.to_thread.run_sync(
-                guard.size, model, [{"role": "user", "content": text}], [], None,
-                abandon_on_cancel=True)  # fmt: skip
-            if size_notes <= NOTES_LIMIT:
-                notes = text
-                break
-            log.write({"type": "notes_long", "ply": state["ply"], "tokens": size_notes})
-            if attempt:
-                return "moment_budget"
-            kept = {
-                "role": "assistant",
-                "content": text,
-            }  # review F2: its blocks sent back as given
-            for key in ("blocks", "reasoning", "reasoning_details"):
-                if key in reply.message:
-                    kept[key] = reply.message[key]
-            ask = ask + [kept, {"role": "user", "content": texts["notes_long"]}]
-            size, how = await anyio.to_thread.run_sync(guard.size, model, ask, tools, "none",
-                                                       abandon_on_cancel=True)  # fmt: skip
-            log.write({"type": "compact", "ply": state["ply"], "counted_tokens": size,
-                       "how": how, "ask": "notes_long"})  # fmt: skip
-            if size > guard.limit(how):  # review F2: the re-ask is counted like any request
-                return "moment_budget"
-        extra = [texts["notes"].format(notes=notes)]
-        if state["facts"]:
-            key = "passed_facts" if state["passed"] else "last_facts"
-            extra.append(texts[key].format(facts=state["facts"]))
-        if state["last_runner"]:
-            extra.append(state["last_runner"])
-        rebuild(extra)
-        guard.restarted = True
-        log.write({"type": "restart", "ply": state["ply"], "messages": messages})
-        return None
+        gate.frame_check = frame_check
+        # `facts`: the moment's last facts reply; `passed`: whether the judge passed it (review N1)
+        # `quiet`: rev. 22's facts stage, told no story (the moments run at once)
+        state = {"sent": 0, "last_runner": None, "facts": None, "passed": False, "ply": None,
+                 "quiet": before_writer is not None}  # fmt: skip
 
-    async def step() -> str:
-        """The plain loop under the guard; a compaction restarts the moment once (B4.3)."""
+        def runner(content: str) -> None:
+            messages.append({"role": "user", "content": content})
+            state["last_runner"] = content
 
-        while True:
-            reason = await plain_loop(gate, model, messages, offered(), spec, log, totals, {},
-                                      state["sent"], guard=guard)  # fmt: skip
+        def rebuild(extra: list[str]) -> None:
+            """B1, B7: the moment's list from its parts, logged once; `sent` is its length (N3)."""
+
+            story = "" if state["quiet"] else story_of(
+                {p: s for p, s in gate.accepted.items() if p != state["ply"]}, moves
+            )
+            parts = [dict(m) for m in base]
+            if story:
+                parts.append({"role": "user", "content": texts["story"].format(story=story)})
+            parts += [{"role": "user", "content": x} for x in extra]
+            messages[:] = parts
             state["sent"] = len(messages)
-            if reason != "compact":
-                return reason
-            if guard.restarted:
-                return "moment_budget"
-            end = await compact()
-            if end is not None:
-                return end
 
-    for ply, move in moments:
+        def offered() -> list[dict]:
+            """The tools a request offers: rev. 19's writer has its own, and its compaction must offer
+            the same list (the Claude API binds a thinking block to the tools it was made with)."""
+
+            if gate.writer and gate.phase == "submit":
+                writer_tools = [x for x in tools if x["function"]["name"] in WRITER_TOOLS]
+                return _codes_only_tools(writer_tools, tier=2) if gate.codes_only else writer_tools
+            return tools
+
+        async def compact() -> str | None:
+            """B4.3: notes from the last list within the limit, then the moment's restart. None when
+            the moment restarted; otherwise the end (`moment_budget`, `moment_refused`, a run bound)."""
+
+            tools = offered()
+            full = list(messages)
+            last = max((i for i, m in enumerate(full) if m.get("role") == "assistant"), default=None)
+            prefixes = [full] + ([full[:last]] if last is not None else [])
+            if guard.last_size > guard.limit(guard.last_how) and last is not None:
+                prefixes = [full[:last]]  # the last answer and its tool answers pushed it over
+            ask = None
+            for prefix in prefixes:  # review F3: the cut prefix is tried when the whole one is over
+                trial = prefix + [{"role": "user", "content": texts["compact"]}]
+                size, how = await anyio.to_thread.run_sync(guard.size, model, trial, tools, "none",
+                                                           abandon_on_cancel=True)  # fmt: skip
+                log.write({"type": "compact", "ply": state["ply"], "counted_tokens": size,
+                           "how": how, "cut_at": len(prefix) if len(prefix) < len(full) else None})  # fmt: skip
+                if size <= guard.limit(how):
+                    ask = trial
+                    break
+            if ask is None:
+                return "moment_budget"
+            notes = None
+            for attempt in range(2):
+                if over_budget():  # review N2: the run's bounds hold for compaction too
+                    return (
+                        "cost"
+                        if spec.bounds.cost is not None and totals["cost"] >= spec.bounds.cost
+                        else "tokens"
+                    )
+                log.write(
+                    {
+                        "type": "request",
+                        "stage": "compact",
+                        "messages": ask,
+                        "tools_offered": len(tools),
+                    }
+                )  # fmt: skip  review F5
+                reply = await anyio.to_thread.run_sync(_complete_none, model, ask, tools,
+                                                       abandon_on_cancel=True)  # fmt: skip
+                guard.answered(reply.usage, len(ask))
+                totals["turns"] += 1
+                for k in ("input_tokens", "output_tokens"):
+                    totals[k] += reply.usage.get(k) or 0
+                totals["cost"] += reply.usage.get("cost") or 0.0
+                log.write({"type": "response", "stage": "compact", "message": reply.message,
+                           "usage": reply.usage})  # fmt: skip
+                text = reply.message.get("content") or ""
+                if getattr(reply, "refused", False):
+                    return "moment_refused"
+                if getattr(reply, "cut", False) or not text:
+                    return "moment_budget"
+                size_notes, _ = await anyio.to_thread.run_sync(
+                    guard.size, model, [{"role": "user", "content": text}], [], None,
+                    abandon_on_cancel=True)  # fmt: skip
+                if size_notes <= NOTES_LIMIT:
+                    notes = text
+                    break
+                log.write({"type": "notes_long", "ply": state["ply"], "tokens": size_notes})
+                if attempt:
+                    return "moment_budget"
+                kept = {
+                    "role": "assistant",
+                    "content": text,
+                }  # review F2: its blocks sent back as given
+                for key in ("blocks", "reasoning", "reasoning_details"):
+                    if key in reply.message:
+                        kept[key] = reply.message[key]
+                ask = ask + [kept, {"role": "user", "content": texts["notes_long"]}]
+                size, how = await anyio.to_thread.run_sync(guard.size, model, ask, tools, "none",
+                                                           abandon_on_cancel=True)  # fmt: skip
+                log.write({"type": "compact", "ply": state["ply"], "counted_tokens": size,
+                           "how": how, "ask": "notes_long"})  # fmt: skip
+                if size > guard.limit(how):  # review F2: the re-ask is counted like any request
+                    return "moment_budget"
+            extra = [texts["notes"].format(notes=notes)]
+            if state["facts"]:
+                key = "passed_facts" if state["passed"] else "last_facts"
+                extra.append(texts[key].format(facts=state["facts"]))
+            if state["last_runner"]:
+                extra.append(state["last_runner"])
+            rebuild(extra)
+            guard.restarted = True
+            log.write({"type": "restart", "ply": state["ply"], "messages": messages})
+            return None
+
+        async def step() -> str:
+            """The plain loop under the guard; a compaction restarts the moment once (B4.3)."""
+
+            while True:
+                reason = await plain_loop(gate, model, messages, offered(), spec, log, totals, {},
+                                          state["sent"], guard=guard)  # fmt: skip
+                state["sent"] = len(messages)
+                if reason != "compact":
+                    return reason
+                if guard.restarted:
+                    return "moment_budget"
+                end = await compact()
+                if end is not None:
+                    return end
+
         gate.current_ply, gate.phase = ply, "facts"
         gate.new_moment()
         gate.submitted, gate.writer = False, False
@@ -2332,9 +2371,12 @@ async def harness_loop_v9(session, model, messages, tools, spec, log, totals, pl
         if reason in MOMENT_ENDS:
             log.write({"type": "harness", "stage": "moment_end", "ply": ply, "reason": reason,
                        "at": "facts"})  # fmt: skip
-            continue
+            return "next"
         if reason != "done":
             return reason
+        if before_writer is not None:  # rev. 22: the writers in the moments' order, told the story
+            await before_writer()
+            state["quiet"] = False
         gate.phase, gate.submitted = "submit", False
         if rev in WRITER:  # rev. 19: a conversation of its own, the facts answer and the checks
             gate.writer = True
@@ -2415,26 +2457,108 @@ async def harness_loop_v9(session, model, messages, tools, spec, log, totals, pl
         if reason in MOMENT_ENDS:
             log.write({"type": "harness", "stage": "moment_end", "ply": ply, "reason": reason,
                        "at": "submit"})  # fmt: skip
-            continue
+            return "next"
         if reason != "done":
             return reason
         log.write({"type": "harness", "stage": "moment_end", "ply": ply,
                    "reason": "submitted" if gate.submitted else "unsubmitted"})  # fmt: skip
+        return "next"
+
+    if rev not in CONCURRENT:
+        for ply, move in moments:
+            reason = await run_moment(ply, move, gate, guard, messages)
+            if reason != "next":
+                return reason
+    else:
+        reason = await concurrent_moments(moments, gate, run_moment, base, log, ahead)
+        if reason != "next":
+            return reason
     if rev in TIERED:  # WG-D: tier 1's batches, then tier 0
         reason = await whole_game(session, model, tools, spec, log, totals, plain_loop, gate, guard,
-                                  texts, over_budget)  # fmt: skip
+                                  texts, over_budget, ahead)  # fmt: skip
         if reason != "done":
             return reason
     log.write({"type": "harness", "stage": "end", "blocked_submissions": gate.blocked})
     return "done"
 
 
+async def concurrent_moments(moments: list[tuple[int, str]], gate, run_moment, base: list[dict],
+                             log, ahead: dict) -> str:  # fmt: skip
+    """Rev. 22: tier 2's moments at once, at most `CONCURRENT_MOMENTS`, each with a gate of its own
+    (`Gate.fork`), its guard and its list. A moment's writer waits until the moment before it has
+    ended, so the writers run in order and each is told the moments accepted before it. Once every
+    moment has passed its facts stage, tier 1's overview and digests are fetched (`tier1_ahead`).
+    `next`, or the reason of the first moment (in order) that ended the run."""
+
+    from .guard import Guard
+
+    count = len(moments)
+    facts_done = [anyio.Event() for _ in range(count)]
+    written = [anyio.Event() for _ in range(count)]
+    ends: dict[int, str] = {}
+    forks: list = []
+    limiter = anyio.CapacityLimiter(CONCURRENT_MOMENTS)
+
+    async def one(index: int, ply: int, move: str) -> None:
+        own = gate.fork()
+        forks.append(own)
+
+        async def before_writer() -> None:
+            facts_done[index].set()
+            if index:
+                await written[index - 1].wait()
+
+        try:
+            async with limiter:
+                ends[index] = await run_moment(ply, move, own, Guard(log),
+                                               [dict(m) for m in base], before_writer)  # fmt: skip
+        finally:
+            facts_done[index].set()
+            written[index].set()
+
+    async def prefetch() -> None:
+        for event in facts_done:
+            await event.wait()
+        try:
+            ahead.update(await tier1_ahead(gate.session, gate.game_id, gate.game,
+                                           [p for p, _ in moments], log))  # fmt: skip
+        except Exception as error:  # noqa: BLE001 - tier 1 then fetches them itself
+            log.write({"type": "tier1_ahead_failed", "error": str(error)[:300]})
+
+    async with anyio.create_task_group() as group:
+        for index, (ply, move) in enumerate(moments):
+            group.start_soon(one, index, ply, move)
+        group.start_soon(prefetch)
+    gate.blocked += sum(own.blocked for own in forks)
+    for index in range(count):
+        if ends.get(index, "next") != "next":
+            return ends[index]
+    return "next"
+
+
+async def tier1_ahead(session, game_id: str, game, moments: list[int], log) -> dict:
+    """Rev. 22: what tier 1 reads first (every ply's overview line, each tier-1 ply's `ply`
+    digest), fetched ahead as the same harness calls."""
+
+    from . import tiers as tiering
+
+    lines = await overview_lines(session, game_id, len(list(game.uci)), log)
+    if not lines:
+        return {}
+    tier_of = tiering.tiers_of(lines, list(moments))
+    digests = {}
+    for ply in sorted(p for p, t in tier_of.items() if t == 1):
+        digests[ply] = await _call_text(session, game_id, "ply", {"ply": ply}, log)
+    return {"lines": lines, "digests": digests}
+
+
 async def _call_text(session, game_id: str, tool: str, arguments: dict, log) -> str | None:
     """The harness's own call (`harness_call`, logged so the run checker pairs it)."""
 
-    log.write({"type": "harness_call", "tool": tool} | {k: v for k, v in arguments.items()
-                                                         if k != "game"})  # fmt: skip
-    result = await session.call_tool(tool, {"game": game_id} | arguments)
+    async with held(session):  # rev. 22: the line and its call together (turns.py)
+        log.write({"type": "harness_call", "tool": tool} | {k: v for k, v in arguments.items()
+                                                             if k != "game"})  # fmt: skip
+        result = await session.call_tool(tool, {"game": game_id} | arguments)
     if getattr(result, "isError", False):
         return None
     return "\n".join(getattr(c, "text", "") for c in (result.content or [])
@@ -2501,7 +2625,7 @@ def _material_line_record(m_item: dict, line_item: dict) -> dict:
 
 
 async def whole_game(session, model, tools, spec, log, totals, plain_loop, gate, guard, texts,
-                     over_budget) -> str:  # fmt: skip
+                     over_budget, ahead: dict | None = None) -> str:  # fmt: skip
     """WG-D §1–§4: the tiers from `game_overview`, tier 1 a batch a conversation (§2), tier 0's
     followed-line sentence (§3), the `tiers` line (§4), written however the run ends. The run's
     reason, or `done`."""
@@ -2515,7 +2639,8 @@ async def whole_game(session, model, tools, spec, log, totals, plain_loop, gate,
     game = Game(spec.pgn)
     ucis = list(game.uci)
     sans = numbered_sans(spec.pgn)
-    lines = await overview_lines(session, spec.game_id, len(ucis), log)
+    ahead = ahead or {}
+    lines = ahead.get("lines") or await overview_lines(session, spec.game_id, len(ucis), log)
     tier_of = tiering.tiers_of(lines, list(spec.moments))
     tier1 = sorted(p for p, t in tier_of.items() if t == 1)
     sampled = tiering.sample(lines, tier_of)
@@ -2554,7 +2679,7 @@ async def whole_game(session, model, tools, spec, log, totals, plain_loop, gate,
     try:
         reason = await _tier_one(session, model, spec, log, totals, plain_loop, gate, texts,
                                  over_budget, tiering.batches(tier1), tier_tools, system, sans,
-                                 ends, Guard(log), replace)  # fmt: skip
+                                 ends, Guard(log), replace, ahead.get("digests"))  # fmt: skip
     except BaseException as error:  # RV-1 P5-3: a timeout or a cancel still writes the line
         summary(type(error).__name__)
         raise
@@ -2589,7 +2714,8 @@ async def whole_game(session, model, tools, spec, log, totals, plain_loop, gate,
 
 
 async def _tier_one(session, model, spec, log, totals, plain_loop, gate, texts, over_budget,
-                    queue, tier_tools, system, sans, ends, guard, replace) -> str:  # fmt: skip
+                    queue, tier_tools, system, sans, ends, guard, replace,
+                    fetched: dict[int, str | None] | None = None) -> str:  # fmt: skip
     """WG-D §2: each batch one conversation; `done`, or the reason that ends the run."""
 
     from . import tiers as tiering
@@ -2602,7 +2728,10 @@ async def _tier_one(session, model, spec, log, totals, plain_loop, gate, texts, 
                     else "tokens")  # fmt: skip
         for ply in batch:
             if ply not in digests:
-                text = await _call_text(session, spec.game_id, "ply", {"ply": ply}, log)
+                if fetched and ply in fetched:  # rev. 22: fetched while tier 2 wrote
+                    text = fetched[ply]
+                else:
+                    text = await _call_text(session, spec.game_id, "ply", {"ply": ply}, log)
                 if gate.short_refs is not None:
                     gate.short_refs[ply] = short_names(text or "")
                 if gate.sources is not None:

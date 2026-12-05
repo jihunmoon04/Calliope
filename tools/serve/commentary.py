@@ -357,10 +357,15 @@ class ProgressLog:
         self.ply_range = ply_range
         self.tier0_notes: list[dict] = []
         self.accepted_plies: set[int] = set()
+        # rev. 22 runs tier 2's moments at once: the moments under way, and the one whose writer
+        # runs (the writers run one at a time; a submission without `items` is that moment's)
+        self.running: set[int] = set()
+        self.writing: int | None = None
         self.state = {
             "phase": "tier2",
             "current_ply": None,
             "tier2_done": 0,
+            "tier2_running": 0,
             "tier2_total": tier2_total,
             "tier1_done": 0,
             "tier1_total": 0,
@@ -396,13 +401,33 @@ class ProgressLog:
             self.state["accepted"] += 1
             self.on_update(self.snapshot())
 
+    def _tier2_current(self, started: int | None) -> None:
+        """The ply shown: the writer's, else the moment just started, else the first under way."""
+
+        self.state["tier2_running"] = len(self.running)
+        if self.writing is not None:
+            self.state["current_ply"] = self.writing
+        elif started is not None:
+            self.state["current_ply"] = started
+        else:
+            self.state["current_ply"] = min(self.running) if self.running else None
+
     def write(self, event: dict) -> None:
         kind = event.get("type")
         if kind == "moment_start":
             self.state["phase"] = "tier2"
-            self.state["current_ply"] = event.get("ply")
+            if isinstance(event.get("ply"), int):
+                self.running.add(event["ply"])
+            self._tier2_current(event.get("ply"))
+        elif kind == "writer_start":
+            self.writing = event.get("ply")
+            self._tier2_current(event.get("ply"))
         elif kind == "harness" and event.get("stage") == "moment_end":
             self.state["tier2_done"] += 1
+            self.running.discard(event.get("ply"))
+            if self.writing == event.get("ply"):
+                self.writing = None
+            self._tier2_current(None)
             if event.get("reason") == "submitted":
                 ply = event.get("ply")
                 if isinstance(ply, int):
@@ -813,6 +838,7 @@ class CommentaryJob:
     phase: str | None = None
     current_ply: int | None = None
     tier2_done: int = 0
+    tier2_running: int = 0
     tier2_total: int = 0
     tier1_done: int = 0
     tier1_total: int = 0
@@ -989,6 +1015,7 @@ class CommentaryJobs:
                 job.phase = snap.get("phase")
                 job.current_ply = snap.get("current_ply")
                 job.tier2_done = int(snap.get("tier2_done") or 0)
+                job.tier2_running = int(snap.get("tier2_running") or 0)
                 job.tier2_total = int(snap.get("tier2_total") or 0)
                 job.tier1_done = int(snap.get("tier1_done") or 0)
                 job.tier1_total = int(snap.get("tier1_total") or 0)
@@ -1118,7 +1145,8 @@ class CommentaryJobs:
             "cancelling": job.cancelling,
             "phase": job.phase,
             "current_ply": job.current_ply,
-            "tier2": {"done": job.tier2_done, "total": job.tier2_total},
+            "tier2": {"done": job.tier2_done, "total": job.tier2_total,
+                      "running": job.tier2_running},
             "tier1": {"done": job.tier1_done, "total": job.tier1_total},
             "tier0": len(job.tier0_notes),
             "tier0_notes": list(job.tier0_notes),

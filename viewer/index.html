@@ -694,6 +694,7 @@ function commentaryJobText(job) {
     if (job.phase === "tier2") {
       const t2 = job.tier2 || {};
       phaseText = `AI 해설 생성 중 · 핵심 장면 ${t2.done || 0}/${t2.total || 0}`;
+      if ((t2.running || 0) > 1) phaseText += ` · ${t2.running}개 동시 진행`;
     } else if (job.phase === "tier1") {
       const t1 = job.tier1 || {};
       phaseText = `AI 해설 생성 중 · 주요 수 ${t1.done || 0}/${t1.total || 0}`;
