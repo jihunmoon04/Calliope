@@ -17,12 +17,14 @@ On by default (`CALLIOPE_GUARD_BOUND=0` turns it off): `check` skips the count w
 is under 80k (`bounded`), on the Claude API only (a model with its own `count`; OpenRouter keeps
 `counted+usage`, whose usage does not stand for the Claude count). B4's 100k is TB-D's guarantee
 and this bound is measured, not proven (below): the owner made it the default (2026-11-27), after
-review R1 had made it opt-in. The request must extend the last one checked and answered (the same
-messages before it, the same tools), and that answer's usage must hold both its input and its
-output tokens. The
-bound is the larger of the last request's size (counted or bounded) and the answer's total input,
-plus the answer's output tokens, plus the new messages' UTF-8 bytes, plus 50 a new message and a
-margin. Under 80k the verdict is `send` whatever the count would say.
+review R1 had made it opt-in. When the request extends the last one checked and answered (the same
+messages before it, the same tools) and the answer has input and output usage, the bound is the
+larger of the last request's size (counted or bounded) and the answer's total input, plus the
+answer's output tokens, the new messages' UTF-8 JSON bytes, 50 tokens per new message and a margin.
+On 2026-12-05 the owner approved the fallback when that bound is unavailable: the UTF-8 JSON bytes
+of all messages and tools, plus 50 tokens per message and a 1,000-token margin. This assumes each
+Claude BPE token covers at least one byte. A bound under 80k allows the request to be sent.
+An identical request already counted by the harness uses that count, including its tool choice.
 
 The bound is measured, not proven: it rests on the internal messages, while the count is of the
 converted request (C3: blocks merged, the system lifted, tools converted, cache marks moved). The
@@ -30,6 +32,15 @@ margin covers that framing. Replayed over 1,460 counted requests of earlier Haik
 bound without the per-message allowance and margin was never under the count (its tightest gap 144
 tokens) and fell under 80k for 93% of them. The count took 0.85–1.6 s a request (rev. 20's runs),
 5–10% of a run's time.
+
+The whole-request byte bound was replayed on 1,975 counted requests from 54 Haiku 5.5 scorecard
+runs, including all 51 counted requests in the four Dec. 4 rev. 20/21 runs and 298 historical
+Claude API counts of OpenRouter requests. Message lists were rebuilt from logged prefixes, request
+tails and replies, with the historical tool schemas. One older request stopped at `moment_budget`
+and had no full request to replay. Raw bytes per counted token were 1.98 / 2.42 / 3.48 (min /
+median / max), and the smallest bound-minus-count gap was 12,638 tokens. For the 335 Claude API
+first requests after a moment, writer, batch or restart prefix, the ratios were 1.98 / 2.10 / 2.41,
+with the same smallest gap.
 """
 
 from __future__ import annotations
@@ -47,7 +58,7 @@ SEND_LIMIT = 95_000  # B4.2: never sent above; `count_tokens` is an estimate, 5k
 ESTIMATED_LIMIT = 85_000  # B4.5: the estimated contract (no count)
 NOTES_LIMIT = 2_000  # B4.3: the notes kept across a restart
 CHARS_PER_TOKEN = 2  # B4.5: the conservative ratio for an estimate
-BOUND_PER_MESSAGE = 50  # a new message's framing (role, tool_result wrapper), in tokens
+BOUND_PER_MESSAGE = 50  # a message's framing (role, tool_result wrapper), in tokens
 BOUND_MARGIN = 1_000  # tokens of margin on the bound
 BOUND_ENV = "CALLIOPE_GUARD_BOUND"  # "0": every request counted (the module's docstring)
 
@@ -58,9 +69,21 @@ def _chars(messages: list[dict], tools: list[dict]) -> int:
     )
 
 
-def _digest(value) -> str:
-    text = json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+def _digest(value, *, sort_keys: bool = True) -> str:
+    text = json.dumps(value, ensure_ascii=False, sort_keys=sort_keys, default=str)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _json_bytes(value: list[dict]) -> int:
+    return len(json.dumps(value, ensure_ascii=False, default=str).encode("utf-8"))
+
+
+def _count_key(
+    messages: list[dict], tools: list[dict], tool_choice: str | None = None
+) -> tuple[str, str, str | None]:
+    # Claude.body defaults to auto and omits the choice when there are no tools.
+    choice = (tool_choice or "auto") if tools else None
+    return _digest(messages, sort_keys=False), _digest(tools, sort_keys=False), choice
 
 
 class Guard:
@@ -78,11 +101,14 @@ class Guard:
         self.last_output: int | None = None  # the last answer's output tokens, for the bound
         # the last request checked to send: its length, digests of its messages and tools, its size
         self._checked: tuple[int, str, str, int] | None = None
+        # one handoff from size to check: model, request key, size and how it was found
+        self._sized: tuple[object, tuple[str, str, str | None], int, str] | None = None
 
     def new_moment(self) -> None:
         self.restarted = False
         self.last_input, self.last_sent, self.last_size = None, 0, 0
         self.last_output, self._checked = None, None
+        self._sized = None
 
     def bound(self, messages: list[dict], tools: list[dict]) -> int | None:
         """An upper bound of the request's input tokens (the module's docstring), or None: only
@@ -98,8 +124,7 @@ class Guard:
         if _digest(messages[:length]) != before or _digest(tools) != offered:
             return None
         tail = messages[length:]
-        size = len(json.dumps(tail, ensure_ascii=False, default=str).encode("utf-8"))
-        return (max(sent_size, self.last_input) + self.last_output + size
+        return (max(sent_size, self.last_input) + self.last_output + _json_bytes(tail)
                 + BOUND_PER_MESSAGE * len(tail) + BOUND_MARGIN)  # fmt: skip
 
     def _estimate(self, messages: list[dict], tools: list[dict]) -> int:
@@ -109,11 +134,19 @@ class Guard:
 
     def size(self, model, messages: list[dict], tools: list[dict],
              tool_choice: str | None = None) -> tuple[int, str]:  # fmt: skip
-        """The request's input tokens and how they were found: `counted`, `counted+usage` or
-        `estimated` (the module's docstring). Asked outside `check` (the harness's compaction and
-        batch requests), the next answer is not the checked request's, so no bound follows it."""
+        """Measure a harness compaction or batch request. Invalidate the previous append bound
+        because the harness can send this request directly, and keep its Claude count for check."""
 
         self._checked = None
+        self._sized = None
+        size, how = self._measure(model, messages, tools, tool_choice)
+        if how == "counted":
+            self._sized = (model, _count_key(messages, tools, tool_choice), size, how)
+        return size, how
+
+    def _measure(
+        self, model, messages: list[dict], tools: list[dict], tool_choice: str | None = None
+    ) -> tuple[int, str]:
         own = hasattr(model, "count")
         counter = model if own else self._counter(model)
         counted = None
@@ -159,12 +192,22 @@ class Guard:
         # unless turned off, and the Claude API only: OpenRouter's usage does not stand for the
         # Claude count
         bounded = os.environ.get(BOUND_ENV) != "0" and hasattr(model, "count")
-        bound = self.bound(messages, tools) if bounded else None
-        if bound is not None and bound < COMPACT_AT:  # the module's docstring: no count needed
-            size, how = bound, "bounded"
-            self.last_parts = {"bound": bound}
+        sized, self._sized = self._sized, None
+        if sized is not None and sized[0] is model and sized[1] == _count_key(messages, tools):
+            size, how = sized[2:]
+            self.last_parts = {"count": size}
         else:
-            size, how = self.size(model, messages, tools)
+            bound = self.bound(messages, tools) if bounded else None
+            part = "bound"
+            if bounded and bound is None:
+                bound = (_json_bytes(messages) + _json_bytes(tools)
+                         + BOUND_PER_MESSAGE * len(messages) + BOUND_MARGIN)  # fmt: skip
+                part = "bytes_bound"
+            if bound is not None and bound < COMPACT_AT:
+                size, how = bound, "bounded"
+                self.last_parts = {part: bound}
+            else:
+                size, how = self._measure(model, messages, tools)
         limit = self.limit(how)
         self.last_size, self.last_how = size, how
         verdict = None
@@ -185,6 +228,7 @@ class Guard:
         bound."""
 
         self.last_input = usage.get("input_tokens")
+        self._sized = None
         # a usage without its counts (`usage_missing`, claude.py) gives no bound
         self.last_output = None if usage.get("usage_missing") else usage.get("output_tokens")
         self.last_sent = sent

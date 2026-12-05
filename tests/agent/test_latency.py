@@ -36,8 +36,10 @@ def test_the_bound_is_on_by_default_and_0_turns_it_off(monkeypatch):
         guard, log = _guard()
         model = _Counter(30_000)
         _sent(guard, model, messages, {"input_tokens": 30_000, "output_tokens": 2_000})
+        assert log[-1]["how"] == how
         assert guard.check(model, messages + [{"role": "tool", "content": "답"}], TOOLS) is None
         assert log[-1]["how"] == how
+        assert model.calls == (2 if setting == "0" else 0)
 
 
 class _Counter:
@@ -68,10 +70,70 @@ def _sent(guard, model, messages, usage):
     guard.answered(usage, len(messages))
 
 
+@pytest.mark.parametrize(
+    ("tools", "choice", "calls"),
+    [(TOOLS, None, 1), (TOOLS, "auto", 1), ([], "none", 1), (TOOLS, "none", 2)],
+)
+def test_check_reuses_a_count_only_for_the_same_effective_tool_choice(
+    monkeypatch, tools, choice, calls
+):
+    monkeypatch.setenv(rx_guard.BOUND_ENV, "0")
+    guard, log = _guard()
+    model = _Counter(81_000, 1_000)
+    messages = [SYSTEM, {"role": "user", "content": "장면"}]
+    assert guard.size(model, messages, tools, choice) == (81_000, "counted")
+    verdict = guard.check(model, [dict(message) for message in messages], list(tools))
+    assert model.calls == calls
+    assert verdict == ("compact" if calls == 1 else None)
+    assert log[-1]["parts"] == {"count": 81_000 if calls == 1 else 1_000}
+
+
+@pytest.mark.parametrize("changed", ["messages", "tools"])
+def test_check_counts_again_when_the_sized_request_changes(monkeypatch, changed):
+    monkeypatch.setenv(rx_guard.BOUND_ENV, "0")
+    guard, log = _guard()
+    model = _Counter(1_000, 81_000)
+    messages = [SYSTEM, {"role": "user", "content": "장면"}]
+    tools = TOOLS.copy()
+    guard.size(model, messages, tools)
+    if changed == "messages":
+        messages[-1]["content"] += "?"
+    else:
+        tools.append({"name": "detail"})
+    assert guard.check(model, messages, tools) == "compact"
+    assert model.calls == 2 and log[-1]["parts"] == {"count": 81_000}
+
+
+def test_a_fresh_small_request_is_bounded_by_the_bytes_of_its_messages_and_tools():
+    guard, log = _guard()
+    model = _Counter(96_000)
+    messages = [SYSTEM, {"role": "user", "content": "장면"}]
+    tools = [{"name": "ply", "description": "장면"}]
+    assert guard.check(model, messages, tools) is None
+    size = sum(
+        len(json.dumps(value, ensure_ascii=False).encode("utf-8")) for value in (messages, tools)
+    )
+    bound = size + 2 * rx_guard.BOUND_PER_MESSAGE + rx_guard.BOUND_MARGIN
+    assert model.calls == 0
+    assert log[-1]["how"] == "bounded" and log[-1]["parts"] == {"bytes_bound": bound}
+    assert log[-1]["counted_tokens"] == bound and log[-1]["verdict"] == "send"
+
+
+def test_a_fresh_request_at_the_byte_bound_threshold_is_counted():
+    guard, log = _guard()
+    model = _Counter(81_000)
+    messages = [{"role": "user", "content": ""}]
+    overhead = len(json.dumps(messages)) + len(json.dumps(TOOLS))
+    overhead += rx_guard.BOUND_PER_MESSAGE + rx_guard.BOUND_MARGIN
+    messages[0]["content"] = "x" * (rx_guard.COMPACT_AT - overhead)
+    assert guard.check(model, messages, TOOLS) == "compact"
+    assert model.calls == 1 and log[-1]["parts"] == {"count": 81_000}
+
+
 def test_a_request_extending_the_last_one_is_bounded_and_not_counted():
     guard, log = _guard()
     model = _Counter(30_000)
-    messages = [SYSTEM, {"role": "user", "content": "장면"}]
+    messages = [SYSTEM, {"role": "user", "content": "장면" * 15_000}]
     _sent(guard, model, messages, {"input_tokens": 30_000, "output_tokens": 2_000})
     messages += [{"role": "assistant", "content": "x"}, {"role": "tool", "content": "답" * 100}]
     assert guard.check(model, messages, TOOLS) is None
@@ -85,16 +147,16 @@ def test_a_request_extending_the_last_one_is_bounded_and_not_counted():
 
 def test_a_bound_at_80k_or_over_is_counted_and_the_count_decides():
     guard, log = _guard()
-    model = _Counter(70_000, 81_000)
+    model = _Counter(81_000)
     messages = [SYSTEM, {"role": "user", "content": "장면"}]
     _sent(guard, model, messages, {"input_tokens": 78_000, "output_tokens": 2_000})
     messages.append({"role": "tool", "content": "답"})
     assert guard.check(model, messages, TOOLS) == "compact"  # the count, not the bound
-    assert model.calls == 2 and log[-1]["how"] == "counted"
+    assert model.calls == 1 and log[-1]["how"] == "counted"
 
 
-def test_a_changed_earlier_message_or_other_tools_are_counted():
-    guard, _ = _guard()
+def test_a_changed_earlier_message_or_other_tools_get_the_whole_request_bound():
+    guard, log = _guard()
     model = _Counter(1_000)
     messages = [SYSTEM, {"role": "user", "content": "장면"}]
     _sent(guard, model, messages, {"input_tokens": 1_000, "output_tokens": 10})
@@ -104,43 +166,48 @@ def test_a_changed_earlier_message_or_other_tools_are_counted():
         {"role": "tool", "content": "답"},
     ]
     guard.check(model, rewritten, TOOLS)
-    assert model.calls == 2  # the prefix changed: no bound
+    assert "bytes_bound" in log[-1]["parts"]  # the prefix changed
     guard.answered({"input_tokens": 1_000, "output_tokens": 10}, len(rewritten))
     guard.check(model, rewritten + [{"role": "tool", "content": "답"}], [{"name": "detail"}])
-    assert model.calls == 3  # the tools changed: no bound
+    assert "bytes_bound" in log[-1]["parts"]  # the tools changed
+    assert model.calls == 0
 
 
-def test_no_bound_after_a_request_the_guard_did_not_check_or_in_a_new_moment():
-    guard, _ = _guard()
+def test_use_the_whole_request_bound_after_an_unchecked_request_or_in_a_new_moment():
+    guard, log = _guard()
     model = _Counter(1_000)
     messages = [SYSTEM, {"role": "user", "content": "장면"}]
     _sent(guard, model, messages, {"input_tokens": 1_000, "output_tokens": 10})
     guard.size(model, messages + [{"role": "user", "content": "노트"}], [])  # a compaction's ask
     guard.answered({"input_tokens": 1_100, "output_tokens": 10}, len(messages) + 1)
     guard.check(model, messages + [{"role": "tool", "content": "답"}], TOOLS)
-    assert model.calls == 3  # the answer was not the checked request's
+    assert "bytes_bound" in log[-1]["parts"]  # the answer was not the checked request's
     _sent(guard, model, messages, {"input_tokens": 1_000, "output_tokens": 10})
     guard.new_moment()
     guard.check(model, messages + [{"role": "tool", "content": "답"}], TOOLS)
-    assert model.calls == 5
+    assert "bytes_bound" in log[-1]["parts"] and model.calls == 1
 
 
-def test_no_bound_without_the_answers_output_or_without_a_counter():
-    guard, _ = _guard()
+def test_use_the_whole_request_bound_without_the_answers_output():
+    guard, log = _guard()
     model = _Counter(1_000)
     messages = [SYSTEM, {"role": "user", "content": "장면"}]
     _sent(guard, model, messages, {"input_tokens": 1_000})  # no output tokens in the usage
     guard.check(model, messages + [{"role": "tool", "content": "답"}], TOOLS)
-    assert model.calls == 2
+    assert "bytes_bound" in log[-1]["parts"] and model.calls == 0
+
+
+def test_no_bound_without_a_counter():
     plain, log = _guard()
     estimated = SimpleNamespace(complete=None)  # no counter: the estimate, as before
+    messages = [SYSTEM, {"role": "user", "content": "장면"}]
     _sent(plain, estimated, messages, {"input_tokens": 1_000, "output_tokens": 10})
     plain.check(estimated, messages + [{"role": "tool", "content": "답"}], TOOLS)
     assert log[-1]["how"] == "estimated"
 
 
 def test_a_claude_answer_missing_its_usage_counts_gives_no_bound():
-    """Review F1: the adapter reads an absent count as 0; it marks it, and the guard counts."""
+    """Review F1: missing usage rules out the append bound for a large request."""
 
     for usage in ({"output_tokens": 50}, {"input_tokens": 30_000}, None):
         doc = {"content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn"}
@@ -150,7 +217,7 @@ def test_a_claude_answer_missing_its_usage_counts_gives_no_bound():
         assert reply.usage["usage_missing"]
         guard, log = _guard()
         model = _Counter(79_000, 96_000)
-        messages = [SYSTEM, {"role": "user", "content": "장면"}]
+        messages = [SYSTEM, {"role": "user", "content": "장면" * 15_000}]
         _sent(guard, model, messages, reply.usage)
         assert (
             guard.check(model, messages + [{"role": "tool", "content": "답"}], TOOLS) == "compact"
@@ -166,7 +233,7 @@ def test_the_last_requests_size_is_the_bounds_floor():
 
     guard, log = _guard()
     model = _Counter(79_000, 79_500)
-    messages = [SYSTEM, {"role": "user", "content": "장면"}]
+    messages = [SYSTEM, {"role": "user", "content": "장면" * 15_000}]
     _sent(guard, model, messages, {"input_tokens": 10, "output_tokens": 10})
     guard.check(model, messages + [{"role": "tool", "content": "답"}], TOOLS)
     assert model.calls == 2 and log[-1]["how"] == "counted"  # 79,000 + ... is not under 80k
@@ -190,9 +257,10 @@ def test_openrouter_keeps_its_count_and_usage(monkeypatch):
     guard, log = _guard()
     openrouter = SimpleNamespace(model="anthropic/claude-haiku-5.5", cache=True)
     messages = [SYSTEM, {"role": "user", "content": "장면"}]
+    assert guard.size(openrouter, messages, TOOLS) == (1_000, "counted+usage")
     _sent(guard, openrouter, messages, {"input_tokens": 1_000, "output_tokens": 10})
     guard.check(openrouter, messages + [{"role": "tool", "content": "답"}], TOOLS)
-    assert Counter.calls == 2 and log[-1]["how"] == "counted+usage"
+    assert Counter.calls == 3 and log[-1]["how"] == "counted+usage"
 
 
 def test_the_score_rows_largest_count_leaves_out_bounded_lines(tmp_path):
