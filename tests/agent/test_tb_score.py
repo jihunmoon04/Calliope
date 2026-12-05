@@ -52,6 +52,8 @@ def test_run_then_finish(tmp_path, monkeypatch):
     pending = json.loads((tmp_path / "score" / "t1.json").read_text())
     assert pending["runs"] == ["R1", "R2"] and pending["judging"] == "abcd1234"
     assert pending["variant"]["harness_revision"] == 23
+    # the owner (2026-12-05): score runs go to the Claude API
+    assert pending["variant"]["model"] == "claude-haiku-5-5"
 
     monkeypatch.setattr(rx_judge, "checked_judgings", lambda j, root: {1: {}})
     monkeypatch.setattr(rx_judge, "join", lambda j, docs: [
@@ -93,3 +95,17 @@ def test_an_openrouter_anthropic_model_is_counted_by_the_claude_api(monkeypatch)
     monkeypatch.delenv("ANTHROPIC_API_KEY")
     other = rx_guard.Guard(SimpleNamespace(write=lambda x: None))
     assert other.size(openrouter, [{"role": "user", "content": "x" * 100}], [])[1] == "estimated"
+
+
+def test_score_runs_go_to_the_claude_api_and_rx_run_keeps_openrouter(monkeypatch):
+    """The owner (2026-12-05): the score command's default is the Claude API's Haiku; `tools.rx run`
+    keeps OpenRouter's name, which the frozen sets record."""
+
+    seen = {}
+    monkeypatch.setattr(rx_score, "do_run", lambda args: seen.setdefault("model", args.model) and 0)
+    rx_score.main(["run", "--name", "t2"])
+    assert seen["model"] == "claude-haiku-5-5"
+    assert rx_score.is_claude(seen["model"])
+    from tools.rx import model as rx_model
+
+    assert rx_model.DEFAULT_MODEL == "anthropic/claude-haiku-5.5"
