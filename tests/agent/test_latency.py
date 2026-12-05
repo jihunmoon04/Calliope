@@ -279,13 +279,25 @@ def test_the_score_rows_largest_count_leaves_out_bounded_lines(tmp_path):
 # -- the summaries prewarmed -----------------------------------------------------------------------
 
 
-def _analysed(tmp_path) -> None:
+def _analysed(tmp_path, persisted: bool = False) -> None:
+    """The game analysed by an earlier process; its summaries persisted by the job (A1) are
+    removed unless `persisted`, so a later process replays its plies."""
+
     first = session(tmp_path)
     try:
         first.open_game(pgn=GAME)
         first.analyze_game(G1, wait_seconds=60)
     finally:
         first.close()
+    if not persisted:
+        _unpersist(tmp_path)
+
+
+def _unpersist(tmp_path) -> int:
+    paths = list((tmp_path / "plies").rglob("*.summary"))
+    for path in paths:
+        path.unlink()
+    return len(paths)
 
 
 def _settle(s) -> None:
@@ -561,3 +573,138 @@ def test_an_evicted_and_reopened_game_keeps_one_lock_and_gets_a_new_prewarm(
     finally:
         release.set()
         s.close()
+
+
+# -- the summaries persisted (A1) ------------------------------------------------------------------
+
+
+def _no_replay(*args, **kwargs):
+    raise AssertionError("a ply was replayed")
+
+
+def _overview_text(tmp_path, monkeypatch=None, **options) -> str:
+    """A fresh process's whole-game overview as sent (its JSON); with `monkeypatch`, no ply may
+    be replayed."""
+
+    s = session(tmp_path, **options)
+    try:
+        if monkeypatch is not None:
+            monkeypatch.setattr(s.cache, "get", _no_replay)
+        answer = s.game_overview(G1)
+        assert answer["analysed"] == 10
+        return json.dumps(answer, ensure_ascii=False)
+    finally:
+        s.close()
+
+
+def test_a_fresh_process_answers_the_overview_from_the_persisted_summaries(tmp_path, monkeypatch):
+    """A1: the job persists each ply's summary; a later process reads them and replays nothing, and
+    its answer is byte for byte the one a replay of every ply gives."""
+
+    _analysed(tmp_path, persisted=True)
+    with monkeypatch.context() as patched:
+        from_files = _overview_text(tmp_path, patched)
+    assert _unpersist(tmp_path) == 10  # one a ply
+    replayed = _overview_text(tmp_path)  # every ply replayed, and persisted again
+    assert len(list((tmp_path / "plies").rglob("*.summary"))) == 10
+    with monkeypatch.context() as patched:
+        again = _overview_text(tmp_path, patched)
+    assert from_files == replayed == again
+
+
+def test_the_persisted_summaries_are_the_replayed_ones_for_moments_and_the_board(tmp_path):
+    _analysed(tmp_path, persisted=True)
+    answers = []
+    for persisted in (True, False):
+        if not persisted:
+            _unpersist(tmp_path)
+        s = session(tmp_path)
+        try:
+            answers.append((s.rx_moments(G1), s.show_game(G1)))
+        finally:
+            s.close()
+    assert answers[0] == answers[1]
+
+
+def test_a_summary_of_other_files_source_or_moves_is_rebuilt(tmp_path):
+    """A damaged file, one of another stamp (format or source), one of other files and one written
+    for another ply are each ignored: the ply is replayed and its file written again."""
+
+    _analysed(tmp_path, persisted=True)
+    expected = _overview_text(tmp_path)
+    s = session(tmp_path)
+    try:
+        game = s.game(G1, hold=False)
+        paths = {p: s.cache.summary_path(s._key(game.parsed, p)[0]) for p in range(1, 11)}
+        good = {p: path.read_bytes() for p, path in paths.items()}
+    finally:
+        s.close()
+    stamp = session_module.summary_stamp()
+    doc = json.loads(good[3])
+    paths[2].write_bytes(good[2][: len(good[2]) // 2])  # damaged
+    paths[3].write_bytes(json.dumps(doc | {"stamp": stamp + "x"}).encode())  # another stamp
+    paths[4].write_bytes(json.dumps(doc | {"files": ["0" * 64, "1" * 64]}).encode())  # other files
+    six = json.loads(good[6])  # ply 6's file holding ply 5's summary
+    six["summary"] = json.loads(good[5])["summary"] | {"bundle": six["files"]}
+    paths[6].write_bytes(json.dumps(six).encode())
+    replays = []
+    s = session(tmp_path)
+    original = s.cache.get
+
+    def get(key, *args):
+        replays.append(key)
+        return original(key, *args)
+
+    s.cache.get = get
+    try:
+        assert json.dumps(s.game_overview(G1), ensure_ascii=False) == expected
+        parsed = s.game(G1, hold=False).parsed
+        assert sorted(set(replays)) == sorted(s._key(parsed, p)[0] for p in (2, 3, 4, 6))
+    finally:
+        s.close()
+    assert {p: path.read_bytes() for p, path in paths.items()} == good  # written again
+
+
+def test_a_changed_source_reads_no_persisted_summary(tmp_path, monkeypatch):
+    _analysed(tmp_path, persisted=True)
+    monkeypatch.setattr(session_module, "summary_stamp", lambda: "ply_summary_v1:other")
+    s = session(tmp_path)
+    replays = []
+    original = s.cache.get
+    s.cache.get = lambda *args: replays.append(1) or original(*args)
+    try:
+        assert s.game_overview(G1)["analysed"] == 10 and len(replays) == 10
+    finally:
+        s.close()
+
+
+def test_the_prewarm_reads_persisted_summaries_without_replaying(tmp_path, monkeypatch):
+    _analysed(tmp_path, persisted=True)
+    s = session(tmp_path, prewarm=True)
+    monkeypatch.setattr(s.cache, "get", _no_replay)  # a replay would stop the prewarm
+    try:
+        s.open_game(pgn=GAME)
+        _settle(s)
+        key = s.game(G1).key
+        assert all(s.jobs.summary(key, p) is not None for p in range(1, 11))
+    finally:
+        s.close()
+
+
+def test_a_cache_that_cannot_be_written_still_answers(tmp_path, monkeypatch, caplog):
+    _analysed(tmp_path)
+    expected = _overview_text(tmp_path)
+    _unpersist(tmp_path)
+    s = session(tmp_path)
+
+    def refused(*args):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(s.cache, "store_summary", refused)
+    caplog.set_level("WARNING", logger="calliope.agent.session")
+    try:
+        assert json.dumps(s.game_overview(G1), ensure_ascii=False) == expected
+    finally:
+        s.close()
+    assert caplog.text.count("cannot be persisted") == 1
+    assert not list((tmp_path / "plies").rglob("*.summary"))

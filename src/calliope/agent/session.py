@@ -18,6 +18,7 @@ from __future__ import annotations
 import copy
 import functools
 import hashlib
+import importlib
 import itertools
 import json
 import logging
@@ -162,6 +163,31 @@ MAX_PROPOSITIONS = 32  # in one commentary (AG6-D §5.3)
 MAX_PROPOSITION_ID = 32  # characters
 MAX_BOARD_BYTES = 64 * 1024  # one commentary as the board carries it (AG6-D §5.3)
 SCORE_UNITS = {"cp": "cp_white", "mate": "mate_white", "expected": "expected_2000_side_to_move"}
+# a ply's summary kept beside its pair (`PlyCache.store_summary`, A1): read only when written in
+# this format by the same source, so a summary made by other code is rebuilt, never served
+SUMMARY_FORMAT = "ply_summary_v1"  # changed with `_ply_summary` or the record it reads
+SUMMARY_SOURCES = ("calliope.facts", "calliope.reasoning", "calliope.results", "calliope.server",
+                   "calliope.agent.session", "calliope.agent.digest", "calliope.agent.remarks")  # fmt: skip
+
+
+@functools.cache
+def summary_stamp() -> str | None:
+    """SUMMARY_FORMAT and the sha256 of the source a ply's summary is made by (the packages and
+    modules SUMMARY_SOURCES names, every `.py` file of a package): what a persisted summary is
+    written with and read against. None when a source cannot be read: nothing is persisted."""
+
+    digest = hashlib.sha256(SUMMARY_FORMAT.encode())
+    try:
+        for name in SUMMARY_SOURCES:
+            origin = Path(importlib.import_module(name).__file__)
+            top = origin.parent
+            files = sorted(top.rglob("*.py")) if origin.name == "__init__.py" else [origin]
+            for path in files:
+                digest.update(f"\0{name}/{path.relative_to(top).as_posix()}\0".encode())
+                digest.update(path.read_bytes())
+    except (OSError, TypeError):  # TypeError: a module without a file
+        return None
+    return f"{SUMMARY_FORMAT}:{digest.hexdigest()}"
 
 
 class AgentError(ValueError):
@@ -226,7 +252,8 @@ class Session:
     recorder: object | None = None  # the run record's tools layer, or None (RX1-D §2)
     root_overrides: dict[str, RootSpec] = field(default_factory=dict)
     # a held game's cached plies summarized in the background (`_start_prewarm`): `game_overview`
-    # then reads kept summaries instead of replaying every ply (about 0.55 s a ply)
+    # then reads kept summaries instead of replaying every ply (about 0.55 s a ply); a ply whose
+    # summary is persisted beside its pair (A1) is read from that file, in any process
     prewarm: bool = False
 
     def __post_init__(self) -> None:
@@ -241,6 +268,7 @@ class Session:
         self._prewarm_worker: threading.Thread | None = None
         self._prewarm_active: str | None = None  # the key the worker is on
         self._prewarm_stop = threading.Event()
+        self._summary_store_failed = False  # a persisted summary could not be written: logged once
         self._holds = itertools.count(1)  # a hold's number: an evicted and reopened game is
         self._hold_of: dict[str, int] = {}  # another hold, whose prewarm is its own (review N5)
         self.budget = Budget(self.limits, self.clock)
@@ -617,7 +645,9 @@ class Session:
         if not 1 <= ply <= len(game.parsed.sans):
             raise AgentError(f"the game has plies 1 to {len(game.parsed.sans)}, not {ply}")
         record, cached, analysis = self._analysed(game, game.parsed, ply)
-        self.jobs.keep_summary(game.key, ply, _ply_summary(record))  # for the overview (AG6b)
+        summary = _ply_summary(record)
+        self.jobs.keep_summary(game.key, ply, summary)  # for the overview (AG6b)
+        self._store_summary(self._key(game.parsed, ply)[0], summary)
         answer = record | {"cached": cached, "budget_left": self._left(game)}
         if view == "full":
             return answer
@@ -827,7 +857,9 @@ class Session:
                                                      engine, store=self.analysis_store,
                                                      memo=self.position_records)  # fmt: skip
                     loaded = self.cache.put(key, analysis, rendered, expected, build)
-        return cached, _ply_summary(self._record(job.parsed, ply, loaded, analysis=False))
+        summary = _ply_summary(self._record(job.parsed, ply, loaded, analysis=False))
+        self._store_summary(key, summary)  # a later process's overview reads it (A1)
+        return cached, summary
 
     def _keep(self, analysis_id: str, projected: dict, analysis) -> tuple[dict, object]:
         self.analyses[analysis_id] = (projected, analysis)
@@ -1475,10 +1507,11 @@ class Session:
     def _summary(self, game: Game, ply: int, built: tuple | None = None,
                  stop: threading.Event | None = None) -> dict | None:  # fmt: skip
         """A ply's summary: one kept by a job or a digest while the cache's files are still the
-        ones it was made from (review B2), else read from the cache (a replay when the pair is not
-        kept), else None (not analysed). The prewarm passes the engine build it took (`built`: the
-        key and the record are made with it, no engine is started) and its `stop`, checked
-        before a replay."""
+        ones it was made from (review B2), else one persisted beside the pair of those files by
+        the same source (A1, `_stored_summary`), else read from the cache (a replay when the pair
+        is not kept, whose summary is then persisted), else None (not analysed). The prewarm
+        passes the engine build it took (`built`: the key and the record are made with it, no
+        engine is started) and its `stop`, checked before a replay."""
 
         port, build, digest = built if built is not None else self._engine_build()
         expected_request = normalized_ply(game.parsed, ply, self.profile)
@@ -1488,6 +1521,9 @@ class Session:
             return None
         found = self.jobs.summary(game.key, ply)
         if found is not None and tuple(found["bundle"]) == digests:
+            return found
+        found = self._stored_summary(game, ply, key, digests)
+        if found is not None:
             return found
         with self._summary_guard:  # a lock only for a game the prewarm may be on (review N4)
             lock = self._summary_locks.get(game.key)
@@ -1501,6 +1537,9 @@ class Session:
             found = self.jobs.summary(game.key, ply)
             if found is not None and tuple(found["bundle"]) == digests:
                 return found
+            found = self._stored_summary(game, ply, key, digests)  # another process's, meanwhile
+            if found is not None:
+                return found
             if stop is not None and stop.is_set():
                 return None
             return self._replay_summary(game, ply, key, expected_request, build, port.identity)
@@ -1513,7 +1552,50 @@ class Session:
         record = self._record(game.parsed, ply, loaded, analysis=False, identity=identity)
         summary = _ply_summary(record)
         self.jobs.keep_summary(game.key, ply, summary)
+        self._store_summary(key, summary)
         return summary
+
+    def _stored_summary(self, game: Game, ply: int, key: str,
+                        digests: tuple[str, str]) -> dict | None:  # fmt: skip
+        """A1: the summary persisted beside the pair, when it was made by this source
+        (`summary_stamp`) of the files whose digests are `digests` (read just before), for this
+        ply and move; kept as a job's is. None otherwise: the caller replays, which writes it
+        again. A ply's summary is a function of its pair's bytes and the code that reads them:
+        the key names the request, build, engine and profile, the digests the bytes."""
+
+        stamp = summary_stamp()
+        if stamp is None:
+            return None
+        found = self.cache.stored_summary(key, stamp, digests)
+        if (
+            found is None
+            or found.get("ply") != ply
+            or found.get("san") != game.parsed.sans[ply - 1]
+            or found.get("bundle") != list(digests)
+        ):
+            return None
+        self.jobs.keep_summary(game.key, ply, found)
+        return found
+
+    def _store_summary(self, key: str, summary: dict) -> None:
+        """A1: persist a ply's summary beside its pair, of the files it was made from (its
+        `bundle`); a file already holding it is left as it is. A write that fails (a read-only
+        cache) is logged once and costs only the replay it would have saved."""
+
+        stamp = summary_stamp()
+        if stamp is None:
+            return
+        digests = tuple(summary["bundle"])
+        if self.cache.stored_summary(key, stamp, digests) == summary:
+            return
+        try:
+            self.cache.store_summary(key, stamp, digests, summary)
+        except OSError as error:
+            if not self._summary_store_failed:
+                self._summary_store_failed = True
+                logging.getLogger(__name__).warning(
+                    "a ply's summary cannot be persisted (%s); later ones are not reported", error
+                )
 
     def _next_moment(self, key: str) -> str:
         moments = self.moments.get(key)
