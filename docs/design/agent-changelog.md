@@ -1677,3 +1677,191 @@ pass, and so do `tests/reasoning`, `tests/facts` and `tests/results`. Two timing
 (`test_game_path.py::test_the_job_budget_holds`, `test_uci_adapter.py::test_no_readyok_and_no_bestmove_after_stop_raise`)
 failed while the score run loaded the machine and pass alone. Left out as on `main`: the digest
 golden and `test_calibrate_curve.py` (`zstd`).
+
+## 2026-12-05 — Harness rev. 22: the same commentary, sooner (branch `agent/speed`)
+
+**Why.** One game's commentary took 16–17 min in the web app (rev. 21's score row: 1,058 s and
+959 s). Tier 2's three moments ran one after another and took three quarters of it. Over the 14
+rev. 20/21 score runs, a moment's facts stage (facts, the code check, the judge, its retries) took
+130 s on average (51–323 s) and its writer 57 s (25–172 s). Each accepted tier-2 submission was
+followed by one more request whose answer was never used (6–13 s). Tier 1 fetched its `ply`
+digests one batch at a time after tier 2 (31 s, 34 s and 12 s before its three batches in
+`01M907GPBJMW7RMGSD4EH7NBGP`).
+
+**What.** Rev. 22 is rev. 21 with three changes. The tier-1 guide, the frames, the writer and the
+checks are rev. 21's.
+- **Tier 2's facts at once.** The moments gather and check their facts concurrently, at most three
+  at a time (`CONCURRENT_MOMENTS`). Each has its own gate (`Gate.fork`: the moment's state its own,
+  the game's accepted commentary, cites and `ply` sources shared), its own guard and its own list.
+  The facts stage is told no story, because the other moments are still running.
+- **The writers in order.** A moment's writer starts once the moment before it has ended, so the
+  writers run one at a time in the moments' order and each is told the moments accepted before it
+  (TB-D B1's story). Replaying the 14 runs' stage times, tier 2 would take 341 s on average instead
+  of 568 s; running the writers at once too would take 245 s but lose the story between adjacent
+  moments (57/58, 30/31/32, 138/139/140 in this corpus).
+- **No closing answer.** A tier-2 writer ends once its submission is accepted
+  (`Gate.done_early`), as a tier-1 batch has since rev. 13. A refused or held submission still gets
+  its answer.
+- **Tier 1's digests ahead.** Once every moment has passed its facts stage, the overview and the
+  tier-1 plies' `ply` digests are fetched while the writers run (`tier1_ahead`); tier 1 uses them
+  instead of fetching them before each batch. Waiting until then keeps a cold `game_overview`
+  (48 s on an idle machine, 208 s in `01M907GPBKZCD1T0MKZK45GJ72`) off the facts stages: the server
+  answers one call at a time.
+
+**The record.** The run checker pairs the tool calls the agent's record asks for with the server's
+`call` lines in order (`check.asked_calls`). Concurrent moments would interleave them, so a turn
+holds the run's lock from its `response` line to its last tool answer, and a harness call from its
+line to its answer (`tools/rx/turns.py`; re-entrant within a task). The server runs one call at a
+time anyway (AG-D C9). Revisions before 22 have no lock and run as before. The web app's progress
+counts the moments under way (`tier2.running`) and shows the writer's ply.
+
+**Bounds.** The run's turn, token and cost bounds are checked against the shared totals before
+each request, so concurrent moments can pass a bound by the requests already in flight (at most
+two).
+
+**Tests.** `test_rev22_speed.py`: with a slow fake model, the facts stages overlap; the writers run
+3, 4, 6 in order, the first told no story and the next told the earlier moments; each moment makes
+one facts and one writer request; tier 1's digest is fetched before `tiers_plan` and once; the
+record pairs with the server's calls. Rev. 21 on the same fakes stays serial with its closing
+answer. The turn lock is re-entrant and orders a call made outside a turn after it. The progress
+follows concurrent moments and the writer. `test_tb_score.py` expected the score command's default
+revision 20 since rev. 21 became the default; it now expects 21.
+
+## 2026-12-05 — A spare request child (branch `agent/speed`)
+
+**Why.** Every Claude API call, `create` and the free `count_tokens` alike, ran in a new
+`python -m tools.rx.request` process that imported the SDK first: 1.2–2.2 s a call in WSL, about
+65 calls a game.
+
+**What.** The launcher in `tools/rx/model.py` keeps one spare child started, its SDK already
+imported (`tools/rx/request.py` imports it before reading stdin). A call takes the spare and starts
+the next one. One request still runs in one process: the deadline and the cancel event still kill
+it. The launcher compares the environment at checkout, so a key read later from `--env-file` reaches
+the next call. Normal exit kills the spare. OpenRouter calls use the same launcher. Calls running
+at once (rev. 22) each take their own child; one that finds no spare starts one as before.
+
+**Evidence.** Ten fake calls in WSL with the real SDK import: 12.84 s before and 7.08 s after
+back to back; 12.73 s and 3.21 s with 2.5 s between calls (calls 2–10: 1.26 s to 0.21 s each).
+
+**Tests.** `test_rx_model.py`: the preload, reuse, refill, simultaneous checkouts, a late key, both
+deadline paths, cancel and exit, with a fake SDK in real child processes. `test_record.py`: the
+killed OpenRouter request process is the checked-out child. Done by an Orca worker (Codex) on
+`malpleneko/speed-a2-child`, merged into this branch.
+
+## 2026-12-05 — The guard reuses a count and bounds a fresh request (branch `agent/speed`)
+
+**Why.** A count costs a child process and an API round trip (median about 8 s in rev. 21's runs).
+A tier-1 batch counted its first request to decide its split, then the guard counted the same
+request again. The append bound needs an earlier checked answer, so the first request of each facts
+stage, writer and batch was always counted.
+
+**What.** In `tools/rx/guard.py`:
+- a native Claude count made by `size` is handed to the next `check` of the same request (the same
+  model, messages, tools and effective tool choice);
+- when the append bound is not available, the bound is the request's UTF-8 JSON bytes (messages and
+  tools) plus 50 tokens a message and a 1,000-token margin, on the premise that a Claude token
+  covers at least one byte. Under 80k the request is sent as `bounded` (`parts.bytes_bound`);
+  otherwise it is counted. The tier-1 split still counts. `CALLIOPE_GUARD_BOUND=0` turns both bounds
+  off; OpenRouter keeps its count plus usage or estimate. The owner approved the fresh bound on
+  2026-12-05 (TB-D B4's 100k guarantee rests on it as on the append bound: measured, not proven).
+
+**Evidence.** Replayed on 1,975 of the 1,976 counted requests in 54 Haiku 5.5 score runs (message
+lists rebuilt from the records, the tool schemas of their commits): 1.98 / 2.42 / 3.48 bytes per
+counted token (min / median / max), the bound never under the count, its smallest gap 12,638
+tokens. The one left out stopped at `moment_budget` without a logged request. The four rev. 20/21
+runs would make 7–8 fewer counts a game.
+
+**Tests.** `test_latency.py`: the opt-out, the reuse and tool-choice equivalence, changed messages
+and tools, the fresh bound, the 80k threshold, the append bound and its floor, missing usage, a new
+moment, the OpenRouter path. Done by an Orca worker (Codex) on `malpleneko/speed-a3-guard`, merged
+into this branch.
+
+## 2026-12-05 — A ply's summary kept beside the ply cache; the web app writes a game's ahead (branch `agent/speed`)
+
+**Why.** Every commentary job in the web app starts a new MCP process, and its first
+`game_overview` of the whole game (to choose the moments) replayed every ply from the ply cache to
+make the ply's summary: 48–55 s for the 86 plies of 185264271324 on an idle machine, 207.9 s in an
+RX run under load (`01M907GPBKZCD1T0MKZK45GJ72`). The wait came before any model call.
+
+**What.**
+- A ply's summary (`_ply_summary`) is kept as `<key>.summary` beside its pair
+  (`PlyCache.summary_path`, `stored_summary`, `store_summary`, written with `atomic_write`). The
+  replay, the analysis job and `ply` write it; `_summary` reads it after the summaries kept in
+  memory and before any replay, and again under the game's lock. A file is read only when its stamp
+  (`ply_summary_v1` and the sha256 of the source that makes a summary: `facts`, `reasoning`,
+  `results`, `server` and agent's `session`, `digest`, `remarks`), its key, the pair's current file
+  digests, its ply and its move all match. The cache key names the reasoning build, not the code
+  that renders a ply's record, hence the source digest. A damaged or mismatched file is replayed
+  and written again; a cache that cannot be written is logged once.
+- `calliope.server` cannot make an agent summary (the package boundary), so the web app's analysis
+  job does not write them. `tools/serve` does: when a game's analysis ends, it opens the game in a
+  `tools.mcp` process and asks its whole overview once in the background (`warm_overview`,
+  `CommentaryJobs.warm`), unless a commentary of the game is already queued or running. A
+  commentary job of the game started meanwhile waits for it (at most 300 s) rather than replay the
+  game a second time. A failed warm-up is logged and the job replays as before.
+- An RX run copies its sealed base, which holds no summaries, so RX still makes them in each run;
+  rev. 22 asks the overview only after the facts stages (above).
+
+**Evidence.** A fresh `python -m tools.mcp` over a copy of the validation base, `open_game` then
+two whole-game `game_overview` calls: before, 55.1 s then 0.03 s; with this change, the first
+process 53.7 s (it writes 86 files), the next process 0.30 s. The answers from the replay and from
+the files are byte-identical (8,652 bytes).
+
+**Tests.** `test_latency.py`: a fresh process's overview read from the files with no replay and
+byte-identical to a replay; `rx_moments` and `show_game` the same either way; a damaged file, another
+stamp, other files and another ply's summary each ignored, replayed and rewritten; a changed source
+reads no file; the prewarm reads the files; an unwritable cache answers the same. `test_cache_cost.py`:
+the side file's round trip and its mismatches. `test_serve_commentary.py`: a game is warmed after its
+analysis and its job waits for it; one warm-up a game; none when its commentary is queued; a failed
+warm-up lets the job run; none when commentary is off. The summaries were done by an Orca worker
+(Claude) on `malpleneko/speed-a1-summaries`, merged into this branch; the web app's warm-up here.
+
+## 2026-12-05 — The speed changes, measured; rev. 22 is the default (branch `agent/speed`)
+
+**Score rows.** Rev. 22 (this branch, with the spare child, the guard's bounds and the kept
+summaries) ran four times on 184800218248 and 185264271324 (`rev22-speed-claude`, `-2`, `-3`,
+`-4`). Rev. 21 on `main` (89808ec, a detached worktree) ran three times beside them as the control
+(`rev21-control-speed`, `-2`, `-3`). The first runs went one after the other; the later pairs ran
+at the same time, a rev. 22 and a control together. All 14 judgings (judge v2, fresh headless Claude
+Code sessions on the owner's login) passed their audits at the first judging.
+
+| | seconds a game (each run) | mean | cost a run | M1b | M1s | M2b | score |
+|---|---|---|---|---|---|---|---|
+| rev. 22 | 343/296, 322/284, 358/296, 334/291 | 316 | $0.11–0.14 | 13.04, 6.38, 8.70, 10.64 | 0, 0, 2.17, 0 | 0.667 ×4 | 3.83, 4.17, 4.0, 4.0 |
+| rev. 21 control | 606/619, 514/470, 700/649 | 593 | $0.10–0.15 | 4.35, 9.30, 6.67 | 2.17, 0, 0 | 0.667 ×3 | 4.17, 4.0, 4.33 |
+
+- **Time.** A game takes about 1.9 times less (316 s against 593 s). Rev. 21's own row of
+  2026-12-04 took 1,061 s and 962 s; the API was slower that day. Tier 2 took 96–210 s a moment
+  with three at once; the last moment ended at 155–214 s instead of 462–518 s.
+- **Cost.** The same: rev. 22's requests are rev. 21's less the closing answer.
+- **Quality.** Tier 2's wrong sentences pooled: rev. 22 18 of 186 (9.7 per 100), the control 9 of
+  134 (6.7); with rev. 21's row of 2026-12-04, rev. 21 10 of 180 (5.6). Fisher's exact test: p = 0.42
+  against the control, 0.17 against all of rev. 21. M2b was 0.667 in all seven runs. The wrong
+  sentences are the usual kinds (`cause_not_in_lines`, `source`, `piece_or_side`,
+  `old_attack_as_new`); none repeats another moment or mixes two moments up, which concurrent
+  moments could have caused. The difference is within the runs' spread (rev. 20 ran 2.27 and 9.76
+  on these games), but it leans towards rev. 22. The only change to what the agent is told is that
+  the facts stage no longer gets the story.
+- **The record.** Every run's record pairs with the server's calls (`check.check`: whole), and
+  each completed 6/6 moments and every tier-1 ply.
+- **The guard.** Rev. 22's runs counted 5–11 requests a game against the control's 13–17. The
+  counts left are tier 1's split decisions, requests whose append bound passed 80k after a long
+  tool answer, and the first request after a judge's retry.
+
+**The web app, end to end.** `tools/serve --harness-revision 22` on an empty data directory, the
+107-ply 184800218248 pasted, then 「AI 해설 생성」 as soon as its analysis ended: analysis 54 s;
+commentary 427 s, of which 80 s waiting for the game's summaries (written in 73.7 s after the
+analysis), tier 2 203 s with three moments at once, tier 1 144 s for 21 plies; $0.093, 23 plies
+accepted. About 8 minutes in all, against 16–17 minutes for the commentary alone before. A game
+whose commentary is asked later finds its summaries written.
+
+**Defaults.** `python -m tools.rx score run` and the web app (`DEFAULT_HARNESS_REVISION`) default
+to rev. 22; `--harness-revision 21` still runs rev. 21. The API spent on this work: about $1.0.
+
+**Tests.** `test_serve_commentary.py` and `test_tb_score.py`: the default is 22.
+`test_survey_rules.py` read the score command's default as the text `default=20` and failed since
+rev. 21 became the default; it now reads the number and asks for 18 or later. In WSL:
+`tests/agent`, `tests/tools`, `tests/server`, `tests/viewer` and the boundary and definition
+tests pass (1,183, with the fix above), and so do `tests/reasoning`, `tests/facts` and
+`tests/results` (1,071). Left out as on `main`: the digest golden and `test_calibrate_curve.py`
+(`zstd`).

@@ -65,6 +65,7 @@ def test_v6_holds_a_rank_the_sentence_counted(text, held) -> None:
 
 def test_revision_18_is_revision_17_with_frame_check_v6_and_the_guides() -> None:
     import inspect
+    import re
 
     assert harness.VERSIONS[18] == harness.VERSIONS[17] and harness.FRAMES[18] == V6
     assert harness.TIER1_GUIDES[18] == "harness_tier1_v4" and harness.guide_of(18) == "harness_guide_v3"
@@ -74,6 +75,7 @@ def test_revision_18_is_revision_17_with_frame_check_v6_and_the_guides() -> None
     for name in ("harness_guide_v3", "harness_tier1_v4"):
         text = (harness.PROMPTS / f"{name}.md").read_text(encoding="utf-8")
         assert "단정과 숫자의 경계" in text and name in text
-    assert "default=20" in inspect.getsource(rx_score.main)  # rev. 18 or later (rev. 20 kept)
+    default = re.search(r'"--harness-revision", type=int, default=(\d+)', inspect.getsource(rx_score.main))
+    assert default and int(default[1]) >= 18  # rev. 18 or later (rev. 22 since 2026-12-05)
     info = rx_run._harness_info(SimpleNamespace(arm="H", harness_revision=18, harness_guide=None))
     assert info["harness_guide"] == "harness_guide_v3" and info["harness_frames"] == V6

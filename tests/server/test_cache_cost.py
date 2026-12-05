@@ -259,3 +259,34 @@ def test_files_replaced_outside_the_lock_go_through_load(tmp_path, monkeypatch) 
     assert cache.get(key, expected, build) is None and loads.calls == 1  # mixed: not reused
     graph_path.write_bytes(other_graph)  # now a whole pair of ply 2
     assert cache.get(key, expected, build) is None and loads.calls == 2  # loads, wrong request
+
+
+# -- A1: the persisted summaries ----------------------------------------------------------------
+
+
+def test_a_persisted_summary_is_read_only_with_its_stamp_key_and_files(tmp_path) -> None:
+    cache = PlyCache(tmp_path)
+    key, files = "ab" + "0" * 62, ("1" * 64, "2" * 64)
+    summary = {"ply": 3, "san": "Nf3", "loss": None, "bundle": list(files)}
+    assert cache.stored_summary(key, "s1", files) is None  # nothing written
+    cache.store_summary(key, "s1", files, summary)
+    path = cache.summary_path(key)
+    assert path.parent == cache.paths(key)[0].parent and path.name == f"{key}.summary"
+    assert cache.stored_summary(key, "s1", files) == summary
+    assert list(cache.stored_summary(key, "s1", files)) == list(summary)  # its order kept
+    assert cache.stored_summary(key, "s2", files) is None  # another format or source
+    assert cache.stored_summary(key, "s1", ("1" * 64, "3" * 64)) is None  # other files
+    other = "ab" + "f" * 62
+    cache.summary_path(other).write_bytes(path.read_bytes())  # copied under another key
+    assert cache.stored_summary(other, "s1", files) is None
+    assert not [p for p in path.parent.iterdir() if p.name.endswith(".tmp")]  # written atomically
+
+
+@pytest.mark.parametrize("data", [b"", b"{not json", b"[1, 2]", b"\xff\xfe",
+                                  b'{"stamp": "s1", "key": "K", "files": ["1", "2"], "summary": 1}'])  # fmt: skip
+def test_a_damaged_summary_file_is_ignored(tmp_path, data) -> None:
+    cache = PlyCache(tmp_path)
+    key = "ab" + "0" * 62
+    cache.summary_path(key).parent.mkdir(parents=True)
+    cache.summary_path(key).write_bytes(data.replace(b'"K"', f'"{key}"'.encode()))
+    assert cache.stored_summary(key, "s1", ("1", "2")) is None

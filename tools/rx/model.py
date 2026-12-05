@@ -13,6 +13,7 @@ The usage records the cached and cache-written tokens.
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import subprocess
@@ -142,13 +143,13 @@ def read_env_file(path: Path) -> None:
             os.environ[name] = value
 
 
-def run_request_child(
-    payload: bytes, timeout: float, cancel_event: threading.Event | None = None
-) -> tuple[bytes, bytes]:
-    """Run `python -m tools.rx.request` with `payload`, killing it on timeout or cancel."""
+_spare_lock = threading.Lock()
+_spare: tuple[subprocess.Popen[bytes], dict[str, str]] | None = None
+_request_pool_closed = False
 
-    env = dict(os.environ) | {"PYTHONUTF8": "1"}
-    child = subprocess.Popen(
+
+def _spawn_request_child(env: dict[str, str]) -> subprocess.Popen[bytes]:
+    return subprocess.Popen(
         [sys.executable, "-m", "tools.rx.request"],
         cwd=str(REPO),
         stdin=subprocess.PIPE,
@@ -156,6 +157,56 @@ def run_request_child(
         stderr=subprocess.PIPE,
         env=env,
     )
+
+
+def _kill_spare(child: subprocess.Popen[bytes]) -> None:
+    with child:  # wait for the killed process and close its unused pipes
+        child.kill()
+
+
+@atexit.register
+def _close_request_pool() -> None:
+    global _request_pool_closed, _spare
+    with _spare_lock:
+        _request_pool_closed = True
+        if _spare is not None:
+            child, _ = _spare
+            _spare = None
+            _kill_spare(child)
+
+
+def _take_request_child(env: dict[str, str]) -> subprocess.Popen[bytes]:
+    """Check out a child exclusively and start one spare, including on the first call."""
+
+    global _spare
+    with _spare_lock:
+        child = None
+        if _spare is not None:
+            spare, spare_env = _spare
+            _spare = None
+            if spare_env == env and spare.poll() is None:
+                child = spare
+            else:
+                _kill_spare(spare)
+        if child is None:
+            child = _spawn_request_child(env)
+        if not _request_pool_closed:
+            try:
+                # The replacement imports while the current child handles its one request.
+                _spare = (_spawn_request_child(env), env)
+            except OSError:
+                pass  # A failed warmup leaves the next call to spawn its own child.
+        return child
+
+
+def run_request_child(
+    payload: bytes, timeout: float, cancel_event: threading.Event | None = None
+) -> tuple[bytes, bytes]:
+    """Run one request in its own child, killing it on timeout or cancel."""
+
+    # Compare the complete effective environment: keys can arrive from --env-file, and the
+    # SDK, HTTP stack and Python itself also use environment variables.
+    child = _take_request_child(dict(os.environ) | {"PYTHONUTF8": "1"})
     if cancel_event is None:
         try:
             return child.communicate(payload, timeout=timeout)

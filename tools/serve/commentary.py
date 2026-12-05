@@ -24,7 +24,7 @@ from calliope.server.web import CommentaryUnavailable
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_COST_LIMIT = 1.0
-DEFAULT_HARNESS_REVISION = 21  # change log 2026-12-04: harness_guide_v5
+DEFAULT_HARNESS_REVISION = 22  # change log 2026-12-05: rev. 22, the same commentary sooner
 DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5"
 DEFAULT_OPENROUTER_MODEL = "anthropic/claude-haiku-5.5"
 MOMENT_PRIORITY = {
@@ -357,10 +357,15 @@ class ProgressLog:
         self.ply_range = ply_range
         self.tier0_notes: list[dict] = []
         self.accepted_plies: set[int] = set()
+        # rev. 22 runs tier 2's moments at once: the moments under way, and the one whose writer
+        # runs (the writers run one at a time; a submission without `items` is that moment's)
+        self.running: set[int] = set()
+        self.writing: int | None = None
         self.state = {
             "phase": "tier2",
             "current_ply": None,
             "tier2_done": 0,
+            "tier2_running": 0,
             "tier2_total": tier2_total,
             "tier1_done": 0,
             "tier1_total": 0,
@@ -396,13 +401,33 @@ class ProgressLog:
             self.state["accepted"] += 1
             self.on_update(self.snapshot())
 
+    def _tier2_current(self, started: int | None) -> None:
+        """The ply shown: the writer's, else the moment just started, else the first under way."""
+
+        self.state["tier2_running"] = len(self.running)
+        if self.writing is not None:
+            self.state["current_ply"] = self.writing
+        elif started is not None:
+            self.state["current_ply"] = started
+        else:
+            self.state["current_ply"] = min(self.running) if self.running else None
+
     def write(self, event: dict) -> None:
         kind = event.get("type")
         if kind == "moment_start":
             self.state["phase"] = "tier2"
-            self.state["current_ply"] = event.get("ply")
+            if isinstance(event.get("ply"), int):
+                self.running.add(event["ply"])
+            self._tier2_current(event.get("ply"))
+        elif kind == "writer_start":
+            self.writing = event.get("ply")
+            self._tier2_current(event.get("ply"))
         elif kind == "harness" and event.get("stage") == "moment_end":
             self.state["tier2_done"] += 1
+            self.running.discard(event.get("ply"))
+            if self.writing == event.get("ply"):
+                self.writing = None
+            self._tier2_current(None)
             if event.get("reason") == "submitted":
                 ply = event.get("ply")
                 if isinstance(ply, int):
@@ -491,6 +516,72 @@ async def _overview_all(session, game_id: str, total_plies: int) -> tuple[list[d
     return lines, moments
 
 
+def _mcp_params(pgn: str, data: Path, stockfish: str, harness_revision: int,
+                expected_env: dict | None):  # fmt: skip
+    """The `tools.mcp` process a commentary job (or its warm-up) talks to."""
+
+    import sys
+
+    from mcp import StdioServerParameters
+
+    from calliope.facts import FactEngine, OpenRequest
+    from calliope.server import game_key, parse_game
+    from tools.rx import harness
+
+    env = dict(os.environ)
+    env.pop("CALLIOPE_RUN_RECORDS", None)
+    env.pop("CALLIOPE_RUN_ID", None)
+    env.pop("CALLIOPE_STANDING_NUMBERS", None)
+    env["PYTHONUTF8"] = "1"
+    if harness_revision in harness.STANDING_NUMBERS:
+        env["CALLIOPE_STANDING_NUMBERS"] = "1"
+    env["CALLIOPE_STOCKFISH_PATH"] = stockfish
+    py_entries = [str(REPO / "src"), str(REPO)]
+    existing_pp = env.get("PYTHONPATH")
+    if existing_pp:
+        py_entries.append(existing_pp)
+    env["PYTHONPATH"] = os.pathsep.join(py_entries)
+
+    mcp_args = ["-m", "tools.mcp", "--data", str(data), "--guide", "commentary_ko_v9"]
+    parsed_pgn = parse_game(pgn)
+    if parsed_pgn.root.fen is not None:
+        norm_fen = FactEngine().normalize_open(OpenRequest(root=parsed_pgn.root)).root.fen
+        if norm_fen != parsed_pgn.game.start_fen:
+            mcp_args.extend(["--root-fen", f"{game_key(parsed_pgn.game)}={parsed_pgn.root.fen}"])
+    if expected_env is not None:
+        mcp_args.extend(
+            ["--expect-env", json.dumps(expected_env, separators=(",", ":"), sort_keys=True)]
+        )
+    return StdioServerParameters(command=sys.executable, cwd=str(REPO), env=env, args=mcp_args)
+
+
+async def warm_overview(pgn: str, data_dir: Path, stockfish_path: str, config: CommentaryConfig,
+                        expected_env: dict | None = None) -> int:  # fmt: skip
+    """After a game's analysis: open it in a `tools.mcp` process and ask its whole overview once,
+    so every ply's summary is written beside the ply cache (`<key>.summary`) and the game's first
+    commentary job reads them instead of replaying the game (about 50 s for 86 plies). The plies
+    summarized; nothing is charged."""
+
+    from mcp import ClientSession
+    from mcp.client.stdio import stdio_client
+
+    params = _mcp_params(pgn, data_dir.expanduser().resolve(),
+                         resolve_stockfish_path(stockfish_path), config.harness_revision,
+                         expected_env)  # fmt: skip
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as errlog:
+        async with (
+            stdio_client(params, errlog=errlog) as (read, write),
+            ClientSession(read, write) as session,
+        ):
+            await session.initialize()
+            opened = await session.call_tool("open_game", {"pgn": pgn})
+            if _is_tool_error(opened):
+                raise RuntimeError(_tool_text(opened) or "open_game failed")
+            data = json.loads(_tool_text(opened))
+            lines, _ = await _overview_all(session, data["game"], len(data.get("moves") or []))
+            return sum(1 for line in lines if line.get("analysed") is not False)
+
+
 async def run_commentary(
     pgn: str,
     data_dir: Path,
@@ -505,15 +596,11 @@ async def run_commentary(
 ) -> dict:
     """Run 3-tier AI commentary for one analysed game via `tools.mcp`."""
 
-    import sys
-
     import anyio
-    from mcp import ClientSession, StdioServerParameters
+    from mcp import ClientSession
     from mcp.client.stdio import stdio_client
 
     from calliope.agent.record import new_run_id
-    from calliope.facts import FactEngine, OpenRequest
-    from calliope.server import game_key, parse_game
     from tools.rx import harness
     from tools.rx import run as rx_run
     from tools.rx.model import make_model
@@ -531,37 +618,8 @@ async def run_commentary(
     resolved_stockfish = resolve_stockfish_path(stockfish_path)
     timeout_s = float(rx_run.Bounds().run_seconds if run_seconds is None else run_seconds)
 
-    env = dict(os.environ)
-    env.pop("CALLIOPE_RUN_RECORDS", None)
-    env.pop("CALLIOPE_RUN_ID", None)
-    env.pop("CALLIOPE_STANDING_NUMBERS", None)
-    env["PYTHONUTF8"] = "1"
-    if config.harness_revision in harness.STANDING_NUMBERS:
-        env["CALLIOPE_STANDING_NUMBERS"] = "1"
-    env["CALLIOPE_STOCKFISH_PATH"] = resolved_stockfish
-    py_entries = [str(REPO / "src"), str(REPO)]
-    existing_pp = env.get("PYTHONPATH")
-    if existing_pp:
-        py_entries.append(existing_pp)
-    env["PYTHONPATH"] = os.pathsep.join(py_entries)
-
-    mcp_args = ["-m", "tools.mcp", "--data", str(resolved_data), "--guide", "commentary_ko_v9"]
-    parsed_pgn = parse_game(pgn)
-    if parsed_pgn.root.fen is not None:
-        norm_fen = FactEngine().normalize_open(OpenRequest(root=parsed_pgn.root)).root.fen
-        if norm_fen != parsed_pgn.game.start_fen:
-            mcp_args.extend(["--root-fen", f"{game_key(parsed_pgn.game)}={parsed_pgn.root.fen}"])
-    if expected_env is not None:
-        mcp_args.extend(
-            ["--expect-env", json.dumps(expected_env, separators=(",", ":"), sort_keys=True)]
-        )
-
-    params = StdioServerParameters(
-        command=sys.executable,
-        cwd=str(REPO),
-        env=env,
-        args=mcp_args,
-    )
+    params = _mcp_params(pgn, resolved_data, resolved_stockfish, config.harness_revision,
+                         expected_env)  # fmt: skip
 
     progress_log: ProgressLog | None = None
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as errlog:
@@ -813,6 +871,7 @@ class CommentaryJob:
     phase: str | None = None
     current_ply: int | None = None
     tier2_done: int = 0
+    tier2_running: int = 0
     tier2_total: int = 0
     tier1_done: int = 0
     tier1_total: int = 0
@@ -827,6 +886,9 @@ class CommentaryJob:
 
 
 Runner = Callable[..., dict]
+
+
+WARM_WAIT = 300.0  # seconds a job waits for its game's warm-up (`CommentaryJobs.warm`)
 
 
 class CommentaryJobs:
@@ -851,6 +913,40 @@ class CommentaryJobs:
         self.queue: list[str] = []
         self._thread: threading.Thread | None = None
         self._stopping = False
+        self.warming: dict[str, threading.Event] = {}  # a game's summaries being written
+        self.warmer = warm_overview
+
+    def warm(self, jid: str, pgn: str, *, expected_env: dict | None = None) -> bool:
+        """After a game's analysis, write its summaries in the background (`warm_overview`), unless
+        a commentary of it is already queued or running, which writes them itself. A job of the game
+        started meanwhile waits for it (`WARM_WAIT`). Whether a warm-up started."""
+
+        if not self.config.enabled:
+            return False
+        with self.lock:
+            job = self.jobs.get(jid)
+            if (job is not None and job.state in ("queued", "running")) or jid in self.warming:
+                return False
+            done = self.warming[jid] = threading.Event()
+
+        def work() -> None:
+            import anyio
+
+            started = time.monotonic()
+            try:
+                plies = anyio.run(self.warmer, pgn, self.data, self.stockfish_path, self.config,
+                                  expected_env)  # fmt: skip
+                log.info("summaries of %s written: %s plies in %.1f s", jid, plies,
+                         time.monotonic() - started)  # fmt: skip
+            except Exception as error:  # noqa: BLE001 - the job replays as before
+                log.warning("the summaries of %s were not written ahead: %s", jid, error)
+            finally:
+                with self.lock:
+                    self.warming.pop(jid, None)
+                done.set()
+
+        threading.Thread(target=work, name=f"calliope-warm-{jid[:8]}", daemon=True).start()
+        return True
 
     def capabilities(self) -> dict:
         return {
@@ -980,6 +1076,10 @@ class CommentaryJobs:
                 job.expected_env,
             )
 
+        with self.lock:
+            warming = self.warming.get(job.id)
+        if warming is not None:  # its summaries are being written: wait rather than replay twice
+            warming.wait(WARM_WAIT)
         last_saved_tier0 = self._load_tier0(job.id)
 
         def on_update(snap: dict) -> None:
@@ -989,6 +1089,7 @@ class CommentaryJobs:
                 job.phase = snap.get("phase")
                 job.current_ply = snap.get("current_ply")
                 job.tier2_done = int(snap.get("tier2_done") or 0)
+                job.tier2_running = int(snap.get("tier2_running") or 0)
                 job.tier2_total = int(snap.get("tier2_total") or 0)
                 job.tier1_done = int(snap.get("tier1_done") or 0)
                 job.tier1_total = int(snap.get("tier1_total") or 0)
@@ -1118,7 +1219,8 @@ class CommentaryJobs:
             "cancelling": job.cancelling,
             "phase": job.phase,
             "current_ply": job.current_ply,
-            "tier2": {"done": job.tier2_done, "total": job.tier2_total},
+            "tier2": {"done": job.tier2_done, "total": job.tier2_total,
+                      "running": job.tier2_running},
             "tier1": {"done": job.tier1_done, "total": job.tier1_total},
             "tier0": len(job.tier0_notes),
             "tier0_notes": list(job.tier0_notes),

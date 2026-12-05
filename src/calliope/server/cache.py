@@ -299,6 +299,45 @@ class PlyCache:
         # B9); a pair is about 70 KB, a 600-ply game's about 43 MB, hashed in about 0.03 s
         return hashlib.sha256(tree).hexdigest(), hashlib.sha256(graph).hexdigest()
 
+    # -- the persisted summaries (A1) -------------------------------------------------------------
+
+    def summary_path(self, key: str) -> Path:
+        """`<key>.summary` beside the pair: what a reader of the pair made of it, as JSON."""
+
+        return long_path(self.root / key[:2]) / f"{key}.summary"
+
+    def stored_summary(self, key: str, stamp: str, digests: tuple[str, str]) -> dict | None:
+        """The summary kept beside the key's pair, or None: a missing, unreadable or damaged file,
+        or one written with another `stamp` (the format and code it was made by) or of files whose
+        digests are not `digests` (the pair as it is now, `file_digests`). Never a guess: the
+        caller checks `digests` against the files it reads, and a None is rebuilt by replay."""
+
+        data = read_or_none(self.summary_path(key))
+        if data is None:
+            return None
+        try:
+            doc = json.loads(data)
+        except ValueError:
+            return None
+        if (
+            not isinstance(doc, dict)
+            or doc.get("stamp") != stamp
+            or doc.get("key") != key
+            or doc.get("files") != list(digests)
+            or not isinstance(doc.get("summary"), dict)
+        ):
+            return None
+        return doc["summary"]
+
+    def store_summary(self, key: str, stamp: str, digests: tuple[str, str], summary: dict) -> None:
+        """Keep `summary` of the pair whose file digests are `digests`, written atomically (a reader
+        sees the old file or the new one, never part of one); `OSError` when it cannot be written.
+        No key lock: the digests in the file say which generation of the pair it is of."""
+
+        doc = {"stamp": stamp, "key": key, "files": list(digests), "summary": summary}
+        data = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode()
+        atomic_write(self.summary_path(key), data)
+
     def kept_keys(self) -> set[str]:
         """The keys a kept pair is held for: a reader of many plies reads these first, so a read
         in order does not evict what it is about to ask for (AG6b)."""

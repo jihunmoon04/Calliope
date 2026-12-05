@@ -716,9 +716,9 @@ def test_interrupted_regeneration_preserves_saved_tier0_until_clean_done(tmp_pat
 
 def test_serve_config_and_cli_harness_revision(monkeypatch, tmp_path: Path) -> None:
     pytest.importorskip("mcp")
-    assert mod.DEFAULT_HARNESS_REVISION == 21
+    assert mod.DEFAULT_HARNESS_REVISION == 22
     cfg_default = mod.resolve_config(enabled=True, model="openai/gpt-4o-mini", env={"OPENROUTER_API_KEY": "k"})
-    assert cfg_default.harness_revision == 21
+    assert cfg_default.harness_revision == 22
     cfg_19 = mod.resolve_config(
         enabled=True, model="openai/gpt-4o-mini", harness_revision=19, env={"OPENROUTER_API_KEY": "k"}
     )
@@ -778,9 +778,71 @@ def test_serve_config_and_cli_harness_revision(monkeypatch, tmp_path: Path) -> N
     monkeypatch.setattr(serve_main, "CommentaryJobs", FakeCommentaryJobs)
     rc_default = serve_main.main(["--data", str(tmp_path), "--no-commentary"])
     assert rc_default == 0
-    assert captured["harness_revision"] == 21
+    assert captured["harness_revision"] == 22
     rc_fallback = serve_main.main(
         ["--data", str(tmp_path), "--no-commentary", "--harness-revision", "19"]
     )
     assert rc_fallback == 0
     assert captured["harness_revision"] == 19
+
+
+def test_a_game_is_warmed_after_its_analysis_and_its_job_waits_for_it(tmp_path: Path) -> None:
+    """Change log 2026-12-05: the summaries are written ahead in the background; a commentary job
+    of the game started meanwhile waits for them rather than replaying the game a second time."""
+
+    config = mod.CommentaryConfig(enabled=True, model="claude-haiku-5-5", cost_limit=0.5)
+    order: list[str] = []
+    release = threading.Event()
+
+    async def warmer(pgn, data, stockfish, cfg, expected_env=None):
+        import anyio
+
+        order.append(f"warm {expected_env}")
+        while not release.is_set():
+            await anyio.sleep(0.01)
+        order.append("warmed")
+        return 3
+
+    def runner(*args, **kwargs):
+        order.append("run")
+        return {"reason": "done", "totals": {"cost": 0.0}, "accepted": 0}
+
+    cjobs = mod.CommentaryJobs(tmp_path, "sf", config, runner=runner, queue_limit=2)
+    cjobs.warmer = warmer
+    jid = "a" * 64
+    assert cjobs.warm(jid, "1. e4 *", expected_env={"engine": ["x"]}) is True
+    assert cjobs.warm(jid, "1. e4 *") is False  # one at a time
+    cjobs.start(jid, "1. e4 *")
+    done = threading.Event()
+    threading.Thread(target=lambda: (cjobs.run_next(), done.set()), daemon=True).start()
+    assert not done.wait(0.3)  # the job waits for the warm-up
+    release.set()
+    assert done.wait(5)
+    assert order == ["warm {'engine': ['x']}", "warmed", "run"]
+    assert jid not in cjobs.warming
+    # a game whose commentary is queued writes its summaries itself: no warm-up
+    other = "b" * 64
+    cjobs.start(other, "1. d4 *")
+    assert cjobs.warm(other, "1. d4 *") is False
+
+
+def test_a_failed_warm_up_lets_the_job_run(tmp_path: Path) -> None:
+    config = mod.CommentaryConfig(enabled=True, model="claude-haiku-5-5", cost_limit=0.5)
+
+    async def warmer(*args, **kwargs):
+        raise RuntimeError("no engine")
+
+    ran = threading.Event()
+
+    def runner(*args, **kwargs):
+        ran.set()
+        return {"reason": "done", "totals": {"cost": 0.0}, "accepted": 0}
+
+    cjobs = mod.CommentaryJobs(tmp_path, "sf", config, runner=runner, queue_limit=1)
+    cjobs.warmer = warmer
+    jid = "c" * 64
+    assert cjobs.warm(jid, "1. e4 *") is True
+    cjobs.start(jid, "1. e4 *")
+    assert cjobs.run_next() is True and ran.is_set()
+    disabled = mod.CommentaryJobs(tmp_path, "sf", mod.CommentaryConfig(enabled=False, model=None), queue_limit=1)
+    assert disabled.warm(jid, "1. e4 *") is False

@@ -21,6 +21,7 @@ import chess.pgn
 from calliope.agent.record import new_run_id
 
 from .model import CUT_MESSAGE, DEFAULT_MODEL, ModelTimeout, make_model
+from .turns import held
 
 REPO = Path(__file__).resolve().parents[2]
 # LT-D §6.3 (review F2): a variant's tools, and where its server starts (None: this repository)
@@ -523,76 +524,77 @@ async def _loop(
         for k in ("input_tokens", "output_tokens"):
             totals[k] += reply.usage.get(k) or 0
         totals["cost"] += reply.usage.get("cost") or 0.0
-        log.write({"type": "response", "message": reply.message, "usage": reply.usage})
-        # TB-D C4, for rev. 9 (a guard) and the Claude API only (implementation review F6): rev. 8
-        # and arm A on OpenRouter replay as they ran
-        strict = guard is not None or getattr(model, "provider", None) == "claude"
-        if strict and getattr(reply, "cut", False):  # re-review F2: never kept, never run
-            cuts = retries.get("_cuts", 0) + 1
-            retries["_cuts"] = cuts
-            log.write({"type": "cut", "count": cuts})
-            for call in reply.message.get("tool_calls") or []:  # review F4: the checker knows
-                log.write({"type": "tool_unsent", "tool_call_id": call.get("id"),
-                           "tool": (call.get("function") or {}).get("name"), "reason": "cut"})  # fmt: skip
-            if cuts >= 2:
-                return "moment_cut"
-            messages.append({"role": "user", "content": CUT_MESSAGE})
-            continue
-        retries["_cuts"] = 0
-        if strict and getattr(reply, "refused", False):  # C4: the refusal ends the moment
-            log.write({"type": "refusal", "category": reply.usage.get("refusal")})
-            return "moment_refused"
-        if strict and getattr(reply, "stop", None) == "pause_turn":  # review N4: not expected
-            log.write({"type": "error", "error": "pause_turn without server tools"})
-            return "error"
-        message = {"role": "assistant", "content": reply.message.get("content")}
-        for key in ("tool_calls", "reasoning", "reasoning_details", "blocks"):  # TB-D C3: blocks
-            if key in reply.message:
-                message[key] = reply.message[key]
-        messages.append(message)
-        calls = reply.message.get("tool_calls") or []
-        if not calls:
-            return "done"
-        feedback = []
-        for index, call in enumerate(calls):
-            name = call["function"]["name"]
-            if totals["tool_calls"] >= bounds.tool_calls:
-                for rest in calls[index:]:  # never sent: the checker knows (RX1 rev. 2)
-                    log.write({"type": "tool_unsent", "tool_call_id": rest.get("id"),
-                               "tool": rest["function"]["name"], "reason": "tool_calls"})  # fmt: skip
-                return "tool_calls"
-            totals["tool_calls"] += 1
-            try:
-                arguments = json.loads(call["function"].get("arguments") or "{}")
-            except ValueError:
-                arguments = None
-            if not isinstance(arguments, dict):
-                text, error = "arguments are not a JSON object", True
-                log.write({"type": "tool_unsent", "tool_call_id": call.get("id"), "tool": name,
-                           "reason": "arguments are not a JSON object"})  # fmt: skip
-            else:
-                if hasattr(session, "next_call_id"):  # HS-D §2: the gate logs a call it holds back
-                    session.next_call_id = call.get("id")
+        async with held(session):  # rev. 22: the response line and its calls together (turns.py)
+            log.write({"type": "response", "message": reply.message, "usage": reply.usage})
+            # TB-D C4, for rev. 9 (a guard) and the Claude API only (implementation review F6): rev. 8
+            # and arm A on OpenRouter replay as they ran
+            strict = guard is not None or getattr(model, "provider", None) == "claude"
+            if strict and getattr(reply, "cut", False):  # re-review F2: never kept, never run
+                cuts = retries.get("_cuts", 0) + 1
+                retries["_cuts"] = cuts
+                log.write({"type": "cut", "count": cuts})
+                for call in reply.message.get("tool_calls") or []:  # review F4: the checker knows
+                    log.write({"type": "tool_unsent", "tool_call_id": call.get("id"),
+                               "tool": (call.get("function") or {}).get("name"), "reason": "cut"})  # fmt: skip
+                if cuts >= 2:
+                    return "moment_cut"
+                messages.append({"role": "user", "content": CUT_MESSAGE})
+                continue
+            retries["_cuts"] = 0
+            if strict and getattr(reply, "refused", False):  # C4: the refusal ends the moment
+                log.write({"type": "refusal", "category": reply.usage.get("refusal")})
+                return "moment_refused"
+            if strict and getattr(reply, "stop", None) == "pause_turn":  # review N4: not expected
+                log.write({"type": "error", "error": "pause_turn without server tools"})
+                return "error"
+            message = {"role": "assistant", "content": reply.message.get("content")}
+            for key in ("tool_calls", "reasoning", "reasoning_details", "blocks"):  # TB-D C3: blocks
+                if key in reply.message:
+                    message[key] = reply.message[key]
+            messages.append(message)
+            calls = reply.message.get("tool_calls") or []
+            if not calls:
+                return "done"
+            feedback = []
+            for index, call in enumerate(calls):
+                name = call["function"]["name"]
+                if totals["tool_calls"] >= bounds.tool_calls:
+                    for rest in calls[index:]:  # never sent: the checker knows (RX1 rev. 2)
+                        log.write({"type": "tool_unsent", "tool_call_id": rest.get("id"),
+                                   "tool": rest["function"]["name"], "reason": "tool_calls"})  # fmt: skip
+                    return "tool_calls"
+                totals["tool_calls"] += 1
                 try:
-                    with anyio.fail_after(bounds.tool_seconds):
-                        result = await session.call_tool(name, arguments)
-                except TimeoutError:
-                    log.write(
-                        {"type": "error", "error": f"{name}: no answer in {bounds.tool_seconds} s"}
-                    )
-                    raise ModelTimeout("tool timeout") from None
-                text, error = _tool_text(result)
-                if error and SCHEMA_REFUSED.match(text):  # the tool never ran, nor logged a call
+                    arguments = json.loads(call["function"].get("arguments") or "{}")
+                except ValueError:
+                    arguments = None
+                if not isinstance(arguments, dict):
+                    text, error = "arguments are not a JSON object", True
                     log.write({"type": "tool_unsent", "tool_call_id": call.get("id"), "tool": name,
-                               "reason": "server_schema"})  # fmt: skip
-            messages.append({"role": "tool", "tool_call_id": call.get("id"),
-                             "content": f"[tool error] {text}" if error else text})  # fmt: skip
-            if isinstance(arguments, dict):
-                feedback += retry_feedback(spec.arm, name, arguments, text, error, retries,
-                                           bounds.retries_per_subject)  # fmt: skip
-        if getattr(session, "done_early", None) is not None and session.done_early():
-            return "done"  # rev. 13: every ply of the batch accepted; no answer needed after it
-        for subject, problems, round_ in feedback:  # RX1-D §4.3: after every tool result
-            messages.append({"role": "user", "content": retry_message(subject, problems)})
-            log.write({"type": "feedback", "arm": spec.arm, "subject": subject, "round": round_,
-                       "problems": problems})  # fmt: skip
+                               "reason": "arguments are not a JSON object"})  # fmt: skip
+                else:
+                    if hasattr(session, "next_call_id"):  # HS-D §2: the gate logs a call it holds back
+                        session.next_call_id = call.get("id")
+                    try:
+                        with anyio.fail_after(bounds.tool_seconds):
+                            result = await session.call_tool(name, arguments)
+                    except TimeoutError:
+                        log.write(
+                            {"type": "error", "error": f"{name}: no answer in {bounds.tool_seconds} s"}
+                        )
+                        raise ModelTimeout("tool timeout") from None
+                    text, error = _tool_text(result)
+                    if error and SCHEMA_REFUSED.match(text):  # the tool never ran, nor logged a call
+                        log.write({"type": "tool_unsent", "tool_call_id": call.get("id"), "tool": name,
+                                   "reason": "server_schema"})  # fmt: skip
+                messages.append({"role": "tool", "tool_call_id": call.get("id"),
+                                 "content": f"[tool error] {text}" if error else text})  # fmt: skip
+                if isinstance(arguments, dict):
+                    feedback += retry_feedback(spec.arm, name, arguments, text, error, retries,
+                                               bounds.retries_per_subject)  # fmt: skip
+            if getattr(session, "done_early", None) is not None and session.done_early():
+                return "done"  # rev. 13: every ply of the batch accepted; no answer needed after it
+            for subject, problems, round_ in feedback:  # RX1-D §4.3: after every tool result
+                messages.append({"role": "user", "content": retry_message(subject, problems)})
+                log.write({"type": "feedback", "arm": spec.arm, "subject": subject, "round": round_,
+                           "problems": problems})  # fmt: skip

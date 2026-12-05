@@ -1,9 +1,10 @@
 """One model request in a process of its own (RX2-D §2, RX1 review N4).
 
-`python -m tools.rx.request` reads `{"endpoint", "body"}` as JSON from stdin, posts the body with the key
-from `OPENROUTER_API_KEY`, and writes one JSON object to stdout: `{"status": 200, "text": ...}`, or
-`{"status": <code>, "text": ...}` for an HTTP error, or `{"error": ...}`. Its parent kills it at the
-request's deadline, which ends the socket with the process.
+`python -m tools.rx.request` preloads its imports, then reads one JSON payload from stdin and writes
+one JSON object to stdout. An OpenRouter payload contains `{"endpoint", "body"}` and uses the key
+from `OPENROUTER_API_KEY`. The answer is `{"status": 200, "text": ...}`, `{"status": <code>,
+"text": ...}` for an HTTP error, or `{"error": ...}`. Its parent kills it at the request's deadline,
+which ends the socket with the process.
 
 HS-D §4 (review N2): a body cut short (`http.client.IncompleteRead`, an `HTTPException`, not an
 `OSError`) or a connection dropped mid-answer is `{"error": ..., "kind": "transport"}`, which the
@@ -22,13 +23,11 @@ import urllib.request
 KEY_VAR = "OPENROUTER_API_KEY"
 
 
-def claude(job: dict) -> dict:
+def claude(job: dict, anthropic) -> dict:
     """TB-D C2: one call on the Claude API through the official SDK (`create` or `count_tokens`),
     with the key from `ANTHROPIC_API_KEY`. The answer is `{"status": 200, "doc": <the answer as a
     dict>}`; an HTTP error `{"status": <code>, "text": ...}`; a connection error or timeout
     `{"error": ..., "kind": "transport"}`."""
-
-    import anthropic
 
     client = anthropic.Anthropic(max_retries=1, timeout=job.get("attempt_seconds") or 280)
     try:
@@ -49,9 +48,17 @@ def _write_json(payload: dict) -> None:
 
 
 def main() -> int:
+    sdk_error = None
+    try:
+        import anthropic  # preload the SDK before the spare child waits for its one payload
+    except Exception as error:  # noqa: BLE001
+        sdk_error = error  # the SDK is optional for OpenRouter
+
     job = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     if job.get("provider") == "claude":
-        _write_json(claude(job))
+        if sdk_error is not None:
+            raise sdk_error
+        _write_json(claude(job, anthropic))
         return 0
     request = urllib.request.Request(
         job["endpoint"],
