@@ -151,7 +151,7 @@ def _run(tmp_path, monkeypatch, revision: int):
 
 
 def test_rev22_runs_the_facts_at_once_and_the_writers_in_order(tmp_path, monkeypatch) -> None:
-    reason, server, agent, lines, elapsed = _run(tmp_path, monkeypatch, 22)
+    reason, server, agent, lines, _ = _run(tmp_path, monkeypatch, 22)
     assert reason == "done"
     assert agent.most >= 2  # the facts stages overlapped
     writers = [(ply, msgs) for kind, ply, msgs in agent.requests if kind == "writer"]
