@@ -2205,7 +2205,7 @@ instruction.
 | tier-1 M1b | 0.0, 5.88 | 0.0, 5.88 |
 | cost, whole run | $0.177, $0.187 | $0.167, $0.177 |
 
-No regression. Fewer wrong tier-2 sentences (3 of 90 against 9 of 89; Fisher's two-sided p ≈ 0.13,
+No regression. Fewer wrong tier-2 sentences (3 of 90 against 9 of 89; Fisher's two-sided p = 0.08,
 so not shown to be better). Earlier rev. 23 runs had 6 of 89. Cost is the same.
 
 **The marks.** The two rev. 24 runs' 84 accepted commentaries had 284 sentences:
