@@ -2134,3 +2134,29 @@ The RX harness is unchanged. Commentaries written before this have no model and 
 **Tests.** `tests/server/test_serve_commentary.py` (`agent.model` on submissions). In WSL,
 `tests/server`, `tests/viewer`: 232 passed, 1 skipped.
 
+## 2026-12-05 — The web app in its own window; the model picker beside the AI toggle (branch `agent/app`)
+
+**Why.** The owner asked (2026-12-05) for the web app to open as its own window rather than a
+Chrome tab, and for the model choice to sit beside 「분석이 끝나면 AI 해설도 바로 만들기」.
+
+**What (UI-5).**
+- **An app window.** `tools.serve --open` now opens Edge or Chrome with `--app=<url>` (no address bar
+  or tabs, its own taskbar entry, 1440×900). The browser is `CALLIOPE_APP_BROWSER`, else Edge or
+  Chrome where Windows or macOS installs them, else `microsoft-edge` / `google-chrome` / `chromium`
+  on PATH; without one the default browser opens a tab as before. `--open-mode tab` keeps the tab.
+- **Installable.** The page names `manifest.webmanifest` (standalone, dark theme colour) and icons in
+  `viewer/icons/` (192, 512, maskable 512, a 180 Apple icon, a 32 favicon, `calliope.ico`), drawn from
+  the header's gold monogram. `tools.serve` serves them beside the fonts (`calliope.server.web.STATIC`);
+  every other path stays 404.
+- **Shortcuts.** `install-calliope-shortcut.cmd` (`tools/serve/shortcut.ps1`) puts 「Calliope」 on the
+  Desktop and in the Start menu with the icon. It runs `start-calliope.cmd` minimized, so the server's
+  console waits in the taskbar and only the app window shows. Closing the window leaves the server
+  running until its console is closed.
+- **The picker.** The Haiku / Sonnet switch sits at the right of the AI toggle's row (under it on a
+  phone) and dims while the toggle is off; the row's hint no longer repeats the cost the switch shows.
+
+**Tests.** `tests/tools/test_serve_start.py` (the browser search, the app command, the tab fallback,
+the shortcut files and the icon); `tests/server/test_web.py` (the manifest and its icons, the `.ico`;
+other icon and manifest paths are 404). Edge was found by the Windows `.venv` on the owner's machine;
+the shortcut script was parse-checked but not run (it writes to the Desktop and Start menu).
+

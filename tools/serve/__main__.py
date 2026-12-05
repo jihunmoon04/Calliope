@@ -14,6 +14,7 @@ import logging
 import math
 import os
 import shutil
+import subprocess
 import sys
 import threading
 import webbrowser
@@ -115,10 +116,65 @@ def _browser_url(host: str, port: int) -> str:
     return f"http://{display}:{port}/"
 
 
-def _schedule_browser_open(url: str) -> threading.Timer:
+# UI-5: the app opens in its own window (Edge or Chrome with `--app`), not as a browser tab
+_APP_BROWSERS = {
+    "win32": (r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe",
+              r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe",
+              r"%LocalAppData%\Microsoft\Edge\Application\msedge.exe",
+              r"%ProgramFiles%\Google\Chrome\Application\chrome.exe",
+              r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe",
+              r"%LocalAppData%\Google\Chrome\Application\chrome.exe"),
+    "darwin": ("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+               "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+}  # fmt: skip
+_APP_BROWSER_NAMES = ("microsoft-edge", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
+
+
+def app_browser(env=None, platform: str | None = None, exists=os.path.isfile, which=shutil.which) -> str | None:
+    """A Chromium browser that can open an app window: `CALLIOPE_APP_BROWSER`, else Edge or Chrome
+    where they are installed; None when there is none (the default browser opens a tab instead)."""
+
+    environ = os.environ if env is None else env
+    override = (environ.get("CALLIOPE_APP_BROWSER") or "").strip()
+    if override:
+        return override if exists(override) else None
+    platform = sys.platform if platform is None else platform
+    for raw in _APP_BROWSERS.get(platform, ()):
+        path = os.path.expandvars(raw) if platform == "win32" else raw
+        if "%" not in path and exists(path):
+            return path
+    if platform not in _APP_BROWSERS:
+        for name in _APP_BROWSER_NAMES:
+            found = which(name)
+            if found:
+                return found
+    return None
+
+
+def app_command(browser: str, url: str) -> list[str]:
+    return [browser, f"--app={url}", "--window-size=1440,900"]
+
+
+def open_app(url: str, mode: str = "app") -> str:
+    """Open the viewer: an app window when a browser for it is found, else a tab. Says which."""
+
+    if mode == "app":
+        browser = app_browser()
+        if browser:
+            try:
+                subprocess.Popen(app_command(browser, url), stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)  # fmt: skip
+                return "app"
+            except OSError as error:
+                logging.getLogger(__name__).warning("cannot open an app window: %s", error)
+    webbrowser.open(url)
+    return "tab"
+
+
+def _schedule_browser_open(url: str, mode: str = "app") -> threading.Timer:
     def _launch() -> None:
         try:
-            webbrowser.open(url)
+            open_app(url, mode)
         except (OSError, webbrowser.Error) as error:
             logging.getLogger(__name__).warning("cannot open browser: %s", error)
 
@@ -223,7 +279,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--open",
         action="store_true",
-        help="open the local viewer URL in the default web browser",
+        help="open the local viewer: its own app window (Edge or Chrome), else a browser tab",
+    )
+    parser.add_argument(
+        "--open-mode",
+        choices=("app", "tab"),
+        default="app",
+        help="with --open: an app window (default) or a tab of the default browser",
     )
     args = parser.parse_args(argv)
     if args.prefetch_engines not in (0, 1):
@@ -246,7 +308,7 @@ def main(argv: list[str] | None = None) -> int:
     url = _browser_url(args.host, args.port)
     if args.open and args.port and already_running(url):
         print(f"Calliope is already running on {url}: opening it", file=sys.stderr)
-        _schedule_browser_open(url).join()
+        _schedule_browser_open(url, args.open_mode).join()
         return 0
     path = find_stockfish()
     if not path:
@@ -312,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
             print(notice, file=sys.stderr)
     else:
         print(f"AI commentary: disabled ({commentary_config.reason})", file=sys.stderr)
-    open_timer = _schedule_browser_open(url) if args.open else None
+    open_timer = _schedule_browser_open(url, args.open_mode) if args.open else None
     try:
         server.serve_forever()
     except KeyboardInterrupt:

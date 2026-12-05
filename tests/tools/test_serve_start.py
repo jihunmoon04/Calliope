@@ -73,6 +73,7 @@ def test_open_with_an_app_already_running_opens_it_and_starts_nothing(monkeypatc
     opened = []
     monkeypatch.setattr(serve_main, "already_running", lambda url: True)
     monkeypatch.setattr(serve_main.webbrowser, "open", opened.append)
+    monkeypatch.setattr(serve_main, "app_browser", lambda: None)  # no app window here: a tab
     monkeypatch.setattr(serve_main, "find_stockfish", lambda: pytest.fail("no engine is started"))
     assert serve_main.main(["--open", "--port", "8799"]) == 0
     assert opened == ["http://127.0.0.1:8799/"]
@@ -102,3 +103,45 @@ def test_the_launch_scripts_run_the_server_with_open() -> None:
     assert '"-m", "tools.serve", "--open"' in ps1 and "--env-file" in ps1
     assert "-m tools.serve --open" in sh and "--env-file" in sh
     assert ps1.isascii() and cmd.isascii()  # Windows PowerShell 5.1 reads a BOM-less script as ANSI
+
+
+def test_open_prefers_an_app_window(monkeypatch) -> None:
+    """UI-5: Edge or Chrome opens the app in its own window (`--app`); without one, a tab."""
+
+    edge = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+    places = {"%ProgramFiles(x86)%": r"C:\Program Files (x86)", "%ProgramFiles%": r"C:\Program Files",
+              "%LocalAppData%": r"C:\Users\me\AppData\Local"}  # fmt: skip
+
+    def expand(raw: str) -> str:
+        for name, value in places.items():
+            raw = raw.replace(name, value)
+        return raw
+
+    monkeypatch.setattr(serve_main.os.path, "expandvars", expand)
+    assert serve_main.app_browser(env={}, platform="win32", exists=lambda p: p == edge) == edge
+    assert serve_main.app_browser(env={}, platform="win32", exists=lambda p: False) is None
+    assert serve_main.app_browser(env={"CALLIOPE_APP_BROWSER": "/x/edge"}, exists=lambda p: p == "/x/edge") == "/x/edge"
+    linux = serve_main.app_browser(env={}, platform="linux", exists=lambda p: False,
+                                   which=lambda n: "/usr/bin/" + n if n == "chromium" else None)  # fmt: skip
+    assert linux == "/usr/bin/chromium"
+    assert serve_main.app_command("edge", "http://127.0.0.1:8765/")[:2] == ["edge", "--app=http://127.0.0.1:8765/"]
+
+    launched, tabs = [], []
+    monkeypatch.setattr(serve_main.subprocess, "Popen", lambda cmd, **kw: launched.append(cmd))
+    monkeypatch.setattr(serve_main.webbrowser, "open", tabs.append)
+    monkeypatch.setattr(serve_main, "app_browser", lambda: "edge")
+    assert serve_main.open_app("http://127.0.0.1:8765/") == "app" and launched and not tabs
+    assert serve_main.open_app("http://127.0.0.1:8765/", "tab") == "tab" and tabs == ["http://127.0.0.1:8765/"]
+    monkeypatch.setattr(serve_main, "app_browser", lambda: None)
+    assert serve_main.open_app("http://127.0.0.1:8765/") == "tab"
+
+
+def test_the_shortcut_installer_points_at_the_launcher_and_the_icon() -> None:
+    """UI-5: install-calliope-shortcut.cmd makes Desktop and Start-menu shortcuts that run the
+    launcher minimized with the app's icon."""
+
+    cmd = (ROOT / "install-calliope-shortcut.cmd").read_text(encoding="utf-8")
+    ps1 = (ROOT / "tools" / "serve" / "shortcut.ps1").read_text(encoding="utf-8")
+    assert "tools\serve\shortcut.ps1" in cmd and cmd.isascii() and ps1.isascii()
+    assert "start-calliope.cmd" in ps1 and "viewer\icons\calliope.ico" in ps1 and "WindowStyle = 7" in ps1
+    assert (ROOT / "viewer" / "icons" / "calliope.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"

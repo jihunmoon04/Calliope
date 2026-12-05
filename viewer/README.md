@@ -56,7 +56,10 @@ result when it is done. `?game=<id>` reopens a job; earlier games are listed on 
 The panel also imports a game (UX-3). A Chess.com username lists that player's games of the last
 two months, from `api.chess.com/pub`; a Lichess game link fetches that game from
 `lichess.org/game/export/`. A picked game starts its analysis at once. `start-calliope.cmd` /
-`start-calliope.sh` at the repository root start the server with `--open` (UX-1).
+`start-calliope.sh` at the repository root start the server with `--open` (UX-1), which opens the
+page in its own app window (Edge or Chrome with `--app`, UI-5). The page is installable: it names
+`manifest.webmanifest` and the icons in `viewer/icons/` (drawn from the header's monogram), which
+`tools.serve` serves with the fonts and nothing else.
 
 Every URL the page uses is relative, so it works under a proxy's prefix: open code-server's
 `/proxy/8765/` (a path without the trailing `/` is corrected by the page itself).
