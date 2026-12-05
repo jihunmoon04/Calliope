@@ -589,11 +589,11 @@ def test_a_request_is_killed_at_its_deadline(tmp_path, monkeypatch) -> None:
     try:
         doc = rx_model.post_in_child(base + "/whole", {"x": 1}, 10)
         assert doc["choices"][0]["message"]["content"] == "ok"
+        child = started[-1]  # the spare that the next request will take
         began = time.monotonic()
         with pytest.raises(rx_model.ModelTimeout):
             rx_model.post_in_child(base + "/drip", {"x": 1}, 0.5)
         assert time.monotonic() - began < 3
-        child = started[-1]
         assert child.poll() is not None  # gone, not left running
         assert not any("secret-key-123" in str(a) for a in started[0])
     finally:
