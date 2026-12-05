@@ -883,3 +883,29 @@ def test_sonnet_can_be_picked_beside_the_claude_default(tmp_path: Path, monkeypa
     cjobs.run_next()
     cjobs.run_next()
     assert seen == [("claude-sonnet-5-5", mod.SONNET_COST_LIMIT), ("claude-haiku-5-5", claude.cost_limit)]
+
+
+def test_the_web_app_records_the_model_that_wrote_a_commentary() -> None:
+    """UI-4: a submission through the web app carries the job's model in `agent.model`, so each card
+    can say which model wrote it; an agent that names its model keeps it; other tools are untouched."""
+
+    import anyio
+
+    sent = []
+
+    class Inner:
+        async def call_tool(self, name, arguments=None):
+            sent.append((name, arguments))
+            return SimpleNamespace(is_error=True, content=[])
+
+    tracked = mod._TrackingSession(Inner(), None, None, "claude-sonnet-5-5")  # refused: no progress
+
+    async def main():
+        await tracked.call_tool("submit_commentary", {"game": "g", "agent": {"name": "commentator"}})
+        await tracked.call_tool("submit_commentary", {"game": "g", "agent": {"name": "c", "model": "m"}})
+        await tracked.call_tool("facts", {"game": "g"})
+
+    anyio.run(main)
+    assert sent[0][1]["agent"] == {"name": "commentator", "model": "claude-sonnet-5-5"}
+    assert sent[1][1]["agent"] == {"name": "c", "model": "m"}
+    assert sent[2] == ("facts", {"game": "g"})
