@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0c0f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
 <title>Calliope</title>
 <style>
 /* UI-1: the product look. Dark by default (the owner, 2026-12-05); 「밝게」 switches to the light set. */
@@ -380,10 +384,13 @@ details.notation p { margin: 6px 0; line-height: 1.65; }
 #analyse #go { margin-left: auto; height: 40px; padding: 0 20px; }
 #analyse .or { display: flex; align-items: center; gap: 12px; color: var(--faint); font-size: 12px; letter-spacing: 0.08em; }
 #analyse .or::before, #analyse .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-#analyse label.auto-ai { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 14px; cursor: pointer;
-  padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
-#analyse label.auto-ai .hint { margin: 0; }
-#analyse label.auto-ai[hidden] { display: none; }
+#analyse .auto-ai-row { display: flex; gap: 12px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  padding: 10px 10px 10px 14px; border-radius: 12px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+#analyse label.auto-ai { display: flex; gap: 12px; align-items: center; font-size: 14px; cursor: pointer; min-width: 0; flex: 1 1 260px; }
+#analyse label.auto-ai .txt { display: flex; flex-direction: column; gap: 1px; }
+#analyse label.auto-ai .hint { margin: 0; font-size: 12px; }
+#analyse .auto-ai-row .model-pick { transition: opacity 0.2s ease; }
+#analyse .auto-ai-row.off .model-pick { opacity: 0.45; }
 #analyse label.auto-ai input { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 999px; margin: 0;
   background: var(--border-strong); position: relative; cursor: pointer; transition: background 0.2s ease; flex: none; }
 #analyse label.auto-ai input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
@@ -541,7 +548,7 @@ button.link:hover { background: none; text-decoration: underline; text-underline
 .model-pick button:hover { background: var(--raised); color: var(--text); }
 .model-pick button.on { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .model-pick button.on b { color: var(--accent-text); }
-#analyse .model-pick.home { align-self: flex-start; margin-top: -4px; }
+#analyse .model-pick.home { flex: none; background: var(--panel); }
 #ai .ai-more .menu .model-pick { width: 100%; }
 #ai .ai-more .menu .model-pick button { flex: 1; align-items: center; }
 #ai .ai-actions .model-pick.panel button { min-height: 26px; padding: 2px 8px; }
@@ -2606,9 +2613,11 @@ if (typeof document !== "undefined") {
               <button id="go" class="primary">분석 시작</button>
             </div>
           </div>
-          <label class="auto-ai" ${aiAvailable ? "" : "hidden"}><input type="checkbox" id="auto-ai" ${autoAi() ? "checked" : ""}>
-            <span>분석이 끝나면 <b>AI 해설</b>도 바로 만들기</span> <span class="hint" id="ai-cost">${esc(costHint(models))}</span></label>
-          ${aiAvailable ? modelPicker(models, "home") : ""}
+          <div class="auto-ai-row${autoAi() ? "" : " off"}" ${aiAvailable ? "" : "hidden"}>
+            <label class="auto-ai"><input type="checkbox" id="auto-ai" ${autoAi() ? "checked" : ""}>
+              <span class="txt"><span>분석이 끝나면 <b>AI 해설</b>도 바로 만들기</span><span class="hint" id="ai-cost">${esc(costHint(models))}</span></span></label>
+            ${aiAvailable ? modelPicker(models, "home") : ""}
+          </div>
           <div id="post-error" class="error"></div>
         </div>
         ${rows ? `<div class="panel history"><div class="history-head"><h3>지난 분석</h3><label class="button small" for="file">결과 파일 열기</label></div><table id="games">${rows}</table></div>` : ""}
@@ -2647,6 +2656,8 @@ if (typeof document !== "undefined") {
     };
     $("go").onclick = submit;
     $("auto-ai").onchange = (e) => {
+      const row = document.querySelector("#analyse .auto-ai-row");
+      if (row) row.classList.toggle("off", !e.target.checked);  // UI-5: the model waits with the toggle
       try { localStorage.setItem("calliope-auto-ai", e.target.checked ? "on" : "off"); } catch (_) { /* no storage */ }
     };
     $("import-go").onclick = importGames;
@@ -2695,6 +2706,7 @@ if (typeof document !== "undefined") {
   function costHint(models) {
     const id = pickedModel(models);
     const m = (models || []).find((x) => x.id === id) || (models || [])[0];
+    if ((models || []).length > 1) return "5–8분 · 분석 결과는 먼저 열립니다";  // the picker shows each cost
     return `${(m && m.estimate) || "대국당 약 $0.1"} · 5–8분 · 분석 결과는 먼저 열립니다`;
   }
   let homeModels = [];
@@ -2746,7 +2758,8 @@ if (typeof document !== "undefined") {
     $("post-error").textContent = "";
     try {
       const box = $("auto-ai");
-      const follow = !!(box && !box.closest("label").hidden && box.checked);
+      const row = box && (box.closest(".auto-ai-row") || box.closest("label"));
+      const follow = !!(box && row && !row.hidden && box.checked);
       const r = await client.post(pgn, plies, follow, follow ? pickedModel(homeModels) : null);
       if (!r.ok) throw new Error(koError((r.body && r.body.error) || `요청이 거부되었습니다 (${r.status})`));
       openJob(r.body.id, r.body);

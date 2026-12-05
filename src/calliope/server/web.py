@@ -29,8 +29,12 @@ COMMENTARY = re.compile(r"^/api/games/([0-9a-f]{64})/commentary$")  # AG-D §8
 COMMENTARY_JOB = re.compile(r"^/api/games/([0-9a-f]{64})/commentary/job$")
 COMMENTARY_CANCEL = re.compile(r"^/api/games/([0-9a-f]{64})/commentary/cancel$")
 IMMUTABLE = "private, max-age=31536000, immutable"
-# UI-1: the viewer's fonts, by name from `viewer/fonts/` only; no other file is served
-FONT = re.compile(r"^/fonts/([A-Za-z0-9][A-Za-z0-9_.-]*\.woff2)$")
+# UI-1, UI-5: the viewer's fonts, icons and app manifest, by name from `viewer/` only; no other
+# file is served
+STATIC = re.compile(r"^/(fonts/[A-Za-z0-9][A-Za-z0-9_.-]*\.woff2|icons/[A-Za-z0-9][A-Za-z0-9_.-]*\.(?:png|ico)"
+                    r"|manifest\.webmanifest)$")  # fmt: skip
+STATIC_TYPES = {".woff2": "font/woff2", ".png": "image/png", ".ico": "image/x-icon",
+                ".webmanifest": "application/manifest+json"}  # fmt: skip
 FONT_CACHE = "public, max-age=604800"
 _DEFAULT_ALLOWED_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
@@ -210,11 +214,12 @@ class Handler(BaseHTTPRequestHandler):
             if page is None:
                 return self._error(HTTPStatus.NOT_FOUND, "the viewer page is missing")
             return self._send(HTTPStatus.OK, page, "text/html; charset=utf-8", "no-store")
-        if match := FONT.match(path):
-            font = self._font(match[1])
-            if font is None:
+        if match := STATIC.match(path):
+            data = self._static(match[1])
+            if data is None:
                 return self._error(HTTPStatus.NOT_FOUND, "not found")
-            return self._send(HTTPStatus.OK, font, "font/woff2", FONT_CACHE)
+            kind = STATIC_TYPES[match[1][match[1].rindex("."):]]
+            return self._send(HTTPStatus.OK, data, kind, FONT_CACHE if kind != STATIC_TYPES[".webmanifest"] else "no-cache")
         if path == "/api/games":
             return self._json(HTTPStatus.OK, {"games": jobs.summaries(),  # UX-4: can it follow?
                                               "commentary": self.server.commentary_available(),
@@ -433,9 +438,9 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             return None
 
-    def _font(self, name: str) -> bytes | None:
+    def _static(self, rel: str) -> bytes | None:
         try:
-            return (self.server.viewer / "fonts" / name).read_bytes()
+            return (self.server.viewer / rel).read_bytes()
         except OSError:
             return None
 

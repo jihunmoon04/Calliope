@@ -75,6 +75,14 @@ def test_the_viewer_fonts_are_served(api) -> None:
     assert status == 200 and headers["Content-Type"] == "font/woff2"
     assert body == (VIEWER / "fonts" / "PretendardVariable.subset.woff2").read_bytes()
     assert body[:4] == b"wOF2"
+    status, headers, body = call(port, "GET", "/manifest.webmanifest")  # UI-5: the installable app
+    assert status == 200 and headers["Content-Type"] == "application/manifest+json"
+    manifest = json.loads(body)
+    assert manifest["display"] == "standalone" and manifest["start_url"] == "./"
+    for icon in manifest["icons"]:
+        status, headers, png = call(port, "GET", "/" + icon["src"])
+        assert status == 200 and headers["Content-Type"] == "image/png" and png[:4] == b"\x89PNG"
+    assert call(port, "GET", "/icons/calliope.ico")[0] == 200
 
 
 @pytest.mark.parametrize(
@@ -89,6 +97,9 @@ def test_the_viewer_fonts_are_served(api) -> None:
         ("/fonts/../index.html", "GET"),
         ("/fonts/missing.woff2", "GET"),
         ("/fonts/sub/PretendardVariable.subset.woff2", "GET"),
+        ("/icons/../index.html", "GET"),
+        ("/icons/icon-512.svg", "GET"),
+        ("/manifest.json", "GET"),
         ("/../README.md", "GET"),
         ("/api/other", "POST"),
     ],
