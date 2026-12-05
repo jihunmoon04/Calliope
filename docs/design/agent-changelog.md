@@ -1962,3 +1962,43 @@ out as on `main`: the digest golden and `test_calibrate_curve.py` (`zstd`).
   default goes to the Claude API while `DEFAULT_MODEL` stays OpenRouter's).
 - Score row: none new. The rows `rev23-guide6-claude-1` and `rev23-guide6-claude-2` were made with this
   exact configuration (rev. 23, `claude-haiku-5-5`), so the new default reproduces them.
+
+## 2026-12-05 — The web app's product look (branch `agent/ui`)
+
+**Why.** The owner wants the app to look like a finished product for the semester's demo
+(2026-12-05): a premium dark look, a full redesign of the home, progress and result screens, and
+fonts kept in the repository so an offline demo looks the same.
+
+**What (UI-1).**
+- **Look.** Dark by default, gold as the one accent, a light set behind the header's sun / moon
+  button (the old 「테마: 자동」 cycle is gone; a stored `light` is kept). Design tokens on `:root`;
+  panels with soft gradients and shadows; grades and labels as tinted pills.
+- **Type.** Pretendard Variable (subset to Latin and KS X 1001 Hangul, 465 KB), Cormorant Garamond
+  600 for the wordmark and move titles, Noto Serif KR SemiBold subset to the headline's glyphs
+  (7 KB). All OFL; files and licences in `viewer/fonts/`. `word-break: keep-all` for Korean.
+- **Pieces.** The "celtic" set (Maurizio Monge, MIT) instead of Unicode glyphs, inlined once as
+  symbols; `boardSvg` draws `<use href="#pc-wK">`.
+- **Screens.**
+  - Header: monogram, wordmark and tagline; icon buttons.
+  - Home: a hero line, the start card (Chess.com / Lichess import first, then PGN), the AI toggle
+    as a switch, three feature cards, the earlier games with a state dot.
+  - Progress: a centred card with a gold bar.
+  - Result: players with a king avatar and error pills; segmented icon controls; an evaluation
+    graph with a head line; key moments as compact chips with a gold dot for AI commentary; the
+    move's title in serif with the played / best evaluation as chips; the AI commentary as a card
+    with numbered sentences; the move list with a gold current move and dots for AI / memo.
+  - Phone: the same one column; the header keeps icon buttons only (checked at a true 390 px
+    width).
+- **Server.** `tools.serve` serves `GET /fonts/<name>.woff2` from `viewer/fonts/` only
+  (`calliope.server.web.FONT`); every other path stays 404.
+- A styled `.button` no longer shows when `hidden` (`[hidden] { display: none !important; }`): the
+  home page showed 「새 분석」.
+
+**Tests.** `tests/server/test_web.py` (the font route; `/fonts/README.md`, `/fonts/../index.html`, a
+missing font and a sub-path are 404); `tests/viewer/check.js` counts the sprite's pieces. In WSL,
+`tests/viewer`, `tests/server/test_web.py`, `tests/server/test_serve_commentary.py`,
+`tests/test_package_boundaries.py`: 105 passed, 1 skipped; `tests/tools` and the app / MCP / serve
+tests of `tests/agent`: 43 passed, 1 skipped. Screens checked by headless Chrome at 1440 px (dark
+and light) and 390 px.
+
+**No score row.** No harness, tool, guide or model change: the commentary is the same.

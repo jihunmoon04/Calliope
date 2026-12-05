@@ -36,6 +36,6 @@ for (const doc of cases.documents) {
     }
   }
   const svg = V.boardSvg(positions[positions.length - 1], { flipped: true, rings: ["e4"], arrows: [["e2", "e4"]] });
-  out.svgPieces += (svg.match(/︎<\/text>/g) || []).length;
+  out.svgPieces += (svg.match(/<use class="pc" href="#pc-[wb][KQRBNP]"/g) || []).length;  // UI-1: the celtic set
 }
 console.log(JSON.stringify(out));
