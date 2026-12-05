@@ -50,6 +50,7 @@ VERSIONS = {
     20: ("harness_v8", "harness_judge_v3", None),  # rev. 20, atomic codes & lightweight submit
     21: ("harness_v8", "harness_judge_v3", None),  # rev. 20 with harness_guide_v5 (change log)
     22: ("harness_v8", "harness_judge_v3", None),  # rev. 21, faster: concurrent facts (change log)
+    23: ("harness_v8", "harness_judge_v3", None),  # rev. 22, guide v6 and no tier-2 overview
 }
 # AF-D §4.4: the frame check (code); v2 holds a change written with "물질 차이"/"물질은" too;
 # v3 reads the cited line's ledger, crossovers, "no change" and ledger terms
@@ -59,52 +60,59 @@ FRAMES = {8: "harness_frames_v1", 9: "harness_frames_v1", 10: "harness_frames_v2
           13: "harness_frames_v4", 14: "harness_frames_v4", 15: "harness_frames_v4",
           16: "harness_frames_v5", 17: "harness_frames_v5", 18: "harness_frames_v6",
           19: "harness_frames_v6", 20: "harness_frames_v7",
-          21: "harness_frames_v7", 22: "harness_frames_v7"}  # fmt: skip
+          21: "harness_frames_v7", 22: "harness_frames_v7",
+          23: "harness_frames_v7"}  # fmt: skip
 # TB-D B1: the revisions with a conversation per moment and the guard
-PER_MOMENT = (9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22)
+PER_MOMENT = (9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23)
 # TB-D B2: the tools a rev. 9 harness serves, and its system message
 HARNESS_TOOLS = ("ply", "judge_move", "detail", "facts", "explore", "compare_lines", "squares",
                  "game_overview", "submit_commentary", "definitions")  # fmt: skip
-TIERED = (12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22)  # WG-D: the revisions that comment the whole game in three tiers
+TIERED = (12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23)  # WG-D: the revisions that comment the whole game in three tiers
 TIER1_GUIDE = "harness_tier1_v1"  # WG-D §2.1: tier 1's system message (rev. 12)
 TIER1_GUIDES = {12: TIER1_GUIDE, 13: "harness_tier1_v2", 14: "harness_tier1_v2",
                 15: "harness_tier1_v3", 16: "harness_tier1_v3", 17: "harness_tier1_v3",
                 18: "harness_tier1_v4", 19: "harness_tier1_v4", 20: "harness_tier1_v5",
-                21: "harness_tier1_v5", 22: "harness_tier1_v5"}  # v2: no handle in a sentence's text; v3: what a number cites  # fmt: skip
+                21: "harness_tier1_v5", 22: "harness_tier1_v5",
+                23: "harness_tier1_v5"}  # v2: no handle in a sentence's text; v3: what a number cites  # fmt: skip
 # rev. 13 (the change log, "tier 1 cheaper"): handles written into a tier-1 sentence's text are
 # taken out before the call is sent, and a batch ends once every ply of it is accepted
-LEAN_TIER1 = (13, 14, 15, 16, 17, 18, 19, 20, 21, 22)
+LEAN_TIER1 = (13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23)
 # rev. 14: a tier-1 cite written by its short name ("j7" for "j7.<24 hex>") is the handle of that
 # name in its ply's digest, when the digest has exactly one
-SHORT_HANDLES = (14, 15, 16, 17, 18, 19, 20, 21, 22)
+SHORT_HANDLES = (14, 15, 16, 17, 18, 19, 20, 21, 22, 23)
 # rev. 15: a tier-1 sentence that writes a score or a rank ("1순위") its ply's digest gives under a
 # handle the sentence does not cite has that handle added to its `cites`
-COMPLETE_CITES = (15, 16, 17, 18, 19, 20, 21, 22)
+COMPLETE_CITES = (15, 16, 17, 18, 19, 20, 21, 22, 23)
 # rev. 16 (RV-1, docs/design/review-2026-11-11.md): tier 1's story holds every accepted ply (P5-2),
 # tier 1 refuses tools it does not offer (P5-5), its rewrites read normalized arguments (P5-9) and
 # keep a bracketed square (P5-10), and tier 0 needs the line to start at the commented ply or the
 # next (P5-4); the frame check is v5 (P5-1, P5-6, P5-7, P5-8)
-REVIEWED = (16, 17, 18, 19, 20, 21, 22)
+REVIEWED = (16, 17, 18, 19, 20, 21, 22, 23)
 # rev. 17 (the eight-game survey): tier 2's submissions get tier 1's rewrites. A missing `agent`
 # is the commentator; a short cite is resolved from the handles the moment's answers wrote; a
 # comparison (`k`) or fact (`f`) handle cited alone is dropped; handles named in a sentence's text
 # are taken out; a score or rank a `ply` answer gives is cited by its handle
-TIER2_LEAN = (17, 18, 19, 20, 21, 22)
+TIER2_LEAN = (17, 18, 19, 20, 21, 22, 23)
 # rev. 19 (rev19-wrong-sentence-causes.md): a tier-2 moment is written in a conversation of its own
 # that holds the facts answer and the checked claims as code writes them, not the tool answers;
 # the writer has `WRITER_TOOLS` only. The server allows a material proposition's standings (S3)
-WRITER = (19, 20, 21, 22)
+WRITER = (19, 20, 21, 22, 23)
 WRITER_TOOLS = ("detail", "submit_commentary")
-STANDING_NUMBERS = (19, 20, 21, 22)
+STANDING_NUMBERS = (19, 20, 21, 22, 23)
 # rev. 20: code-only citation handles (atomic `b`/`m`) and minimal `submit_commentary` schema
-CODES_ONLY = (20, 21, 22)
+CODES_ONLY = (20, 21, 22, 23)
 # rev. 22 (change log 2026-12-05): the same commentary, sooner. Tier 2's moments gather and check
 # their facts concurrently (at most `CONCURRENT_MOMENTS` at once), without the story; their writers
 # then run one at a time in the moments' order, each told the moments written before it. A tier-2
 # writer ends once its submission is accepted (no closing answer), and tier 1's `ply` digests are
 # fetched while tier 2 runs
-CONCURRENT = (22,)
+CONCURRENT = (22, 23)
 CONCURRENT_MOMENTS = 3
+# rev. 23 (change log 2026-12-05): `harness_guide_v6` names `facts`' families (v5 listed the kinds
+# of its citable items, and 4 of rev. 22's 14 `facts` calls asked for "exposed" or "pawn"), and
+# tier 2 is not offered `game_overview` (the moment's `ply` and lines are what it needs; one call
+# in rev. 22's runs waited 69.7 s for the game's summaries)
+NO_OVERVIEW = (23,)
 TIER2_DROPPED = ("k", "f")  # handles the server refuses as a citation by themselves
 TIER1_TOOLS = ("detail", "submit_commentary")  # WG-D §2: no explore, facts or ply
 TIER1_FIRST = 60_000  # WG-D §2: a batch's first message, counted tokens at most
@@ -116,7 +124,7 @@ HARNESS_GUIDE = "harness_guide_v1"  # TB-D B2: v2 (9,019 tokens) had twice v1's 
 # rev. 21 (change log 2026-12-04): v5 is v4 with guide v9's additions — citing per sentence, a
 # refusal met by citing first, the opening without uncited moves — and S3's ranks, counts, mates
 GUIDES = {18: "harness_guide_v3", 19: "harness_guide_v3", 20: "harness_guide_v4",
-          21: "harness_guide_v5", 22: "harness_guide_v5"}
+          21: "harness_guide_v5", 22: "harness_guide_v5", 23: "harness_guide_v6"}
 
 
 def guide_of(rev: int, given: str | None = None) -> str:
@@ -2120,6 +2128,8 @@ async def harness_loop_v9(session, model, messages, tools, spec, log, totals, pl
 
     rev = revision_of(spec)
     texts = ALL_MESSAGES[rev]
+    if rev in NO_OVERVIEW:  # rev. 23: tier 2 is not offered the whole game's overview
+        tools = [t for t in tools if t["function"]["name"] != "game_overview"]
     if rev in CONCURRENT:  # rev. 22: the moments' turns and harness calls kept in order (turns.py)
         session = Ordered(session, TurnLock())
     gate = Gate(session, Game(spec.pgn), log, spec.game_id)

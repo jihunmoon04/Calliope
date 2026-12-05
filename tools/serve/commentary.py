@@ -24,7 +24,7 @@ from calliope.server.web import CommentaryUnavailable
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_COST_LIMIT = 1.0
-DEFAULT_HARNESS_REVISION = 22  # change log 2026-12-05: rev. 22, the same commentary sooner
+DEFAULT_HARNESS_REVISION = 23  # change log 2026-12-05: rev. 23, guide v6, no tier-2 overview
 DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5"
 DEFAULT_OPENROUTER_MODEL = "anthropic/claude-haiku-5.5"
 MOMENT_PRIORITY = {
@@ -518,7 +518,7 @@ async def _overview_all(session, game_id: str, total_plies: int) -> tuple[list[d
 
 def _mcp_params(pgn: str, data: Path, stockfish: str, harness_revision: int,
                 expected_env: dict | None):  # fmt: skip
-    """The `tools.mcp` process a commentary job (or its warm-up) talks to."""
+    """The `tools.mcp` process a commentary job talks to."""
 
     import sys
 
@@ -555,31 +555,26 @@ def _mcp_params(pgn: str, data: Path, stockfish: str, harness_revision: int,
     return StdioServerParameters(command=sys.executable, cwd=str(REPO), env=env, args=mcp_args)
 
 
-async def warm_overview(pgn: str, data_dir: Path, stockfish_path: str, config: CommentaryConfig,
-                        expected_env: dict | None = None) -> int:  # fmt: skip
-    """After a game's analysis: open it in a `tools.mcp` process and ask its whole overview once,
-    so every ply's summary is written beside the ply cache (`<key>.summary`) and the game's first
-    commentary job reads them instead of replaying the game (about 50 s for 86 plies). The plies
-    summarized; nothing is charged."""
+def summary_writer(cache) -> Callable[..., None]:
+    """The analysis job's `on_loaded` (change log 2026-12-05): each ply's summary written beside
+    its pair from the pair in memory (`calliope.agent.session.write_ply_summary`), so a commentary
+    job's first `game_overview` reads every summary instead of replaying the game (74 s for 107
+    plies). A write that fails is logged once and costs only that replay."""
 
-    from mcp import ClientSession
-    from mcp.client.stdio import stdio_client
+    from calliope.agent.session import write_ply_summary
 
-    params = _mcp_params(pgn, data_dir.expanduser().resolve(),
-                         resolve_stockfish_path(stockfish_path), config.harness_revision,
-                         expected_env)  # fmt: skip
-    with tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as errlog:
-        async with (
-            stdio_client(params, errlog=errlog) as (read, write),
-            ClientSession(read, write) as session,
-        ):
-            await session.initialize()
-            opened = await session.call_tool("open_game", {"pgn": pgn})
-            if _is_tool_error(opened):
-                raise RuntimeError(_tool_text(opened) or "open_game failed")
-            data = json.loads(_tool_text(opened))
-            lines, _ = await _overview_all(session, data["game"], len(data.get("moves") or []))
-            return sum(1 for line in lines if line.get("analysed") is not False)
+    failed: list[str] = []
+
+    def write(parsed, ply, key, loaded, identity, profile) -> None:
+        try:
+            write_ply_summary(cache, parsed, ply, key, loaded, identity, profile)
+        except OSError as error:
+            if not failed:
+                failed.append(str(error))
+                log.warning("a ply's summary cannot be written (%s); later ones are not reported",
+                            error)  # fmt: skip
+
+    return write
 
 
 async def run_commentary(
@@ -888,9 +883,6 @@ class CommentaryJob:
 Runner = Callable[..., dict]
 
 
-WARM_WAIT = 300.0  # seconds a job waits for its game's warm-up (`CommentaryJobs.warm`)
-
-
 class CommentaryJobs:
     """In-memory single-worker queue for local AI commentary generation."""
 
@@ -913,40 +905,6 @@ class CommentaryJobs:
         self.queue: list[str] = []
         self._thread: threading.Thread | None = None
         self._stopping = False
-        self.warming: dict[str, threading.Event] = {}  # a game's summaries being written
-        self.warmer = warm_overview
-
-    def warm(self, jid: str, pgn: str, *, expected_env: dict | None = None) -> bool:
-        """After a game's analysis, write its summaries in the background (`warm_overview`), unless
-        a commentary of it is already queued or running, which writes them itself. A job of the game
-        started meanwhile waits for it (`WARM_WAIT`). Whether a warm-up started."""
-
-        if not self.config.enabled:
-            return False
-        with self.lock:
-            job = self.jobs.get(jid)
-            if (job is not None and job.state in ("queued", "running")) or jid in self.warming:
-                return False
-            done = self.warming[jid] = threading.Event()
-
-        def work() -> None:
-            import anyio
-
-            started = time.monotonic()
-            try:
-                plies = anyio.run(self.warmer, pgn, self.data, self.stockfish_path, self.config,
-                                  expected_env)  # fmt: skip
-                log.info("summaries of %s written: %s plies in %.1f s", jid, plies,
-                         time.monotonic() - started)  # fmt: skip
-            except Exception as error:  # noqa: BLE001 - the job replays as before
-                log.warning("the summaries of %s were not written ahead: %s", jid, error)
-            finally:
-                with self.lock:
-                    self.warming.pop(jid, None)
-                done.set()
-
-        threading.Thread(target=work, name=f"calliope-warm-{jid[:8]}", daemon=True).start()
-        return True
 
     def capabilities(self) -> dict:
         return {
@@ -1076,10 +1034,6 @@ class CommentaryJobs:
                 job.expected_env,
             )
 
-        with self.lock:
-            warming = self.warming.get(job.id)
-        if warming is not None:  # its summaries are being written: wait rather than replay twice
-            warming.wait(WARM_WAIT)
         last_saved_tier0 = self._load_tier0(job.id)
 
         def on_update(snap: dict) -> None:

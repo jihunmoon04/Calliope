@@ -190,6 +190,34 @@ def summary_stamp() -> str | None:
     return f"{SUMMARY_FORMAT}:{digest.hexdigest()}"
 
 
+def ply_record(parsed: ParsedGame, ply: int, loaded, identity, profile: EngineProfile,
+               analysis: bool = True) -> dict:  # fmt: skip
+    """One ply's record of the game document, from its loaded pair."""
+
+    document = game_result(parsed.game, EngineRun(identity, profile),
+                           [PlyInput(ply, loaded.analysis, loaded.rendered, loaded.bundle)],
+                           analysis=analysis)  # fmt: skip
+    return document["plies"][0]
+
+
+def write_ply_summary(cache: PlyCache, parsed: ParsedGame, ply: int, key: str, loaded, identity,
+                      profile: EngineProfile) -> dict | None:  # fmt: skip
+    """The ply's summary made from a pair already in memory, as a replay makes it
+    (`Session._replay_summary`), persisted beside the pair (A1) unless the file already holds it.
+    The web app's analysis job calls it for every ply (`analyse_game`'s `on_loaded`), so a
+    commentary job's first `game_overview` reads every summary instead of replaying the game.
+    None when the source cannot be stamped (nothing is written); an `OSError` is the caller's."""
+
+    stamp = summary_stamp()
+    if stamp is None:
+        return None
+    summary = _ply_summary(ply_record(parsed, ply, loaded, identity, profile, analysis=False))
+    digests = tuple(summary["bundle"])
+    if cache.stored_summary(key, stamp, digests) != summary:
+        cache.store_summary(key, stamp, digests, summary)
+    return summary
+
+
 class AgentError(ValueError):
     """A request the session cannot answer (a tool error with this message)."""
 
@@ -825,13 +853,9 @@ class Session:
 
     def _record(self, parsed: ParsedGame, ply: int, loaded, analysis: bool = True,
                 identity=None) -> dict:  # fmt: skip
-        document = game_result(
-            parsed.game,
-            EngineRun(identity if identity is not None else self._identity(), self.profile),
-            [PlyInput(ply, loaded.analysis, loaded.rendered, loaded.bundle)],
-            analysis=analysis,
-        )
-        return document["plies"][0]
+        return ply_record(parsed, ply, loaded,
+                          identity if identity is not None else self._identity(), self.profile,
+                          analysis=analysis)  # fmt: skip
 
     # -- the jobs' per-ply path (AG6-D §4) ---------------------------------------------------
 

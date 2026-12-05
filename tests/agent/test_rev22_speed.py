@@ -203,7 +203,7 @@ def test_rev22_is_rev21_otherwise() -> None:
                   harness.COMPLETE_CITES, harness.REVIEWED, harness.TIER2_LEAN, harness.WRITER,
                   harness.STANDING_NUMBERS, harness.CODES_ONLY):  # fmt: skip
         assert 21 in group and 22 in group
-    assert harness.CONCURRENT == (22,)
+    assert 21 not in harness.CONCURRENT and 22 in harness.CONCURRENT
 
 
 def test_the_turn_lock_is_reentrant_and_orders_calls() -> None:
@@ -259,3 +259,55 @@ def test_progress_follows_concurrent_moments_and_the_writer() -> None:
     progress.record_submit({"ply": 4, "sentences": []}, json.dumps({"accepted": True}),
                            harness.Game(GAME))  # fmt: skip
     assert 4 in progress.accepted_plies
+
+
+def test_rev23_is_rev22_with_guide_v6_and_no_tier2_overview(tmp_path, monkeypatch) -> None:
+    """Change log 2026-12-05: guide v6 names `facts`' families; tier 2 is not offered
+    `game_overview`. Everything else is rev. 22's."""
+
+    for table in (harness.VERSIONS, harness.FRAMES, harness.TIER1_GUIDES):
+        assert table[23] == table[22]
+    for group in (harness.PER_MOMENT, harness.TIERED, harness.LEAN_TIER1, harness.SHORT_HANDLES,
+                  harness.COMPLETE_CITES, harness.REVIEWED, harness.TIER2_LEAN, harness.WRITER,
+                  harness.STANDING_NUMBERS, harness.CODES_ONLY, harness.CONCURRENT):  # fmt: skip
+        assert 22 in group and 23 in group
+    assert harness.NO_OVERVIEW == (23,)
+    assert harness.guide_of(23) == "harness_guide_v6" and harness.guide_of(22) == "harness_guide_v5"
+    v5 = (harness.PROMPTS / "harness_guide_v5.md").read_text(encoding="utf-8").splitlines()
+    v6 = (harness.PROMPTS / "harness_guide_v6.md").read_text(encoding="utf-8").splitlines()
+    changed = [(a, b) for a, b in zip(v5, v6, strict=True) if a != b]
+    assert len(changed) == 2  # the title and the `facts` line
+    facts = changed[1][1]
+    for family in ("status", "pieces", "exchange", "pawns", "patterns"):
+        assert f"`{family}`" in facts
+    assert "family 이름이 아닙니다" in facts
+
+    offered: list[list[str]] = []
+    agent = _Agent()
+    complete = agent.complete
+
+    def recording(messages, tools, tool_choice=None):
+        offered.append([t["function"]["name"] for t in tools])
+        return complete(messages, tools, tool_choice)
+
+    agent.complete = recording
+    monkeypatch.setattr(frames, "check", lambda args, records, version=None: {
+        "held": [], "uncheckable": [], "ambiguous": [], "search_numbers": 0, "version": version})  # fmt: skip
+    for revision in (22, 23):
+        offered.clear()
+        spec = rx_run.RunSpec(arm="H", set_name="validation", game="g", pgn=GAME,
+                              moments=[p for p, _ in MOMENTS], base=tmp_path, records=tmp_path,
+                              work=tmp_path, game_id="g", harness_revision=revision)  # fmt: skip
+        log = rx_run.AgentLog(tmp_path / f"O{revision}" / "agent.jsonl", f"O{revision}")
+        totals = {"turns": 0, "tool_calls": 0, "input_tokens": 0, "output_tokens": 0, "cost": 0.0}
+        tools = [{"type": "function", "function": {"name": n, "parameters": {"properties": {}}}}
+                 for n in ("ply", "game_overview", "detail", "submit_commentary")]  # fmt: skip
+        reason = anyio.run(harness.harness_loop, _Server(), agent,
+                           [{"role": "system", "content": "SYSTEM"},
+                            {"role": "user", "content": "T"}],
+                           tools, spec, log, totals, rx_run._loop, _Judge(), MOMENTS)  # fmt: skip
+        log.close()
+        assert reason == "done"
+        facts_offers = [names for names in offered if "ply" in names]
+        assert facts_offers
+        assert all(("game_overview" in names) is (revision == 22) for names in facts_offers)

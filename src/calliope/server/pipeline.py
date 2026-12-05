@@ -440,11 +440,15 @@ def analyse_game(
     store: EngineResultStore | None = None,
     memo: PositionRecords | None = None,
     prefetch: Prefetch | None = None,
+    on_loaded: Callable[..., None] | None = None,
 ) -> dict:
     """The game's `calliope_result_v1` document over `plies` (AS-D §3). `engine` is the engine
     fingerprint the job was posted for (AS1 review B1); without it, the slot's engine now.
     `store` and `memo` as `analyse_ply`'s; with `prefetch` (and a `store`), the plies whose files
-    the cache does not hold have their played positions surveyed ahead (PF-D §4.2)."""
+    the cache does not hold have their played positions surveyed ahead (PF-D §4.2). `on_loaded`
+    is called with `(parsed, ply, key, loaded, identity, profile)` once a ply's pair is read or
+    written, while it is still in memory (change log 2026-12-05: `tools/serve` writes the ply's
+    summary for the AI commentary there); what it raises is its own, the analysis goes on."""
 
     profile = profile if profile is not None else EngineProfile()
     port = slot.port
@@ -481,6 +485,11 @@ def analyse_game(
                         f"the stored analysis of ply {ply} failed its check: {error}"
                     ) from error
             inputs.append(PlyInput(ply, loaded.analysis, loaded.rendered, loaded.bundle))
+            if on_loaded is not None:
+                try:
+                    on_loaded(parsed, ply, key, loaded, identity, profile)
+                except Exception:
+                    logging.getLogger(__name__).exception("the follow-up of ply %d failed", ply)
             if on_ply is not None:
                 seconds = 0.0 if cached else time.monotonic() - started
                 on_ply(PlyProgress(ply, parsed.sans[ply - 1], cached, seconds))
