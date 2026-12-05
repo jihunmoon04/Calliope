@@ -27,3 +27,17 @@ def test_the_model_goes_with_the_request_and_shows_on_the_card() -> None:
     ]
     assert out["labels"] == ["Haiku 5.5", "Sonnet 5.5", "Haiku 5.5", "openai/gpt-5", ""]
     assert out["tag"] is True
+
+
+def test_inferences_come_first_and_facts_fold() -> None:
+    """Rev. 24: a record whose sourced sentences say fact or inference shows its inferences and
+    interpretations first, each keeping its number, and folds the facts; a record of facts only
+    shows them; an older record is drawn as before."""
+
+    run = subprocess.run([NODE, str(ROOT / "tests/viewer/check_models.js"), str(ROOT / "viewer/index.html")],
+                         capture_output=True, text=True, encoding="utf-8", check=False)  # fmt: skip
+    assert run.returncode == 0, run.stderr
+    out = json.loads(run.stdout)
+    assert out["marked"] == {"order": ["I1", "H1", "F1", "F2"], "folded": True, "numbered": True, "inference": True}
+    assert out["allFacts"] == {"order": ["F1"], "folded": False}
+    assert out["older"] == {"order": ["A", "B"], "plain": True}

@@ -2160,3 +2160,38 @@ the shortcut files and the icon); `tests/server/test_web.py` (the manifest and i
 other icon and manifest paths are 404). Edge was found by the Windows `.venv` on the owner's machine;
 the shortcut script was parse-checked but not run (it writes to the Desktop and Start menu).
 
+## 2026-12-05 — Harness rev. 24: sentences marked as facts or inferences (branch `agent/rev24`)
+
+**Why.** The owner wants the commentary to lead with its deciding reasoning and fold the plain facts
+(2026-12-05). The sentences' classes could not say which is which. A causal sentence ("○ 때문에 △를
+잃는다") is `sourced` by the guide's rule, like a bare fact. On the demo game 71 of Haiku's 78
+sentences and 59 of Sonnet's 64 were `sourced`. The tier-2 messages ask for the deciding cause
+first ("결정적 원인을 먼저 쓰고"), but tier 1 — 21 of a game's 24 commented moves — has no such
+instruction.
+
+**What.**
+- **Sentence kind.** A sourced sentence may carry `kind`:
+  - `fact`: what one source states — the board, a score, a line, a rank, a capture.
+  - `inference`: cited facts tied into a why or a because.
+  - The server checks the value (S1), keeps it on sourced sentences and drops it on an
+    interpretation (`calliope.agent.sentences.SENTENCE_KINDS`, the submit schema, the stored
+    record).
+  - It is not a check of the reasoning. The existing checks of numbers and sources are unchanged.
+- **Harness rev. 24.** Rev. 23 with:
+  - `harness_guide_v7`: the kinds, with examples, and "the deciding inference first".
+  - `harness_tier1_v6`: each move's first sentence is the inference that decides it.
+  - `harness_v9`: the writer and submit steps ask for the deciding cause as an inference; the
+    submit format and the tier-1 task name `kind`.
+  - `kind` in the codes-only submit schema (`KINDS = (24,)`).
+  - The default stays rev. 23 until rev. 24 is measured.
+- **Viewer.** A commentary whose sentences carry kinds shows its inferences and interpretations
+  first, then the facts folded under 「근거 사실 N개」. Each sentence keeps its number. A record of
+  facts only shows them; an older record is drawn as before. An inference is not dimmed as a
+  restatement of the verdict.
+
+**Tests.** `tests/agent/test_rev22_speed.py` (rev. 24's tables, prompts and schemas),
+`tests/agent/test_commentary.py` (S1 on a kind, the kind kept on sourced sentences only),
+`tests/viewer/test_viewer_models.py` (the order and the fold).
+
+**Score rows.** Pending: rev. 24 and rev. 23 controls on the development games.
+

@@ -89,6 +89,9 @@ SENTENCE_SCHEMA = {
     "properties": {
         "text": {"type": "string"},
         "class": {"type": "string", "enum": ["sourced", "interpretation"]},
+        "kind": {"type": "string", "enum": ["fact", "inference"],
+                 "description": "a sourced sentence: a fact one source states, or an inference "
+                                "that ties cited facts together"},
         "cites": {"type": "array", "items": {"type": "string"},
                   "description": "handles this game served or proposition ids"},  # fmt: skip
         "states": {"type": "array", "items": {"type": "string"}},

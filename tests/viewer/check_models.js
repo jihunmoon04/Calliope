@@ -24,6 +24,17 @@ async function main() {
   await client.post("1. e4 *", "", false, "claude-sonnet-5-5");
   const labels = ["claude-haiku-5-5", "claude-sonnet-5-5", "anthropic/claude-haiku-5.5", "openai/gpt-5", ""].map(V.modelLabel);
   const card = V.commentaryHtml({ sentences: [], propositions: [], agent: { name: "c", model: "claude-sonnet-5-5" } }, 0);
-  console.log(JSON.stringify({ sent, labels, tag: card.includes('<span class="tag model" title="claude-sonnet-5-5">Sonnet 5.5</span>') }));
+  // rev. 24: inferences and interpretations first, the facts folded; an older record as it was
+  const sen = (text, cls, kind) => Object.assign({ text, class: cls, cites: [] }, kind ? { kind } : {});
+  const marked = V.commentaryHtml({ propositions: [], agent: { name: "c" }, sentences: [
+    sen("F1", "sourced", "fact"), sen("I1", "sourced", "inference"), sen("F2", "sourced", "fact"), sen("H1", "interpretation")] }, 0);
+  const allFacts = V.commentaryHtml({ propositions: [], agent: { name: "c" }, sentences: [sen("F1", "sourced", "fact")] }, 0);
+  const older = V.commentaryHtml({ propositions: [], agent: { name: "c" }, sentences: [sen("A", "sourced"), sen("B", "interpretation")] }, 0);
+  const order = (html) => [...html.matchAll(/<span class="t">([^<]*)<\/span>/g)].map((m) => m[1]);
+  console.log(JSON.stringify({ sent, labels, tag: card.includes('<span class="tag model" title="claude-sonnet-5-5">Sonnet 5.5</span>'),
+    marked: { order: order(marked), folded: marked.includes("근거 사실 2개"), numbered: marked.includes('style="counter-set: sent 1"'),
+              inference: marked.includes('<li class="sent sourced inference"') },
+    allFacts: { order: order(allFacts), folded: allFacts.includes("근거 사실") },
+    older: { order: order(older), plain: older.includes('<li class="sent sourced"><span class="t">A</span>') && !older.includes("counter-set") } }));
 }
 main().catch((e) => { console.error(e); process.exit(1); });

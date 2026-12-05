@@ -271,7 +271,7 @@ def test_rev23_is_rev22_with_guide_v6_and_no_tier2_overview(tmp_path, monkeypatc
                   harness.COMPLETE_CITES, harness.REVIEWED, harness.TIER2_LEAN, harness.WRITER,
                   harness.STANDING_NUMBERS, harness.CODES_ONLY, harness.CONCURRENT):  # fmt: skip
         assert 22 in group and 23 in group
-    assert harness.NO_OVERVIEW == (23,)
+    assert 23 in harness.NO_OVERVIEW and 22 not in harness.NO_OVERVIEW
     assert harness.guide_of(23) == "harness_guide_v6" and harness.guide_of(22) == "harness_guide_v5"
     v5 = (harness.PROMPTS / "harness_guide_v5.md").read_text(encoding="utf-8").splitlines()
     v6 = (harness.PROMPTS / "harness_guide_v6.md").read_text(encoding="utf-8").splitlines()
@@ -311,3 +311,29 @@ def test_rev23_is_rev22_with_guide_v6_and_no_tier2_overview(tmp_path, monkeypatc
         facts_offers = [names for names in offered if "ply" in names]
         assert facts_offers
         assert all(("game_overview" in names) is (revision == 22) for names in facts_offers)
+
+
+def test_rev24_is_rev23_with_sentences_marked_fact_or_inference() -> None:
+    """Change log 2026-12-05: rev. 24 asks each sourced sentence for `kind` — a fact one source
+    states, or an inference tying cited facts together — and the deciding inference first."""
+
+    for group in (harness.PER_MOMENT, harness.TIERED, harness.LEAN_TIER1, harness.SHORT_HANDLES,
+                  harness.COMPLETE_CITES, harness.REVIEWED, harness.TIER2_LEAN, harness.WRITER,
+                  harness.STANDING_NUMBERS, harness.CODES_ONLY, harness.CONCURRENT, harness.NO_OVERVIEW):  # fmt: skip
+        assert 23 in group and 24 in group
+    assert harness.FRAMES[24] == harness.FRAMES[23] and harness.KINDS == (24,)
+    assert harness.VERSIONS[24] == ("harness_v9", "harness_judge_v3", None)
+    assert harness.guide_of(24) == "harness_guide_v7" and harness.TIER1_GUIDES[24] == "harness_tier1_v6"
+    texts = harness.ALL_MESSAGES[24]
+    for key in ("write", "submit"):
+        assert "추론(`inference`)" in texts[key]
+    assert '"kind": "fact" | "inference"' in texts["write"] and '"kind": "fact"|"inference"' in texts["tier1_task"]
+    for name in ("harness_guide_v7", "harness_tier1_v6"):
+        guide = (harness.PROMPTS / f"{name}.md").read_text(encoding="utf-8")
+        assert '`kind: "fact"`' in guide and '`kind: "inference"`' in guide
+
+    tools = [{"type": "function", "function": {"name": "submit_commentary", "parameters": {}}}]
+    for tier in (1, 2):
+        marked = json.dumps(harness._codes_only_tools(tools, tier=tier, kinds=True))
+        plain = json.dumps(harness._codes_only_tools(tools, tier=tier))
+        assert '"kind"' in marked and '"inference"' in marked and '"kind"' not in plain

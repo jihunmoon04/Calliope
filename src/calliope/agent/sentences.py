@@ -18,6 +18,9 @@ import chess
 MAX_SENTENCES = 12
 MAX_LENGTH = 300
 CLASSES = ("sourced", "interpretation")
+# rev. 24 (change log 2026-12-05): a sourced sentence may say what it is — a fact one source states,
+# or an inference that ties cited facts together. Kept on the record for the viewer; not a check.
+SENTENCE_KINDS = ("fact", "inference")
 
 _RUN = re.compile(r"[A-Za-z0-9.+\-−#=]+")
 _NUMBER = re.compile(r"\d+\.+")  # a move number: one or three dots read, other counts refused
@@ -387,6 +390,8 @@ def check_sentences(language: str, sentences, allowed: dict[str, Allowed],
             problems.append(where | {"rule": "S1", "problem": f"1 to {MAX_LENGTH} characters"})
         if sentence.get("class") not in CLASSES:
             problems.append(where | {"rule": "S1", "problem": f"the class is one of {CLASSES}"})
+        if "kind" in sentence and sentence["kind"] not in SENTENCE_KINDS:
+            problems.append(where | {"rule": "S1", "problem": f"the kind is one of {SENTENCE_KINDS}"})
         cites = sentence.get("cites")
         if not isinstance(cites, list) or not cites:
             problems.append(where | {"rule": "S2", "problem": "a sentence cites a proposition"})
