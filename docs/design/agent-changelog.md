@@ -1945,3 +1945,20 @@ commentary 357 s in all, $0.10, 24 plies accepted.
 whole suite: `tests/agent`, `tests/tools`, `tests/server`, `tests/viewer` and the boundary and
 definition tests 1,184 passed; `tests/reasoning`, `tests/facts` and `tests/results` 1,071 passed. Left
 out as on `main`: the digest golden and `test_calibrate_curve.py` (`zstd`).
+
+## 2026-12-05 — The score command runs on the Claude API by default (branch `agent/score-claude`)
+
+**Commit:** see the branch (the change; no new score row).
+
+- `python -m tools.rx score run` now defaults to `--model claude-haiku-5-5`, the Claude API's Haiku 5.5
+  (`tools/rx/score.py`, `MODEL`). Before, it took `tools.rx.model.DEFAULT_MODEL`, OpenRouter's
+  `anthropic/claude-haiku-5.5`.
+- Why: the owner (2026-12-05) moved score runs to the Claude API. Every score row since rev. 21 was
+  already made with `--model claude-haiku-5-5` passed by hand, and the web app takes the Claude API
+  first when `ANTHROPIC_API_KEY` is set. The default now says what is run.
+- `tools.rx run` and `DEFAULT_MODEL` keep OpenRouter's name: the frozen sets record it and
+  `freeze.check` compares a run's model with theirs.
+- Tests: `tests/agent/test_tb_score.py` (the pending run's variant names `claude-haiku-5-5`; the parser's
+  default goes to the Claude API while `DEFAULT_MODEL` stays OpenRouter's).
+- Score row: none new. The rows `rev23-guide6-claude-1` and `rev23-guide6-claude-2` were made with this
+  exact configuration (rev. 23, `claude-haiku-5-5`), so the new default reproduces them.

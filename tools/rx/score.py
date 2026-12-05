@@ -2,7 +2,7 @@
 Claude Code session (P2a, rev. 5), appended to `docs/design/rx-evidence/scorecard.jsonl`.
 
     python -m tools.rx score run --name <label> --env-file .env [--harness-revision 18]
-        [--model anthropic/claude-haiku-5.5] [--tools v10] [--reasoning-effort medium]
+        [--model claude-haiku-5-5] [--tools v10] [--reasoning-effort medium]
     (a Claude Code session judges each part the command printed, as in AF step 2; its exported
      transcript is audited with `python -m tools.rx audit`)
     python -m tools.rx score finish --name <label> [--judge-model <the sessions' model>]
@@ -29,7 +29,7 @@ from pathlib import Path
 
 from .check import lines
 from .manifest import RX_DATA
-from .model import DEFAULT_MODEL, is_claude
+from .model import is_claude
 from .reference import REFERENCES
 from .run import REPO, git_commit
 
@@ -40,6 +40,9 @@ PENDING = RX_DATA / "score"
 PROMPTS = REPO / "tools" / "rx" / "prompts"
 JUDGE = "judge_v2"
 # TB-D B5 (review F8): the cost bound is the one that bites (a rev. 9 game: 1.4–1.7M tokens, ~$0.08)
+# the owner (2026-12-05): score runs go to the Claude API; `tools.rx run` keeps OpenRouter's model,
+# which the frozen sets name
+MODEL = "claude-haiku-5-5"
 BOUNDS = {"turns": 90, "tool_calls": 150, "tokens": 20_000_000, "cost": 1.0}
 
 
@@ -242,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("run", help="the two runs and judge v2's bundle")
     r.add_argument("--name", required=True)
     r.add_argument("--env-file", type=Path, default=None)
-    r.add_argument("--model", default=DEFAULT_MODEL)
+    r.add_argument("--model", default=MODEL)
     r.add_argument("--harness-revision", type=int, default=23)
     r.add_argument("--tools", default=None)
     r.add_argument("--reasoning-effort", default=None)
