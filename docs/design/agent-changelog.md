@@ -2109,3 +2109,28 @@ model, the route's model and its 400s), `tests/viewer/test_viewer_models.py` wit
 
 **No score row.** The default model, harness, tools and guide are unchanged.
 
+## 2026-12-05 — A Sonnet 5.5 game, measured; the web app records the commentary's model (branch `agent/sonnet2`)
+
+**The run.** The owner approved one paid game on Sonnet 5.5 (estimate ~$1.5, stop at $3). The demo
+game (107 plies, its analysis cached) was commented through the web app's route with
+`{"model": "claude-sonnet-5-5"}` on a copy of its data, harness rev. 23.
+
+| | Haiku 5.5 (2026-12-05 e2e) | Sonnet 5.5 |
+|---|---|---|
+| commentary time | 357 s | 207 s (72 s of it before tier 2) |
+| cost | $0.10 | $0.84 |
+| accepted commentaries | 24 | 24 (3 tier 2, 21 tier 1) |
+| sentences / characters, the same 24 moments | 78 / 5,541 | 64 / 4,227 |
+
+Sonnet cost about half the estimate (fewer, shorter turns) and wrote shorter commentary that names
+whole engine lines and the best move's refutation (6...c6 7.Bxb5 cxb5). The quality was not judged:
+no RX run or judging was made, so there is no score row.
+
+**Fixed.** The stored commentaries had `agent: {"name": "commentator"}` only, so the cards' model tag
+(UI-4) never showed. The web app's `_TrackingSession` now adds the job's model as `agent.model` to
+each `submit_commentary` (an agent that names its own model keeps it; other tools are untouched).
+The RX harness is unchanged. Commentaries written before this have no model and show no tag.
+
+**Tests.** `tests/server/test_serve_commentary.py` (`agent.model` on submissions). In WSL,
+`tests/server`, `tests/viewer`: 232 passed, 1 skipped.
+

@@ -506,12 +506,16 @@ class ProgressLog:
 class _TrackingSession:
     """Wrap a session so accepted `submit_commentary` calls update `ProgressLog` live."""
 
-    def __init__(self, session, progress_log: ProgressLog, game) -> None:
+    def __init__(self, session, progress_log: ProgressLog, game, model: str | None = None) -> None:
         self._session = session
         self._progress = progress_log
         self._game = game
+        self._model = model
 
     async def call_tool(self, name: str, arguments: dict | None = None):
+        agent = arguments.get("agent") if isinstance(arguments, dict) else None
+        if name == "submit_commentary" and self._model and isinstance(agent, dict) and "model" not in agent:
+            arguments = dict(arguments, agent={**agent, "model": self._model})  # UI-4: who wrote it
         result = await self._session.call_tool(name, arguments)
         if name == "submit_commentary" and not _is_tool_error(result) and isinstance(arguments, dict):
             self._progress.record_submit(arguments, _tool_text(result), self._game)
@@ -769,7 +773,7 @@ async def run_commentary(
                                         else session
                                     )
                                     target_session = _TrackingSession(
-                                        base_session, progress_log, harness.Game(pgn)
+                                        base_session, progress_log, harness.Game(pgn), config.model
                                     )
                                     reason = await harness.harness_loop_v9(
                                         target_session,
