@@ -849,3 +849,37 @@ def test_a_failing_summary_write_never_fails_the_analysis(tmp_path, monkeypatch)
         assert table.status(job["id"])["state"] == "done" and calls == [1, 2]
     finally:
         table.slot.close()
+
+
+def test_sonnet_can_be_picked_beside_the_claude_default(tmp_path: Path, monkeypatch) -> None:
+    """UI-4 (temporary): on the Claude API, Sonnet 5.5 is offered beside Haiku 5.5; a job runs on
+    the model it was started with, Sonnet with its own stop threshold; OpenRouter offers no other."""
+
+    monkeypatch.setattr(mod, "_has_package", lambda name: True)
+    claude = mod.resolve_config(env={"ANTHROPIC_API_KEY": "ak"})
+    assert claude.models() == ("claude-haiku-5-5", "claude-sonnet-5-5")
+    assert claude.cost_limit_for("claude-sonnet-5-5") == mod.SONNET_COST_LIMIT
+    assert claude.cost_limit_for("claude-haiku-5-5") == claude.cost_limit
+    assert mod.resolve_config(env={"OPENROUTER_API_KEY": "ok"}).models() == (mod.DEFAULT_OPENROUTER_MODEL,)
+    sonnet_only = mod.resolve_config(model="claude-sonnet-5-5", env={"ANTHROPIC_API_KEY": "ak"})
+    assert sonnet_only.models() == ("claude-sonnet-5-5",)
+
+    seen = []
+
+    def runner(pgn, data, stockfish, config, **kwargs):
+        seen.append((config.model, config.cost_limit))
+        return {"reason": "done", "totals": {"cost": 0.0}, "accepted": 0}
+
+    cjobs = mod.CommentaryJobs(tmp_path, "sf", claude, runner=runner, queue_limit=3)
+    caps = cjobs.capabilities()
+    assert [m["id"] for m in caps["models"]] == ["claude-haiku-5-5", "claude-sonnet-5-5"]
+    assert [m["label"] for m in caps["models"]] == ["Haiku 5.5", "Sonnet 5.5"]
+    status, _ = cjobs.start("a" * 64, "1. e4 *", (1, 1), model="claude-sonnet-5-5")
+    assert status["model"] == "claude-sonnet-5-5"
+    cjobs.start("b" * 64, "1. d4 *", (1, 1))
+    assert cjobs.status("b" * 64)["model"] == "claude-haiku-5-5"
+    with pytest.raises(ValueError):
+        cjobs.start("c" * 64, "1. c4 *", (1, 1), model="claude-opus-5-5")
+    cjobs.run_next()
+    cjobs.run_next()
+    assert seen == [("claude-sonnet-5-5", mod.SONNET_COST_LIMIT), ("claude-haiku-5-5", claude.cost_limit)]

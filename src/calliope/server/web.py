@@ -92,7 +92,7 @@ class Server(ThreadingHTTPServer):
                 trusted.add(norm)
         self.allowed_hosts = frozenset(trusted)
         # UX-4: games whose AI commentary starts as soon as their analysis is done
-        self.auto_commentary: set[str] = set()
+        self.auto_commentary: dict[str, str | None] = {}  # UI-4: with the model picked
         self._auto_lock = threading.Lock()
         super().__init__(address, Handler)
 
@@ -117,8 +117,9 @@ class Server(ThreadingHTTPServer):
         plies = listing(records, played, document, start_fen)["plies"]
         return any(entry.get("stale") is False for entries in plies.values() for entry in entries)
 
-    def start_commentary(self, jid: str) -> tuple[HTTPStatus, dict]:
-        """Queue the game's AI commentary: (code, status) or (code, {"error": …})."""
+    def start_commentary(self, jid: str, model: str | None = None) -> tuple[HTTPStatus, dict]:
+        """Queue the game's AI commentary: (code, status) or (code, {"error": …}). `model`: one
+        of the generator's `models` (UI-4), else its default."""
 
         status = self.jobs.status(jid)
         if status is None:
@@ -140,16 +141,27 @@ class Server(ThreadingHTTPServer):
         ply_range = (first, last) if isinstance(first, int) and isinstance(last, int) and first > 0 else None
         try:
             cstatus, active = cjobs.start(jid, self.jobs.pgn(jid), ply_range,
-                                          expected_env=self.jobs.environment_of(jid))  # fmt: skip
+                                          expected_env=self.jobs.environment_of(jid),
+                                          **({"model": model} if model else {}))  # fmt: skip
         except (CommentaryUnavailable, QueueFull) as error:
             return HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(error)}
+        except ValueError as error:  # a model this server does not offer
+            return HTTPStatus.BAD_REQUEST, {"error": str(error)}
         return (HTTPStatus.OK if active else HTTPStatus.ACCEPTED), cstatus
 
     def commentary_available(self) -> bool:
         cjobs = self.commentary_jobs
         return cjobs is not None and bool(cjobs.capabilities().get("available"))
 
-    def follow_with_commentary(self, jid: str, analysed: bool) -> str:
+    def commentary_models(self) -> list[dict]:
+        """UI-4: the models a game's commentary may be written with, the default first."""
+
+        cjobs = self.commentary_jobs
+        if cjobs is None or not self.commentary_available():
+            return []
+        return list(cjobs.capabilities().get("models") or [])
+
+    def follow_with_commentary(self, jid: str, analysed: bool, model: str | None = None) -> str:
         """UX-4: the AI commentary of a game posted with `commentary: true`. It starts now when
         the analysis is done, else when it ends (`analysis_done`); a game that already has a
         current commentary is not written again. The answer names what happened."""
@@ -158,14 +170,14 @@ class Server(ThreadingHTTPServer):
             return "unavailable"
         if not analysed:
             with self._auto_lock:
-                self.auto_commentary.add(jid)
+                self.auto_commentary[jid] = model
             status = self.jobs.status(jid)  # it may have ended before the game was added
             if status is not None and status["state"] == "done":
                 self.analysis_done(jid)
             return "after_analysis"
         if self.has_current_commentary(jid):
             return "exists"
-        code, _ = self.start_commentary(jid)
+        code, _ = self.start_commentary(jid, model)
         return "started" if code in (HTTPStatus.OK, HTTPStatus.ACCEPTED) else "failed"
 
     def analysis_done(self, jid: str) -> None:
@@ -174,10 +186,10 @@ class Server(ThreadingHTTPServer):
         with self._auto_lock:
             if jid not in self.auto_commentary:
                 return
-            self.auto_commentary.discard(jid)
+            model = self.auto_commentary.pop(jid)
         if self.has_current_commentary(jid):
             return
-        code, body = self.start_commentary(jid)
+        code, body = self.start_commentary(jid, model)
         if code not in (HTTPStatus.OK, HTTPStatus.ACCEPTED):
             log.warning("AI commentary after the analysis of %s did not start: %s", jid,
                         body.get("error"))  # fmt: skip
@@ -205,7 +217,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(HTTPStatus.OK, font, "font/woff2", FONT_CACHE)
         if path == "/api/games":
             return self._json(HTTPStatus.OK, {"games": jobs.summaries(),  # UX-4: can it follow?
-                                              "commentary": self.server.commentary_available()})
+                                              "commentary": self.server.commentary_available(),
+                                              "commentary_models": self.server.commentary_models()})
         if match := GAME.match(path):
             status = jobs.status(match[1])
             if status is None:
@@ -362,6 +375,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(HTTPStatus.BAD_REQUEST, "commentary must be a boolean")
             if commentary and not self._trusted_host():  # it spends: as the commentary route
                 return self._error(HTTPStatus.FORBIDDEN, "untrusted Host header")
+            model = body.get("commentary_model")  # UI-4
+            if model is not None and (not isinstance(model, str) or not model.strip()):
+                return self._error(HTTPStatus.BAD_REQUEST, "commentary_model must be a non-empty string")
             try:  # RV-1 P3-2: a lone surrogate cannot be stored or hashed
                 body["pgn"].encode("utf-8")
                 (plies or "").encode("utf-8")
@@ -374,7 +390,7 @@ class Handler(BaseHTTPRequestHandler):
             except QueueFull as error:
                 return self._error(HTTPStatus.SERVICE_UNAVAILABLE, str(error))
             if commentary:
-                status = status | {"commentary": self.server.follow_with_commentary(status["id"], done)}
+                status = status | {"commentary": self.server.follow_with_commentary(status["id"], done, model)}
             return self._json(HTTPStatus.OK if done else HTTPStatus.ACCEPTED, status)
         if match := COMMENTARY.match(path):
             if not self._trusted_host():
@@ -382,7 +398,10 @@ class Handler(BaseHTTPRequestHandler):
             body = self._read_json_object(allow_empty=True)
             if body is None:
                 return
-            code, answer = self.server.start_commentary(match[1])
+            model = body.get("model")  # UI-4: one of `commentary_models`, else the default
+            if model is not None and (not isinstance(model, str) or not model.strip()):
+                return self._error(HTTPStatus.BAD_REQUEST, "model must be a non-empty string")
+            code, answer = self.server.start_commentary(match[1], model)
             return self._json(code, answer)
         if match := COMMENTARY_CANCEL.match(path):
             if not self._trusted_host():

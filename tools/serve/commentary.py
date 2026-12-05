@@ -12,7 +12,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -27,6 +27,15 @@ DEFAULT_COST_LIMIT = 1.0
 DEFAULT_HARNESS_REVISION = 23  # change log 2026-12-05: rev. 23, guide v6, no tier-2 overview
 DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5"
 DEFAULT_OPENROUTER_MODEL = "anthropic/claude-haiku-5.5"
+# UI-4 (the owner, 2026-12-05, temporary): Sonnet 5.5 can be picked per game beside the Claude API's
+# default. Its prices are about 20 times Haiku's (a rev. 23 game: ~$0.08 on Haiku, ~$1.5 on Sonnet),
+# so its run gets its own stop threshold.
+SONNET_MODEL = "claude-sonnet-5-5"
+SONNET_COST_LIMIT = 3.0
+MODEL_LABELS = {"claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-5": "Sonnet 5.5",
+                "anthropic/claude-haiku-5.5": "Haiku 5.5"}  # fmt: skip
+MODEL_ESTIMATES = {"claude-haiku-5-5": "대국당 약 $0.1", "claude-sonnet-5-5": "대국당 약 $1.5",
+                   "anthropic/claude-haiku-5.5": "대국당 약 $0.1"}  # fmt: skip
 MOMENT_PRIORITY = {
     "blunder": 1,
     "mistake": 2,
@@ -83,6 +92,19 @@ class CommentaryConfig:
     reason: str | None = None
     cost_limit: float = DEFAULT_COST_LIMIT
     harness_revision: int = DEFAULT_HARNESS_REVISION
+    extra_models: tuple[str, ...] = ()  # UI-4: models a game may pick instead of `model`
+
+    def models(self) -> tuple[str, ...]:
+        return (self.model, *self.extra_models) if self.model else ()
+
+    def cost_limit_for(self, model: str | None) -> float:
+        """A Sonnet run stops at `SONNET_COST_LIMIT` (or the general limit, if higher)."""
+
+        return max(self.cost_limit, SONNET_COST_LIMIT) if model == SONNET_MODEL else self.cost_limit
+
+
+def _claude_extras(model: str) -> tuple[str, ...]:
+    return (SONNET_MODEL,) if model != SONNET_MODEL else ()
 
 
 def resolve_config(
@@ -163,6 +185,7 @@ def resolve_config(
             reason=None,
             cost_limit=cost_limit,
             harness_revision=harness_revision,
+            extra_models=_claude_extras(model) if is_claude(model) else (),
         )
 
     if anthropic_key and has_anthropic:
@@ -172,6 +195,7 @@ def resolve_config(
             reason=None,
             cost_limit=cost_limit,
             harness_revision=harness_revision,
+            extra_models=_claude_extras(DEFAULT_CLAUDE_MODEL),
         )
     if openrouter_key:
         return CommentaryConfig(
@@ -878,6 +902,7 @@ class CommentaryJob:
     finished: str | None = None
     tier0_notes: list[dict] = field(default_factory=list)
     cancel_event: threading.Event = field(default_factory=threading.Event)
+    model: str | None = None  # UI-4: the model this job runs on (None: the configured one)
 
 
 Runner = Callable[..., dict]
@@ -912,6 +937,11 @@ class CommentaryJobs:
             "model": self.config.model,
             "reason": self.config.reason,
             "cost_limit": self.config.cost_limit,
+            "models": [  # UI-4: what a game may be written with, the default first
+                {"id": m, "label": MODEL_LABELS.get(m, m), "estimate": MODEL_ESTIMATES.get(m, ""),
+                 "cost_limit": self.config.cost_limit_for(m)}
+                for m in self.config.models()
+            ],
         }
 
     def _tier0_path(self, jid: str) -> Path:
@@ -950,9 +980,12 @@ class CommentaryJobs:
         ply_range: tuple[int, int] | None = None,
         *,
         expected_env: dict | None = None,
+        model: str | None = None,
     ) -> tuple[dict, bool]:
         if not self.config.enabled:
             raise CommentaryUnavailable(self.config.reason or "AI 해설 생성기를 사용할 수 없습니다.")
+        if model is not None and model not in self.config.models():
+            raise ValueError(f"이 서버에서 고를 수 없는 모델입니다: {model}")
         with self.lock:
             existing = self.jobs.get(jid)
             if existing is not None and existing.state in ("queued", "running"):
@@ -967,6 +1000,7 @@ class CommentaryJobs:
                 created=_now(),
                 expected_env=dict(expected_env) if expected_env is not None else None,
                 tier0_notes=prior_tier0,
+                model=model or self.config.model,
             )
             self.jobs[jid] = job
             self.queue.append(jid)
@@ -1033,6 +1067,9 @@ class CommentaryJobs:
                 job.cancel_event,
                 job.expected_env,
             )
+            config = self.config  # UI-4: the job's model and its stop threshold
+            if job.model and job.model != config.model:
+                config = replace(config, model=job.model, cost_limit=config.cost_limit_for(job.model))
 
         last_saved_tier0 = self._load_tier0(job.id)
 
@@ -1078,7 +1115,7 @@ class CommentaryJobs:
                 pgn,
                 self.data,
                 self.stockfish_path,
-                self.config,
+                config,
                 **kwargs,
             )
         except Exception as error:
@@ -1168,6 +1205,7 @@ class CommentaryJobs:
 
     def _status(self, job: CommentaryJob) -> dict:
         return self.capabilities() | {
+            "model": job.model or self.config.model,
             "run_id": job.run_id,
             "state": job.state,
             "cancelling": job.cancelling,
