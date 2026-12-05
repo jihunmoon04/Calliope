@@ -786,63 +786,66 @@ def test_serve_config_and_cli_harness_revision(monkeypatch, tmp_path: Path) -> N
     assert captured["harness_revision"] == 19
 
 
-def test_a_game_is_warmed_after_its_analysis_and_its_job_waits_for_it(tmp_path: Path) -> None:
-    """Change log 2026-12-05: the summaries are written ahead in the background; a commentary job
-    of the game started meanwhile waits for them rather than replaying the game a second time."""
 
-    config = mod.CommentaryConfig(enabled=True, model="claude-haiku-5-5", cost_limit=0.5)
-    order: list[str] = []
-    release = threading.Event()
+def test_the_web_analysis_writes_each_plys_summary_for_the_commentary(tmp_path, monkeypatch) -> None:
+    """Change log 2026-12-05: the analysis job writes each ply's summary from the pair in memory
+    (`summary_writer`); a commentary process's overview then reads them, replays nothing, and is
+    byte for byte the overview a replay of every ply gives."""
 
-    async def warmer(pgn, data, stockfish, cfg, expected_env=None):
-        import anyio
+    from helpers import slot
+    from synthetic import engine
 
-        order.append(f"warm {expected_env}")
-        while not release.is_set():
-            await anyio.sleep(0.01)
-        order.append("warmed")
-        return 3
+    from calliope.agent import Limits, Session
+    from calliope.server.jobs import Jobs
 
-    def runner(*args, **kwargs):
-        order.append("run")
-        return {"reason": "done", "totals": {"cost": 0.0}, "accepted": 0}
+    pgn = "1. e4 d5 2. exd5 Nf6 3. Nf3 Nxd5 *"
+    root = tmp_path / "web"
+    table = Jobs(root, slot()[0], queue_limit=2)
+    try:
+        table.recover()
+        table.on_loaded = mod.summary_writer(table.cache)
+        table.submit(pgn, None)
+        assert table.run_next() is True
+    finally:
+        table.slot.close()
+    assert len(list((root / "plies").rglob("*.summary"))) == 6
 
-    cjobs = mod.CommentaryJobs(tmp_path, "sf", config, runner=runner, queue_limit=2)
-    cjobs.warmer = warmer
-    jid = "a" * 64
-    assert cjobs.warm(jid, "1. e4 *", expected_env={"engine": ["x"]}) is True
-    assert cjobs.warm(jid, "1. e4 *") is False  # one at a time
-    cjobs.start(jid, "1. e4 *")
-    done = threading.Event()
-    threading.Thread(target=lambda: (cjobs.run_next(), done.set()), daemon=True).start()
-    assert not done.wait(0.3)  # the job waits for the warm-up
-    release.set()
-    assert done.wait(5)
-    assert order == ["warm {'engine': ['x']}", "warmed", "run"]
-    assert jid not in cjobs.warming
-    # a game whose commentary is queued writes its summaries itself: no warm-up
-    other = "b" * 64
-    cjobs.start(other, "1. d4 *")
-    assert cjobs.warm(other, "1. d4 *") is False
+    def overview(replay: bool) -> str:
+        s = Session(root, engine, Limits())
+        try:
+            gid = s.open_game(pgn=pgn)["game"]
+            if not replay:
+                monkeypatch.setattr(s.cache, "get", lambda *a, **k: pytest.fail("replayed"))
+            answer = s.game_overview(gid)
+            assert answer["analysed"] == 6
+            return json.dumps(answer, ensure_ascii=False)
+        finally:
+            s.close()
+
+    from_files = overview(replay=False)
+    monkeypatch.undo()
+    for path in (root / "plies").rglob("*.summary"):
+        path.unlink()
+    assert from_files == overview(replay=True)
 
 
-def test_a_failed_warm_up_lets_the_job_run(tmp_path: Path) -> None:
-    config = mod.CommentaryConfig(enabled=True, model="claude-haiku-5-5", cost_limit=0.5)
+def test_a_failing_summary_write_never_fails_the_analysis(tmp_path, monkeypatch) -> None:
+    from helpers import slot
 
-    async def warmer(*args, **kwargs):
-        raise RuntimeError("no engine")
+    from calliope.server.jobs import Jobs
 
-    ran = threading.Event()
+    calls = []
 
-    def runner(*args, **kwargs):
-        ran.set()
-        return {"reason": "done", "totals": {"cost": 0.0}, "accepted": 0}
+    def broken(*args):
+        calls.append(args[1])
+        raise RuntimeError("boom")
 
-    cjobs = mod.CommentaryJobs(tmp_path, "sf", config, runner=runner, queue_limit=1)
-    cjobs.warmer = warmer
-    jid = "c" * 64
-    assert cjobs.warm(jid, "1. e4 *") is True
-    cjobs.start(jid, "1. e4 *")
-    assert cjobs.run_next() is True and ran.is_set()
-    disabled = mod.CommentaryJobs(tmp_path, "sf", mod.CommentaryConfig(enabled=False, model=None), queue_limit=1)
-    assert disabled.warm(jid, "1. e4 *") is False
+    table = Jobs(tmp_path / "web", slot()[0], queue_limit=1)
+    try:
+        table.recover()
+        table.on_loaded = broken
+        job, _ = table.submit("1. e4 e5 *", None)
+        assert table.run_next() is True
+        assert table.status(job["id"])["state"] == "done" and calls == [1, 2]
+    finally:
+        table.slot.close()

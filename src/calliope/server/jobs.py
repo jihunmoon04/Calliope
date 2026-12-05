@@ -188,6 +188,8 @@ class Jobs:
         self._stopping = False
         # called with a job's id once its analysis is done (UX-4: the AI commentary that follows)
         self.on_done: Callable[[str], None] | None = None
+        # passed to `analyse_game` as its `on_loaded` (the web app writes each ply's summary)
+        self.on_loaded: Callable[..., None] | None = None
 
     # -- start-up ---------------------------------------------------------------------------
 
@@ -453,6 +455,7 @@ class Jobs:
                 store=self.store,
                 memo=self.memo,
                 prefetch=self.prefetch,
+                **({"on_loaded": self.on_loaded} if self.on_loaded is not None else {}),
                 **({"detail": True} if detail else {}),
             )
             data = dumps(document)

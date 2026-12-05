@@ -30,6 +30,7 @@ from .commentary import (
     CommentaryJobs,
     resolve_config,
     resolve_stockfish_path,
+    summary_writer,
 )
 
 REPO = Path(__file__).resolve().parents[2]
@@ -293,12 +294,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if commentary_config.enabled:
         commentary_jobs.start_worker()
-        def after_analysis(jid: str) -> None:
-            server.analysis_done(jid)  # UX-4: a game posted with its commentary
-            # change log 2026-12-05: its summaries written ahead for the first commentary job
-            commentary_jobs.warm(jid, jobs.pgn(jid), expected_env=jobs.environment_of(jid))
-
-        jobs.on_done = after_analysis
+        jobs.on_done = server.analysis_done  # UX-4: a game posted with its commentary
+        # change log 2026-12-05: each ply's summary written as its analysis is read or made, so the
+        # first commentary job's overview reads them instead of replaying the game
+        jobs.on_loaded = summary_writer(jobs.cache)
     bound_port = server.server_address[1]
     url = _browser_url(args.host, bound_port)
     print(f"Calliope on {url} (data: {args.data})", file=sys.stderr)
