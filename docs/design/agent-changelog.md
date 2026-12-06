@@ -2507,3 +2507,29 @@ The owner answered Q1–Q6 the same day (rev. 2). The run goes in parallel with 
 commentary. The first draft writes with no checks or constraints after the answer: what rev. 1's
 string checks would have caught is only recorded, for the blind review. The other answers follow
 the recommendations. No code, so no tests. No score row: no harness change.
+
+## 2026-12-06 — PX P0: the reference index and its measurement (branch `agent/positional`)
+
+PX-D §9, step 1:
+- `tools/positional/index.py` builds a local SQLite index of the broadcast archive and queries
+  it: one position a game, RG-1's distance, lenient material, the shared-line filter.
+- `filters.py` is filter 1: the reference side's blunders in the shown plies.
+- `measure.py` measures the index on RG-1's 41 queries.
+
+The index:
+- holds 658,008 games (both players 1800+) and 25.6M positions;
+- is 3.45 GB, built in 10 minutes on 14 processes;
+- answers a query in at most 1.6 s at the 2000 floor.
+
+At that floor, every query position had five references after filter 1. Close references (within
+20) were found for 14 of 20 club positions and 5 of the owner's 11 positions with eight or more
+pieces. The numbers are in [`agent-px-design.md`](agent-px-design.md) §11.
+
+The design's §3.1 and §3.3 hold as written, with two changes:
+- positions are sampled every second move of each side;
+- records with an illegal move are left out.
+
+Tests: `tests/tools/test_positional_index.py` (8): the packing and sampling, the distance, the
+lenient materials, the query's one position a game, the floor, the shared-line filter, held-out
+games, lenient material finding a pawn-down position, filter 1 on a scripted engine, and the illegal
+record left out. No score row: no harness change.

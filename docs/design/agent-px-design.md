@@ -302,3 +302,59 @@ Answered 2026-12-06. Rev. 1's recommendation was taken for each question except 
 | Q4 | Rev. 1's three string checks after the answer | None for the first draft: no checks or constraints after the answer. The facts are recorded for P3 only (§4). |
 | Q5 | How lenient the material match is | §3.2: one pawn or one minor-piece swap, only when exact matching finds under 5 games. |
 | Q6 | When this design is reviewed | Not before P0, which only measures. Before P2, the first step the app shows. |
+
+## 11. P0 measured (2026-12-06)
+
+`tools/positional/index.py`, `filters.py` and `measure.py`; the index and the numbers are kept
+outside the repository (`~/.local/share/calliope/positional/`: `index.sqlite`, `build.json`,
+`measure-p0.json`).
+
+**The index.** The whole broadcast archive (83 monthly files):
+- **Kept:** 658,008 of 1,335,880 games, those with both players rated 1800 or more. The record
+  was also complete: a game whose movetext has an illegal move is left out.
+- **Size:** 25.6M positions and 3.45 GB.
+- **Build:** 9 min 10 s on 14 processes, plus 48 s for the indexes.
+
+The first estimate was about 10 GB unsampled. Two changes brought it to about a third:
+- the other pieces' squares are packed as a byte each, not bitboards;
+- every second move of each side is kept (§3.1).
+
+**The queries.** RG-1's 41 positions, the query games' own records left out. A card needs eight
+or more pieces (§2). That leaves:
+- all 20 club positions;
+- 11 of the owner's 21. The other ten are endgames of seven pieces or fewer.
+
+| Floor | Club: with a game within 20 | Club: median nearest | Owner (≥8 pieces): within 20 | Owner: median nearest | Slowest query |
+| --- | --- | --- | --- | --- | --- |
+| 1800 | 15 of 20 | 17.5 | 5 of 11 | 21 | 3.6 s |
+| 2000 | 14 of 20 | 19.0 | 5 of 11 | 21 | 1.6 s |
+| 2200 | 12 of 20 | 19.5 | 5 of 11 | 21 | 1.3 s |
+| RG-1 (all ratings, every ply) | | 16.5 | | 16 | 10–15 min a scan |
+
+- **Every position had candidates at every floor.** At 2000, each had five references for the
+  writer after filter 1.
+- **The floor costs little.** From 1800 to 2200, two club positions lose their close reference.
+  Q1's 2000 stays.
+- **The gap to RG-1 is mostly the floor.**
+  - 22 of the 27 positions where RG-1's nearest reference was nearer had that reference in a game
+    under 1800 or unrated.
+  - 5 were the sampled plies, with gaps of 1 to 6.
+- **Lenient material (§3.2) was used once.** Ply 74 of the owner's game had 3 games of the exact
+  material. Its nearest lenient reference was 28 against 29 exact. On these queries the whole
+  archive had the exact material almost everywhere. RG-0's lack came from 94k games, not from the
+  material.
+- **Filter 1 dropped 30 of 235 references checked** (13%), with losses of 202 to 908 cp, for
+  example a reference's 5...h6 losing 908. The whole engine pass for 41 queries took about a
+  minute (depth 12).
+- **A fix during P0.** The first version stopped at 12 games found through the pawn stages, and
+  missed nearer games in small materials. A material of at most 300k positions is now read whole.
+  Only six materials are larger, all full-board openings.
+
+**Reading.** The index serves the app's speed (seconds, not minutes) at a small cost in distance.
+Coverage of the positions a card needs:
+- club: 14 of 20 within 20;
+- the owner's game: 5 of 11.
+
+The owner's quiet middlegame (plies 26–74) is where references are far (21–36). Per owner point 2
+and §2, the writer gets them anyway and judges their fit. P1 shows whether it writes anything
+useful from them.
