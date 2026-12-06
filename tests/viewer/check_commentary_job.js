@@ -238,6 +238,7 @@ async function runBrowserPollCheck() {
     sentinelDuringPoll,
     sentinelAfterDone,
     finalWrapHtml: aiJobWrapEl.innerHTML,
+    finalActionsHtml: aiActionsEl.innerHTML,
     refreshCalls,
   };
 }

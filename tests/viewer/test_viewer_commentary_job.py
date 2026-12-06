@@ -54,7 +54,8 @@ def test_commentary_job_client_and_status_text() -> None:
     assert dom["sentinelDuringPoll"] is True
     assert dom["sentinelAfterDone"] is True
     assert dom["bodyWritesAtDone"] == dom["retryBodyWrites"] + 1
-    assert "AI 해설 완료" in dom["finalWrapHtml"]
+    # UI-8: a finished run's line waits behind 「⋯」; the line under the bar is for runs in progress
+    assert "AI 해설 완료" not in dom["finalWrapHtml"] and "AI 해설 완료" in dom["finalActionsHtml"]
     assert set(dom["refreshCalls"]) == {
         f"GET api/games/{'b' * 64}/commentary",
         f"GET api/games/{'b' * 64}/commentary/job",

@@ -203,15 +203,15 @@ main {
 #comment > #ply, #comment > #ai, #comment > #engine { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 #comment > #ai { border-top: 1px solid var(--border); }
 #comment > #engine { border-top: 1px solid var(--border); }
-#engine { padding: 12px 22px 14px; }
+#engine { padding: 8px 20px 10px; }
 .engine-ko { margin: 10px 0 2px; font-size: 15.5px; line-height: 1.7; }
 #ai .ai-sentences .sent.echo { color: var(--muted); font-size: 13.5px; }
 details.engine-detail > summary { font-size: 13px; }
 details.engine-en { margin-top: 10px; font-size: 13px; }
 /* UI-7: the code's card has the AI card's place and shape, a neutral bar and a dash for a number */
-.code-one { margin-top: 14px; padding: 14px 16px 12px; border-radius: 12px; background: var(--input);
+.code-one { margin-top: 10px; padding: 10px 14px 6px; border-radius: 12px; background: var(--input);
   border: 1px solid var(--border); position: relative; }
-.code-one::before { content: ""; position: absolute; left: -1px; top: 14px; bottom: 14px; width: 3px; border-radius: 3px;
+.code-one::before { content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 3px; border-radius: 3px;
   background: var(--border-strong); }
 .code-one.stretch::before { background: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
 .code-one .ai-sentences li::before { content: "–"; background: none; color: var(--faint); }
@@ -220,7 +220,7 @@ details.engine-en { margin-top: 10px; font-size: 13px; }
 .evalline .ev.best { color: var(--best); font-weight: 650; }
 #ai .ai-actions button.link { border: 0; background: none; padding: 0 6px; color: var(--accent-text); }
 /* CX-1: prior data under the card, its source named by the tag */
-.data-one { margin-top: 10px; padding: 10px 14px; border-radius: 12px; border: 1px dashed var(--border-strong); font-size: 14px; line-height: 1.7; }
+.data-one { margin-top: 8px; padding: 8px 14px; border-radius: 12px; border: 1px dashed var(--border-strong); font-size: 14px; line-height: 1.7; }
 .data-line + .data-line { margin-top: 6px; }
 .data-line .tag { margin-right: 8px; cursor: help; }
 .data-line.tb-drop .t { font-weight: 600; }
@@ -270,9 +270,9 @@ details.engine-en .segtext { font-size: 13.5px; margin-top: 6px; color: var(--mu
   #app.result:not(.show-moves) .side { display: none; }
   #app.result.show-moves .center { display: none; }
 }
-#ply { padding: 20px 22px 18px; }
-#ply h2 { margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-#ply h2 .move { font: 600 30px/1.05 var(--serif); letter-spacing: 0.01em; font-variant-numeric: lining-nums; }
+#ply { padding: 14px 20px 12px; }
+#ply h2 { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#ply h2 .move { font: 600 26px/1.05 var(--serif); letter-spacing: 0.01em; font-variant-numeric: lining-nums; }
 #ply h2.start { font: 600 30px/1.1 var(--serif); }
 .badge {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px;
@@ -280,7 +280,7 @@ details.engine-en .segtext { font-size: 13.5px; margin-top: 6px; color: var(--mu
   background: color-mix(in srgb, var(--k) 15%, transparent); border: 1px solid color-mix(in srgb, var(--k) 38%, transparent);
 }
 .badge.provisional::after { content: "잠정"; font-weight: 500; opacity: 0.85; font-size: 11px; }
-.evalline { color: var(--muted); font-size: 13.5px; margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.evalline { color: var(--muted); font-size: 13.5px; margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .evalline b { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 650; }
 .evalline .ev { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 10px; border-radius: 8px; background: var(--raised); }
 .segtext { line-height: 1.7; }
@@ -290,7 +290,7 @@ details.engine-en .segtext { font-size: 13.5px; margin-top: 6px; color: var(--mu
 #text .seg.judgement { font-weight: 650; }
 .segtext .seg.scope { color: var(--muted); font-size: 0.93em; }
 details.claims { margin-top: 10px; font-size: 13px; color: var(--muted); }
-#ai { padding: 18px 22px 20px; font-size: 14.5px; }
+#ai { padding: 12px 20px 14px; font-size: 14.5px; }
 #ai[hidden] { display: none; }
 #ai .ai-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 #ai h2 { margin: 0; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
@@ -304,9 +304,9 @@ details.claims { margin-top: 10px; font-size: 13px; color: var(--muted); }
 #ai .error { color: var(--blunder); font-weight: 600; margin-top: 6px; }
 /* the MCP App (AG3-D D11): no file picker, no analysis server, the host's theme */
 body.mcp-app label[for="file"], body.mcp-app #new, body.mcp-app #theme { display: none; }
-.ai-one { margin-top: 14px; padding: 14px 16px 12px; border-radius: 12px; background: var(--input);
+.ai-one { margin-top: 10px; padding: 10px 14px 6px; border-radius: 12px; background: var(--input);
   border: 1px solid var(--border); position: relative; }
-.ai-one::before { content: ""; position: absolute; left: -1px; top: 14px; bottom: 14px; width: 3px; border-radius: 3px;
+.ai-one::before { content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 3px; border-radius: 3px;
   background: linear-gradient(180deg, var(--accent-2), var(--accent)); }
 .ai-head { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 12.5px; }
 .ai-head .who { font-weight: 650; color: var(--muted); }
@@ -316,9 +316,9 @@ body.mcp-app label[for="file"], body.mcp-app #new, body.mcp-app #theme { display
 .tag.interp { border-color: var(--border-strong); }
 .tag.agent { border-color: color-mix(in srgb, var(--warn-text) 50%, transparent); color: var(--warn-text); }
 .tag.other { background: var(--raised); }
-.ai-sentences { margin: 10px 0 4px; padding: 0; list-style: none; counter-reset: sent; }
-.ai-sentences li { margin: 6px 0; line-height: 1.75; padding: 2px 6px 2px 30px; position: relative; border-radius: 6px; counter-increment: sent; }
-.ai-sentences li::before { content: counter(sent); position: absolute; left: 4px; top: 5px; width: 18px; height: 18px; border-radius: 50%;
+.ai-sentences { margin: 6px 0 2px; padding: 0; list-style: none; counter-reset: sent; }
+.ai-sentences li { margin: 2px 0; line-height: 1.65; padding: 2px 6px 2px 30px; position: relative; border-radius: 6px; counter-increment: sent; }
+.ai-sentences li::before { content: counter(sent); position: absolute; left: 4px; top: 4px; width: 18px; height: 18px; border-radius: 50%;
   font-size: 10.5px; font-weight: 700; line-height: 18px; text-align: center; color: var(--accent-text); background: var(--accent-soft);
   font-variant-numeric: tabular-nums; }
 .ai-sentences .sent.interpretation { color: var(--muted); }
@@ -346,6 +346,8 @@ details.claims li { margin: 2px 0; }
 #moves td.no { color: var(--faint); width: 38px; text-align: right; padding-right: 6px; font-size: 12.5px; }
 #moves .mv { cursor: pointer; border-radius: 6px; padding: 2px 6px; display: inline-flex; gap: 5px; align-items: center; font-weight: 520; }
 #moves .mv:hover { background: var(--raised); }
+/* UI-8: a key moment (the panel above the commentary is gone): a tinted cell, bold */
+#moves .mv.key:not(.current) { background: color-mix(in srgb, var(--accent) 13%, transparent); font-weight: 650; }
 #moves .mv.current { background: var(--sel); color: var(--accent-2); font-weight: 700; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
 :root[data-theme="light"] #moves .mv.current { color: var(--accent-text); }
 #moves .mv.unanalysed { color: var(--muted); }
@@ -2282,7 +2284,6 @@ if (typeof document !== "undefined") {
         <button data-view="comment" class="on" role="tab">해설</button><button data-view="moves" role="tab">기보 · 평가 흐름</button>
       </div>
       <div class="center">
-        <div class="panel" id="keys" hidden></div>
         <div class="panel" id="comment">
           <div class="panel" id="ply"></div>
           <div class="panel" id="ai" hidden></div>
@@ -2603,6 +2604,7 @@ if (typeof document !== "undefined") {
       const picker = active ? "" : modelPicker(job && job.models, "panel");
       if (active || !any) shown += picker + genBtn; else menu.push(picker + genBtn);
       menu.push(`<button id="ai-refresh" ${ai.pending ? "disabled" : ""}>해설 새로고침</button>`);
+      if (job && job.state === "done") menu.push(`<div class="hint">${esc(commentaryJobText(job))}</div>`);  // UI-8
     } else if (app) {
       menu.push(`<button id="ai-refresh" ${app.canRefresh() ? "" : "disabled"}>해설 새로고침</button>`);
     }
@@ -2621,7 +2623,7 @@ if (typeof document !== "undefined") {
     el.classList.toggle("evidence", !!ai.evidence);
     if ($("ai-jump")) $("ai-jump").onclick = () => go(Number($("ai-jump").dataset.ply));
     if ($("ai-evidence")) $("ai-evidence").onclick = () => { ai.evidence = !ai.evidence; renderAiControls(); };
-    let jobLine = ai.server && !app ? commentaryJobText(ai.job) : "";
+    let jobLine = ai.server && !app && !(ai.job && ai.job.state === "done") ? commentaryJobText(ai.job) : "";  // UI-8
     if (jobLine && ai.job && ai.job.model && (ai.job.state === "queued" || ai.job.state === "running")) {
       jobLine += ` · ${modelLabel(ai.job.model)}`;  // UI-4: which model is writing
     }
@@ -3012,7 +3014,7 @@ if (typeof document !== "undefined") {
       const entry = state.view ? state.view.states.get(ply) : null;
       const pending = !p && entry && entry.state === "pending" ? " pending" : "";
       const words = sanKo(m.san, white);
-      const cell = `<span class="mv${p ? "" : " unanalysed"}${pending}" data-ply="${ply}"${words ? ` title="${esc(words)}"` : ""}>${esc(m.san)}${symbolOf(p)}</span>`;
+      const cell = `<span class="mv${p ? "" : " unanalysed"}${pending}" data-ply="${ply}"${words ? ` title="${esc(words)}" data-words="${esc(words)}"` : ""}>${esc(m.san)}${symbolOf(p)}</span>`;
       if (white || !row) { row = { no: fullmove, w: white ? cell : "…", b: "" }; rows.push(row); if (!white) row.b = cell; }
       else row.b = cell;
       if (!white) fullmove += 1;
@@ -3038,6 +3040,7 @@ if (typeof document !== "undefined") {
 
   function markAiMoves() {
     const index = state.ai && state.ai.index;
+    const keyPlies = new Set(keyMoments(state.doc, index).map((m) => m.ply));
     const tier0Plies = new Set(
       (state.ai && state.ai.job && Array.isArray(state.ai.job.tier0_notes) ? state.ai.job.tier0_notes : [])
         .map((n) => n && n.ply)
@@ -3048,6 +3051,8 @@ if (typeof document !== "undefined") {
       const ai = !!(slot && slot.main);
       el.classList.toggle("has-ai", ai);
       el.classList.toggle("has-memo", !ai && tier0Plies.has(ply));
+      el.classList.toggle("key", keyPlies.has(ply));  // UI-8: the key moments, in the move list
+      if (keyPlies.has(ply)) el.title = [el.dataset.words, "핵심 장면"].filter(Boolean).join(" · ");
     });
   }
 
