@@ -935,6 +935,12 @@ class CommentaryJobs:
         self._thread: threading.Thread | None = None
         self._stopping = False
 
+    def active(self) -> bool:
+        """UI-6: whether a commentary job is queued or running."""
+
+        with self.lock:
+            return any(job.state in ("queued", "running") for job in self.jobs.values())
+
     def capabilities(self) -> dict:
         return {
             "available": self.config.enabled,

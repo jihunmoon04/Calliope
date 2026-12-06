@@ -65,6 +65,7 @@ def test_the_routes(api) -> None:
     code, _, body = call(port, "GET", "/api/games")
     assert code == 200 and [g["id"] for g in json.loads(body)["games"]] == [job["id"]]
     assert set(json.loads(body)["games"][0]) == {"id", "state", "created", "game", "plies"}
+    assert "server" not in json.loads(body)  # UI-6: nothing named until tools.serve sets it
 
 
 def test_the_viewer_fonts_are_served(api) -> None:
@@ -215,3 +216,24 @@ def test_12_a_real_game_end_to_end(tmp_path) -> None:
         server.server_close()
         table.stop(timeout=5)
         engine_slot.close()
+
+
+def test_the_listing_names_the_server_for_the_launcher(tmp_path) -> None:
+    """UI-6: with `about` set, the listing names the server's version and pid and whether it is
+    analysing or commenting a game."""
+
+    table = Jobs(tmp_path, slot()[0], analyse=stub, queue_limit=3, check=accept)
+    table.recover()
+    server = serve(table, VIEWER, port=0)
+    server.about = {"version": "abc", "pid": 42}
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    try:
+        _, _, body = call(port, "GET", "/api/games")
+        assert json.loads(body)["server"] == {"version": "abc", "pid": 42, "busy": False}
+        post(port, {"pgn": RATED})  # queued
+        _, _, body = call(port, "GET", "/api/games")
+        assert json.loads(body)["server"]["busy"] is True
+    finally:
+        server.shutdown()
+        server.server_close()

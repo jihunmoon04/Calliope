@@ -495,6 +495,8 @@ button.link:hover { background: none; text-decoration: underline; text-underline
 #job .meter .of { font: 500 14px var(--font); color: var(--muted); }
 #job .meter .eta { font-size: 13px; color: var(--muted); }
 #job-text.detail { font-size: 12.5px; color: var(--muted); }
+#job-notes { display: flex; flex-direction: column; gap: 14px; }
+#job-notes:empty { display: none; }
 /* UI-3: motion, and the home page's scene */
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes ring-in { from { opacity: 0; transform: scale(0.55); } }
@@ -511,7 +513,7 @@ button.link:hover { background: none; text-decoration: underline; text-underline
 #analyse > :nth-child(2) { animation-delay: 80ms; }
 #analyse > :nth-child(3) { animation-delay: 160ms; }
 #analyse > :nth-child(n + 4) { animation-delay: 220ms; }
-#job { animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+#job.enter { animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 #job.running .bar div { background-image: linear-gradient(90deg, var(--accent), var(--accent-2), #fff6dc, var(--accent-2), var(--accent));
   background-size: 200% 100%; animation: shimmer 2.2s linear infinite; }
 .skel { background: linear-gradient(90deg, var(--raised) 25%, color-mix(in srgb, var(--raised) 55%, var(--border-strong)) 50%, var(--raised) 75%);
@@ -535,7 +537,7 @@ button.link:hover { background: none; text-decoration: underline; text-underline
 #analyse .scene .quote .spark svg { width: 10px; height: 10px; }
 #analyse .scene .scene-go { font-size: 12.5px; font-weight: 650; color: var(--accent-text); }
 @media (prefers-reduced-motion: reduce) {
-  .fx-ring, .fx-arrow, .skel, #job, #job.running .bar div, #analyse > *,
+  .fx-ring, .fx-arrow, .skel, #job.enter, #job.running .bar div, #analyse > *,
   #app.result > .left, #app.result > .center, #app.result > .side { animation: none; }
   #analyse .scene, #board svg { transition: none; }
 }
@@ -2801,17 +2803,34 @@ if (typeof document !== "undefined") {
     const p = status.plies || {}, g = status.game || {};
     const share = p.total ? (100 * p.done) / p.total : 0;
     const warnings = (status.warnings || []).map((w) => `<div class="warn">${esc(w)}</div>`).join("");
+    const eyebrow = status.state === "done" ? "분석 완료 · 결과 여는 중" : status.state === "failed" ? "분석 실패"
+      : status.state === "queued" ? "대기 중" : "분석 중";
+    const meter = `<span class="big">${p.total ? `${p.done || 0}<span class="of"> / ${p.total}수</span>` : "…"}</span>` +
+      (status.eta_seconds != null && status.state === "running" ? `<span class="eta">남은 시간 약 ${esc(durationText(status.eta_seconds))}</span>` : "");
+    const notes = warnings + (followText ? `<div class="hint">${esc(followText)}</div>` : "");
+    const running = status.state === "running" || status.state === "queued";
+    const card = $("job");
+    // UI-6: the same game's card is updated in place on each poll — it rises in once, and its bar
+    // grows smoothly instead of being drawn anew every two seconds
+    if (card && card.dataset && card.dataset.id === status.id && $("job-bar")) {
+      card.classList.toggle("running", running);
+      $("job-eyebrow").textContent = eyebrow;
+      $("job-meter").innerHTML = meter;
+      $("job-bar").style.width = `${share.toFixed(1)}%`;
+      $("job-text").className = status.state === "failed" ? "error" : "detail";
+      $("job-text").textContent = progressText(status);
+      $("job-notes").innerHTML = notes;
+      return;
+    }
     $("app").innerHTML = `
-      <section id="job" class="panel${status.state === "running" || status.state === "queued" ? " running" : ""}">
-        <div class="eyebrow">${status.state === "done" ? "분석 완료 · 결과 여는 중" : status.state === "failed" ? "분석 실패" : status.state === "queued" ? "대기 중" : "분석 중"}</div>
+      <section id="job" class="panel enter${running ? " running" : ""}" data-id="${esc(status.id || "")}">
+        <div class="eyebrow" id="job-eyebrow">${eyebrow}</div>
         <h2>${esc(g.white || "백")} <span class="vs">vs</span> ${esc(g.black || "흑")}</h2>
         ${g.date ? `<div class="sub">${esc(g.date)}</div>` : ""}
-        <div class="meter"><span class="big">${p.total ? `${p.done || 0}<span class="of"> / ${p.total}수</span>` : "…"}</span>` +
-          `${status.eta_seconds != null && status.state === "running" ? `<span class="eta">남은 시간 약 ${esc(durationText(status.eta_seconds))}</span>` : ""}</div>
-        <div class="bar"><div style="width:${share.toFixed(1)}%"></div></div>
+        <div class="meter" id="job-meter">${meter}</div>
+        <div class="bar"><div id="job-bar" style="width:${share.toFixed(1)}%"></div></div>
         <div id="job-text" class="${status.state === "failed" ? "error" : "detail"}">${esc(progressText(status))}</div>
-        ${warnings}
-        ${followText ? `<div class="hint">${esc(followText)}</div>` : ""}
+        <div id="job-notes">${notes}</div>
         <div class="hint">이 화면을 떠나도 분석은 계속됩니다. 「지난 분석」에서 다시 열 수 있습니다.</div>
       </section>`;
   }
