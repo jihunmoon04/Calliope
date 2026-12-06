@@ -2489,3 +2489,18 @@ reasons and the next filters, is in
 [`rx-evidence/reference-games-2026-12-06.md`](rx-evidence/reference-games-2026-12-06.md).
 
 No tests: experiment code, not run by the app. No score row: no harness change.
+
+## 2026-12-06 — PX-D: a design for positional commentary from reference games (branch `agent/positional`)
+
+After RG-1, the owner asked for a separate harness that comments the user's positions from opening
+names, reference games and endgame data. The design is [`agent-px-design.md`](agent-px-design.md),
+rev. 1. It follows the owner's direction of 2026-12-06:
+- the card describes the position and how similar master games went on, never the user's later
+  moves (they are left out of the packet);
+- a reference's fit is lenient: RG-1's engine gate is dropped, and only a blunder in the reference
+  game itself, or a shared theory line, removes a reference;
+- no positional card where the game is decided or below eight pieces.
+
+The order is P0 (a local index of the broadcast archive, measured on RG-1's queries), P1 (the
+selection, the packet and the writer), P2 (the route and the viewer's card) and P3 (a blind review).
+Questions Q1–Q6 are for the owner. No code, so no tests. No score row: no harness change.
