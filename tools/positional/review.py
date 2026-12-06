@@ -62,9 +62,9 @@ def packet(game_dirs: list[Path], index: Path, seed: int = 7) -> tuple[str, dict
             items.append((game_dir.name, card, position_text(pos)))
     random.Random(seed).shuffle(items)
     lines = ["# Positional cards, blind review packet", "",
-             "Each card below was written by a model for one position of a real game, from the packet shown "
-             "with it (the position, the engine's verdict and best move there, the pawn structure, and up to five "
-             "reference games with what followed in them). The card's sentences are numbered.", ""]  # fmt: skip
+             ("Each card below was written by a model for one position of a real game, from the packet shown "
+              "with it (the position, the engine's verdict and best move there, the pawn structure, and up to five "
+              "reference games with what followed in them). The card's sentences are numbered."), ""]  # fmt: skip
     key = {}
     for i, (game, card, text) in enumerate(items, 1):
         cid = f"C{i:02d}"
