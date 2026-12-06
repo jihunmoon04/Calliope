@@ -33,8 +33,11 @@ import chess.pgn
 
 TYPES = (chess.PAWN, chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN)
 CENTRAL = chess.BB_FILE_C | chess.BB_FILE_D | chess.BB_FILE_E | chess.BB_FILE_F
-FIRST, LAST = 12, 140  # plies of a reference game looked at
+FIRST, LAST = 12, 200  # plies of a reference game looked at (RG-0: 140)
 KEEP = 3
+CANDIDATES = 8  # RG-1: the nearest games kept before the engine's check
+GATE = 50  # RG-1: a reference stands when one of its side's next four moves loses at most this
+OWN = 4
 AHEAD = 8  # plies of the reference game kept after the position
 
 
@@ -79,7 +82,8 @@ def scan(path: str, queries: list[dict], seed: int) -> dict:
     by_sig: dict[tuple, list] = {}
     for qid, sig, feat in qs:
         by_sig.setdefault(sig, []).append((qid, feat))
-    near = {q["id"]: [] for q in queries}  # (distance, parts, record)
+    near = {q["id"]: [] for q in queries}  # (distance, parts, record), one position a game (RG-1)
+    exclude = {tuple(x) for q in queries for x in q.get("exclude", [])}  # held-out games
     seen = {q["id"]: 0 for q in queries}
     pool = {q["id"]: [] for q in queries}
     games = positions = 0
@@ -92,9 +96,13 @@ def scan(path: str, queries: list[dict], seed: int) -> dict:
                 continue
             if "FEN" in game.headers:
                 continue
+            h = game.headers
+            if (h.get("White"), h.get("Black"), h.get("Date")) in exclude:
+                continue
             games += 1
             moves = list(game.mainline_moves())
             board = game.board()
+            nearest: dict = {}  # RG-1: this game's nearest position to each query
             for ply, move in enumerate(moves[:LAST]):
                 if ply >= FIRST:
                     hits = by_sig.get(signature(board))
@@ -104,12 +112,8 @@ def scan(path: str, queries: list[dict], seed: int) -> dict:
                         for qid, qfeat in hits:
                             d, parts = distance(qfeat, feat)
                             ref = None
-                            best = near[qid]
-                            if len(best) < KEEP or d < best[-1][0]:
-                                ref = _record(game, board, moves, ply)
-                                best.append((d, parts, ref))
-                                best.sort(key=lambda x: x[0])
-                                del best[KEEP:]
+                            if qid not in nearest or d < nearest[qid][0]:
+                                nearest[qid] = (d, parts, ply, board.copy(stack=False))
                             seen[qid] += 1
                             if len(pool[qid]) < KEEP:
                                 pool[qid].append((d, parts, ref or _record(game, board, moves, ply)))
@@ -118,6 +122,12 @@ def scan(path: str, queries: list[dict], seed: int) -> dict:
                                 if j < KEEP:
                                     pool[qid][j] = (d, parts, ref or _record(game, board, moves, ply))
                 board.push(move)
+            for qid, (d, parts, ply, at) in nearest.items():
+                best = near[qid]
+                if len(best) < CANDIDATES or d < best[-1][0]:
+                    best.append((d, parts, _record(game, at, moves, ply)))
+                    best.sort(key=lambda x: x[0])
+                    del best[CANDIDATES:]
     return {"games": games, "positions": positions, "near": near, "pool": pool, "seen": seen}
 
 
@@ -135,7 +145,7 @@ def merge(parts: list[dict], queries: list[dict], seed: int) -> dict:
     out = {}
     for q in queries:
         qid = q["id"]
-        near = sorted((x for p in parts for x in p["near"][qid]), key=lambda x: x[0])[:KEEP]
+        near = sorted((x for p in parts for x in p["near"][qid]), key=lambda x: x[0])[:CANDIDATES]
         weights = [(p["seen"][qid], p["pool"][qid]) for p in parts]
         pool = [x for _, xs in weights for x in xs]
         rng.shuffle(pool)
@@ -143,6 +153,16 @@ def merge(parts: list[dict], queries: list[dict], seed: int) -> dict:
                     "near": [{"distance": d, "parts": pt, **r} for d, pt, r in near],
                     "random": [{"distance": d, "parts": pt, **r} for d, pt, r in pool[:KEEP]]}  # fmt: skip
     return out
+
+
+VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
+
+
+def _material(board: chess.Board) -> int:
+    """The side to move's material lead in pawns."""
+
+    lead = sum(v * (len(board.pieces(t, board.turn)) - len(board.pieces(t, not board.turn))) for t, v in VALUE.items())
+    return lead
 
 
 def engine_scores(queries: list[dict], found: dict, engine_path: str, depth: int) -> None:
@@ -160,6 +180,7 @@ def engine_scores(queries: list[dict], found: dict, engine_path: str, depth: int
             best = score(board)
             played = chess.Move.from_uci(q["played"])
             q["engine"] = {"best": best, "played_loss": best - score(board, played)}
+            q["open"] = abs(best) <= 200 and abs(_material(board)) <= 1  # RG-1: the game still open
             for kind in ("near", "random"):
                 for ref in found[q["id"]][kind]:
                     side = chess.Board(ref["fen"]).turn
@@ -169,8 +190,11 @@ def engine_scores(queries: list[dict], found: dict, engine_path: str, depth: int
                         move = chess.Move.from_uci(uci)
                         if move in board.legal_moves and board.turn == side:
                             tried.append({"move": board.san(move), "at": i, "loss": best - score(board, move)})
-                    ref["transfer"] = {"next": next((t for t in tried if t["at"] == 0), None),
+                    cited = next((t for t in tried if t["at"] < OWN and t["loss"] <= GATE), None)
+                    ref["transfer"] = {"next": next((t for t in tried if t["at"] == 0), None), "cited": cited,
                                        "plan": tried, "legal": len(tried), "of": len(own)}  # fmt: skip
+            # RG-1: the references that stand, the nearest first, three at most
+            found[q["id"]]["accepted"] = [r for r in found[q["id"]]["near"] if r["transfer"]["cited"]][:KEEP]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -187,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.out.exists() and args.rescore:  # the scan kept: only the engine again
         found = json.loads(args.out.read_text(encoding="utf-8"))["found"]
     else:
-        with ProcessPoolExecutor(max_workers=len(args.pgns)) as pool:
+        with ProcessPoolExecutor(max_workers=min(14, len(args.pgns))) as pool:
             parts = list(pool.map(scan, args.pgns, [queries] * len(args.pgns),
                                   [args.seed + i for i in range(len(args.pgns))]))  # fmt: skip
         found = merge(parts, queries, args.seed)

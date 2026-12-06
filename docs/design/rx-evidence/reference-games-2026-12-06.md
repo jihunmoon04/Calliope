@@ -114,3 +114,63 @@ run the same way against the broadcast games.
     position a game.
 - Two queries matched other games exactly at both ply 30 and ply 50 (a shared long line). That
   suggests a theory or repetition line worth checking before citing.
+
+## RG-1: the whole archive, one position a game, the engine's check, a blind review
+
+The owner asked for the strengthened run without limiting it to open games (2026-12-06).
+
+**Changes** (`tools/refgames/experiment.py`):
+- One position a game: the game's nearest position to each query. The eight nearest games are
+  kept.
+- A reference stands when one of its side's next four moves is legal in the query and loses at
+  most 50 cp there (Stockfish 19, depth 14). The three nearest that stand are kept.
+- The index is the whole Lichess broadcast archive: 82 months from 2020-01 to 2026-11, about 1.34M
+  games, comments stripped (`fetch.py`). The query games' own records are left out.
+
+**Queries.**
+- 21 positions of the owner's game: every eighth ply from 10 to 170, open or not.
+- 20 positions from ten held-out August 2026 games with both players rated 1800–2200 (plies 30 and
+  50, no check, no capture).
+- A position is open when the engine's evaluation is within 2.00 and the material within a pawn.
+
+| Set | Positions | With a reference that stands | Random references that would pass |
+|---|---|---|---|
+| Club, open | 16 | 14 | 7 of 48 |
+| Club, decided | 4 | 3 | 0 of 12 |
+| Owner, open | 5 | 3 | 3 of 15 |
+| Owner, decided | 16 | 10 (mostly queen against bare king) | 5 of 48 |
+
+**Blind review.**
+- The packet (`report.py --min-pieces 8`) holds the 21 positions of eight or more pieces with a
+  standing reference: 17 club, 4 owner.
+- Each position shows its standing references and three random ones, shuffled: 108 references.
+- Codex (GPT-6.2-Sol) and Antigravity rated each one: does it show a plan a club player could use
+  in the query position?
+- Scored by `score_blind.py`:
+
+| | Codex: stood | Codex: random | Antigravity: stood | Antigravity: random |
+|---|---|---|---|---|
+| Club, yes / weak / no | 20 / 10 / 5 | 6 / 11 / 34 | 12 / 9 / 14 | 0 / 1 / 50 |
+| Owner, yes / weak / no | 7 / 3 / 0 | 1 / 3 / 8 | 5 / 3 / 2 | 0 / 0 / 12 |
+| Positions with a standing reference rated yes | 16 of 21 | | 10 of 21 | |
+
+The two raters agreed on 64 of 108. 16 of 21 positions had a standing reference that at least one
+rater called usable, and 10 of 21 had one that both did.
+
+**Reading.**
+- **The signal is real.** Both raters found standing references usable far more often than random
+  ones of the same material: 34–57% against 0–12%.
+- **Not reliable enough to cite unread.** By the pass mark (seven of ten positions), Codex passes
+  (club 13 of 17) and Antigravity does not (club 7 of 17).
+- **Antigravity's "no" for standing references names two failures:**
+  - The reference's plan rests on piece placements the query lacks (a pinned rook, a queen on
+    another square, castling rights already lost). A single legal, sound move passes the engine's
+    check without the plan transferring.
+  - The reference side blundered within the moves shown, so the game is a poor example.
+- **Next filters** (all free):
+  - require more of the reference's plan to transfer (two or more of its side's next moves);
+  - check the reference's own continuation with the engine and drop games that blunder in it;
+  - weigh piece placement more.
+- A writer model reading the references, with the engine at hand, can make the raters' judgement
+  itself. That suggests the new harness should receive references as candidates and cite one only
+  when it applies, rather than cite whatever the retrieval returns.

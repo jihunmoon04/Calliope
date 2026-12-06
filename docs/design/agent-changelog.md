@@ -2472,3 +2472,20 @@ The scripts are `tools/refgames/experiment.py` (the scan, the matching and the e
 Python 3.14's `compression.zstd`). They are experiment code, not product code. The data stays
 outside the repository. No tests: experiment code, not run by the app. No score row: no harness
 change.
+
+## 2026-12-06 — RG-1: references from the whole broadcast archive, checked by the engine and rated blind (branch `agent/refgames`)
+
+RG-0 repeated with the owner's corrections:
+- one position a game, eight nearest games kept;
+- a reference stands only when one of its side's next four moves is sound in the user's position;
+- the whole Lichess broadcast archive (82 months, about 1.34M games, `tools/refgames/fetch.py`);
+- 21 positions of the owner's game and 20 held-out club positions (1800–2200), without limiting
+  them to open games.
+
+Club positions had a standing reference in 17 of 20. A blind review of 108 references
+(`score_blind.py`) found standing ones usable 57% (Codex) and 34% (Antigravity) of the time,
+against 12% and 0% for random references of the same material. The record, with the raters'
+reasons and the next filters, is in
+[`rx-evidence/reference-games-2026-12-06.md`](rx-evidence/reference-games-2026-12-06.md).
+
+No tests: experiment code, not run by the app. No score row: no harness change.
