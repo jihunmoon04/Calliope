@@ -2226,3 +2226,10 @@ The web app (`tools.serve`, `DEFAULT_HARNESS_REVISION`) and `python -m tools.rx 
 24; `--harness-revision 23` keeps the previous one. The rows behind it are `rev24-kinds-claude-1`,
 `-2` against `rev23-control-kinds-1`, `-2` (above).
 
+**Tests (2026-12-06).** In WSL: `tests/agent` (without `test_digest.py`), 988 passed. The rest of
+`tests` (without zstd), 1,406 passed and 38 skipped. The failures:
+- `tests/tools/test_calibrate_curve.py`: 2 failed and 2 errors, which fail the same way without these
+  changes.
+- `tests/facts/search/test_uci_adapter.py::test_no_readyok_and_no_bestmove_after_stop_raise`: failed
+  once under the full run's load; it passed three times alone and on `main`.
+
