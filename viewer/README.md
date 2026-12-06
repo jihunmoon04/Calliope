@@ -56,6 +56,14 @@ seven pieces or fewer and each move that threw away a win or a draw, with the mo
 The tablebase is the Lichess API by default; `tools.serve --tablebase PATH` uses Syzygy files on
 the machine instead, and `--tablebase off` turns it off.
 
+Below that, a few moves have a 「국면 해설」 card (PX-D, `/api/games/<id>/positional`). It
+describes the position, then how a similar position went on in a game between players rated 2000
+or more, from the Lichess broadcast archive (CC BY-SA 4.0). The cited games are linked. A ◇ in
+the move list marks these moves, and 「다음 국면 해설 →」 in the bar goes to the next one. The cards
+are written together with the AI commentary, on its model, when the reference index exists
+(`python -m tools.positional.index build`, kept at `DATA/positional/index.sqlite`;
+`tools.serve --positional-index PATH` or `--no-positional`).
+
 The engine's explanation is folded at the end of the card in Korean (「엔진 설명」), with the English
 under it (「영어 원문」). The Korean is read back from `phrases_en_v1` in the page (KO-1,
 `PHRASES_KO`), so the documents and the analysis cache stay as they are.

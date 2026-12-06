@@ -413,3 +413,48 @@ Tests: `tests/tools/test_positional_writer.py` (6):
 - a written card kept as written, a skip and a broken answer logged, through a scripted client.
 
 With the index's 8 and the package boundaries, 26 passed.
+
+## 13. P2: serving and the viewer (2026-12-06)
+
+**The server.**
+- `GET /api/games/<id>/positional` gives the kept cards and their run's state. The state is one
+  of `none`, `queued`, `running`, `done` or `failed`.
+- `POST` to the same route starts a run alone. It takes an optional `model`; `force` writes the
+  cards again even when the kept ones are current.
+- `start_commentary` starts the cards beside the commentary, on the commentary's model (Q3).
+- `busy()` counts both runs.
+
+**The runner.** `tools/serve/positional.py`, `PositionalJobs`:
+- one worker, a game at a time;
+- each run uses the index, the engine (filter 1) and the model's client: the Claude API, or
+  OpenRouter for other models;
+- a game's cards are current when their index, guide and model match. Current cards are not
+  written again unless forced;
+- with no index, the runner is off and gives a reason.
+
+`tools.serve` gained `--positional-index` and `--no-positional`.
+
+**The viewer.**
+- **The card:** 「국면 해설」 sits after the card and the CX-1 lines. The text is escaped. Only the
+  cited references are listed, each linked when its link is `https`, with the source line.
+- **The move list:** a ◇ marks the moves that have a card.
+- **The bar:** 「다음 국면 해설 →」 goes to the next one.
+- **While a run is queued or running,** the bar says 「국면 해설 작성 중…」 and the route is read
+  again every 4 s.
+- **Not done:** §6's 「참고 국면 보기」 (the reference's board). The stored cards keep each
+  reference's ply but not its position. It comes later.
+
+**Checked** on a server on another port with the owner's game, whose P1 cards are kept:
+- the card at ply 7 under the code card and the opening line;
+- the reference linked, and the ◇ marks;
+- the jump button.
+
+Tests (16):
+- `tests/server/test_positional_route.py` (5): the runner writes once and again when forced or on
+  another model; a failed run; no index; the route without a runner; the cards starting with the
+  commentary on its model, the analysis first, `force`'s type, and `busy`;
+- `tests/viewer/test_viewer_positional.py` (2): the cited references only, escaping, a link that is
+  not `https`, and the plies in order.
+
+With `tests/viewer`, `tests/server`, the launcher, the positional tools and the package boundaries:
+303 passed, 1 skipped.

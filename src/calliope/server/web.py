@@ -33,6 +33,7 @@ COMMENTARY = re.compile(r"^/api/games/([0-9a-f]{64})/commentary$")  # AG-D §8
 COMMENTARY_JOB = re.compile(r"^/api/games/([0-9a-f]{64})/commentary/job$")
 COMMENTARY_CANCEL = re.compile(r"^/api/games/([0-9a-f]{64})/commentary/cancel$")
 CONTEXT = re.compile(r"^/api/games/([0-9a-f]{64})/context$")  # CX-1: opening names, tablebase verdicts
+POSITIONAL = re.compile(r"^/api/games/([0-9a-f]{64})/positional$")  # PX-D §5: the positional cards
 IMMUTABLE = "private, max-age=31536000, immutable"
 # UI-1, UI-5: the viewer's fonts, icons and app manifest, by name from `viewer/` only; no other
 # file is served
@@ -110,6 +111,8 @@ class Server(ThreadingHTTPServer):
         self.tablebase = None
         self._context_locks: dict[str, threading.Lock] = {}  # one build a game; the prober is serial
         self._context_guard = threading.Lock()
+        # PX-D §5: the positional cards' jobs (`tools.serve.positional.PositionalJobs`), None for none
+        self.positional_jobs = None
         super().__init__(address, Handler)
 
     # -- a game's context from prior data (CX-1) -----------------------------------------------
@@ -155,6 +158,39 @@ class Server(ThreadingHTTPServer):
                 except OSError as error:
                     log.warning("cannot keep the context of %s: %s", jid, error)
             return context
+
+    # -- the positional cards (PX-D §5) ----------------------------------------------------------
+
+    def positional(self, jid: str) -> dict:
+        """The game's positional cards and their job's state; without a job runner, the kept cards."""
+
+        pjobs = self.positional_jobs
+        if pjobs is not None:
+            return pjobs.status(jid)
+        raw = read_or_none(self.jobs.games / jid / "positional.json")
+        try:
+            doc = json.loads(raw) if raw is not None else None
+        except ValueError:
+            doc = None
+        cards = doc.get("cards") if isinstance(doc, dict) and isinstance(doc.get("cards"), list) else []
+        return {"available": False, "reason": "국면 해설 생성기가 활성화되지 않았습니다.",
+                "state": "done" if doc else "none", "cards": cards}  # fmt: skip
+
+    def start_positional(self, jid: str, model: str | None = None, *, force: bool = False) -> tuple[HTTPStatus, dict]:
+        status = self.jobs.status(jid)
+        if status is None:
+            return HTTPStatus.NOT_FOUND, {"error": "no such game"}
+        if status["state"] != "done" or self.jobs.result(jid) is None:
+            return HTTPStatus.CONFLICT, {"error": "분석이 완료된 대국만 국면 해설을 만들 수 있습니다."}
+        pjobs = self.positional_jobs
+        if pjobs is None or not pjobs.capabilities().get("available"):
+            reason = pjobs.capabilities().get("reason") if pjobs is not None else None
+            return HTTPStatus.SERVICE_UNAVAILABLE, {"error": reason or "국면 해설 생성기가 활성화되지 않았습니다."}
+        try:
+            answer, active = pjobs.start(jid, model, force=force)
+        except (RuntimeError, ValueError) as error:
+            return HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(error)}
+        return (HTTPStatus.OK if active or answer.get("state") == "done" else HTTPStatus.ACCEPTED), answer
 
     # -- AI commentary (AG3b; UX-4 starts it after the analysis) ------------------------------
 
@@ -207,6 +243,11 @@ class Server(ThreadingHTTPServer):
             return HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(error)}
         except ValueError as error:  # a model this server does not offer
             return HTTPStatus.BAD_REQUEST, {"error": str(error)}
+        # PX-D Q3: the positional cards in parallel, on the commentary's model
+        if self.positional_jobs is not None and self.positional_jobs.capabilities().get("available"):
+            code, _ = self.start_positional(jid, cstatus.get("model") or model)
+            if code not in (HTTPStatus.OK, HTTPStatus.ACCEPTED):
+                log.info("positional cards of %s not started (%s)", jid, int(code))
         return (HTTPStatus.OK if active else HTTPStatus.ACCEPTED), cstatus
 
     def busy(self) -> bool:
@@ -214,9 +255,11 @@ class Server(ThreadingHTTPServer):
 
         if any(g.get("state") in ("queued", "running") for g in self.jobs.summaries()):
             return True
-        cjobs = self.commentary_jobs
-        active = getattr(cjobs, "active", None)
-        return bool(callable(active) and active())
+        for runner in (self.commentary_jobs, self.positional_jobs):  # PX-D: its cards too
+            active = getattr(runner, "active", None)
+            if callable(active) and active():
+                return True
+        return False
 
     def commentary_available(self) -> bool:
         cjobs = self.commentary_jobs
@@ -322,6 +365,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(HTTPStatus.OK, self.server.game_context(match[1]))
             except InputError:
                 return self._error(HTTPStatus.CONFLICT, "the job's game cannot be read")
+        if match := POSITIONAL.match(path):  # PX-D §5
+            if jobs.status(match[1]) is None:
+                return self._error(HTTPStatus.NOT_FOUND, "no such game")
+            return self._json(HTTPStatus.OK, self.server.positional(match[1]))
         if match := COMMENTARY_JOB.match(path):
             if jobs.status(match[1]) is None:
                 return self._error(HTTPStatus.NOT_FOUND, "no such game")
@@ -485,6 +532,20 @@ class Handler(BaseHTTPRequestHandler):
             if model is not None and (not isinstance(model, str) or not model.strip()):
                 return self._error(HTTPStatus.BAD_REQUEST, "model must be a non-empty string")
             code, answer = self.server.start_commentary(match[1], model)
+            return self._json(code, answer)
+        if match := POSITIONAL.match(path):  # PX-D §5: the cards alone, written again with `force`
+            if not self._trusted_host():
+                return self._error(HTTPStatus.FORBIDDEN, "untrusted Host header")
+            body = self._read_json_object(allow_empty=True)
+            if body is None:
+                return
+            model = body.get("model")
+            if model is not None and (not isinstance(model, str) or not model.strip()):
+                return self._error(HTTPStatus.BAD_REQUEST, "model must be a non-empty string")
+            force = body.get("force", False)
+            if not isinstance(force, bool):
+                return self._error(HTTPStatus.BAD_REQUEST, "force must be a boolean")
+            code, answer = self.server.start_positional(match[1], model, force=force)
             return self._json(code, answer)
         if match := COMMENTARY_CANCEL.match(path):
             if not self._trusted_host():

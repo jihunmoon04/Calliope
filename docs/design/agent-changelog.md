@@ -2557,3 +2557,28 @@ Faults left for P3: labels in two cards, years not given in two, cards longer th
 record is PX-D §12.
 
 Tests: `tests/tools/test_positional_writer.py` (6). No score row: no harness change.
+
+## 2026-12-06 — PX P2: the positional cards in the app (branch `agent/positional`)
+
+PX-D §9, step 3. The owner asked for P2 before the design's review.
+
+- **The server:**
+  - `GET` and `POST /api/games/<id>/positional`;
+  - the cards start with the AI commentary, on its model;
+  - `busy()` counts their run.
+- **The runner:**
+  - `tools/serve/positional.py` runs `tools.positional.writer`, one game at a time;
+  - it keeps the cards in the game's `positional.json`, and does not write current cards again
+    unless forced;
+  - it is off without the index.
+- **The viewer:**
+  - 「국면 해설」 after the card and its prior data;
+  - ◇ on the moves with a card, and 「다음 국면 해설 →」;
+  - a line while the cards are written.
+
+The reference board (§6) is not done. Checked in the browser on the owner's game. The record is
+PX-D §13.
+
+Tests: `tests/server/test_positional_route.py` (5), `tests/viewer/test_viewer_positional.py` (2).
+In WSL, the viewer, server, launcher and positional tests: 303 passed, 1 skipped. No score row: the
+harness is unchanged.
