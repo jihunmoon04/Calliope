@@ -98,7 +98,9 @@ def distance(q: dict, c: dict) -> float:
         pawn += chess.popcount(diff & ~CENTRAL) + 1.5 * chess.popcount(diff & CENTRAL)
     king = 0.0
     for a, b in zip(q["kings"], c["kings"], strict=True):
-        king += chess.square_distance(a, b) + (3 if _wing(a) != _wing(b) and 1 not in (_wing(a), _wing(b)) else 0)
+        king += chess.square_distance(a, b) + (
+            3 if _wing(a) != _wing(b) and 1 not in (_wing(a), _wing(b)) else 0
+        )
     piece = sum(chess.popcount(a ^ b) for a, b in zip(q["pieces"], c["pieces"], strict=True))
     return 2 * pawn + king + 0.5 * piece
 
@@ -221,7 +223,9 @@ def build(pgns: list[str], out: Path, floor: int = BUILD_FLOOR, workers: int = 1
                "positions": sum(p["positions"] for p in parts),
                "build_seconds": round(merged - started, 1),
                "index_seconds": round(time.perf_counter() - merged, 1)}  # fmt: skip
-    con.executemany("INSERT OR REPLACE INTO meta VALUES (?,?)", [(k, json.dumps(v)) for k, v in summary.items()])
+    con.executemany(
+        "INSERT OR REPLACE INTO meta VALUES (?,?)", [(k, json.dumps(v)) for k, v in summary.items()]
+    )
     con.commit()
     con.execute("VACUUM")
     con.close()
@@ -234,7 +238,11 @@ def build(pgns: list[str], out: Path, floor: int = BUILD_FLOOR, workers: int = 1
 
 def _row_features(row, cs: tuple[int, ...]) -> dict:
     wp, bp, kings, pieces = row
-    return {"pawns": (_u64(wp), _u64(bp)), "kings": (kings // 64, kings % 64), "pieces": unpack_pieces(pieces, cs)}
+    return {
+        "pawns": (_u64(wp), _u64(bp)),
+        "kings": (kings // 64, kings % 64),
+        "pieces": unpack_pieces(pieces, cs),
+    }
 
 
 def _lenient(cs: tuple[int, ...]) -> list[tuple[tuple[int, ...], float, str]]:
@@ -273,9 +281,13 @@ class Index:
         return row[0] if row else 0
 
     def _rows(self, sql: str, args: tuple):
-        return self.con.execute(f"SELECT game, ply, wp, bp, kings, pieces FROM positions WHERE {sql}", args)
+        return self.con.execute(
+            f"SELECT game, ply, wp, bp, kings, pieces FROM positions WHERE {sql}", args
+        )
 
-    def _collect(self, best: dict, rows, qf: dict, penalty: float, cs: tuple[int, ...], stage: str) -> int:
+    def _collect(
+        self, best: dict, rows, qf: dict, penalty: float, cs: tuple[int, ...], stage: str
+    ) -> int:
         n = 0
         for game, ply, wp, bp, kings, pieces in rows:
             n += 1
@@ -296,7 +308,9 @@ class Index:
         wp, bp = _s64(qf["pawns"][0]), _s64(qf["pawns"][1])
         seen = {}
         if self.size(sig) <= SCAN_LIMIT:
-            seen["scan"] = self._collect(best, self._rows("sig = ? AND elo >= ?", (sig, floor)), qf, penalty, cs, tag)
+            seen["scan"] = self._collect(
+                best, self._rows("sig = ? AND elo >= ?", (sig, floor)), qf, penalty, cs, tag
+            )
             return seen
         if pawns == "both":
             seen["same_pawns"] = self._collect(best, self._rows("sig = ? AND wp = ? AND bp = ? AND elo >= ?",
@@ -319,11 +333,15 @@ class Index:
         cs = counts(board)
         qf = features(board)
         best: dict[int, tuple[float, int, str]] = {}
-        stages = {"exact": self._search(best, board.turn, cs, qf, 0.0, floor, pawns="both", tag="exact")}
+        stages = {
+            "exact": self._search(best, board.turn, cs, qf, 0.0, floor, pawns="both", tag="exact")
+        }
         exact_games = len(best)
         if lenient and exact_games < MIN_EXACT:
             for c, penalty, changed in _lenient(cs):
-                pawns = {"black": "white", "white": "black", "both": "both"}[changed]  # the unchanged pawns
+                pawns = {"black": "white", "white": "black", "both": "both"}[
+                    changed
+                ]  # the unchanged pawns
                 stages[f"lenient:{changed}:{penalty}"] = self._search(best, board.turn, c, qf, penalty, floor,
                                                                       pawns=pawns, tag="lenient")  # fmt: skip
         ranked = sorted(best.items(), key=lambda x: (x[1][0], x[0]))
@@ -331,7 +349,9 @@ class Index:
         for game, (d, ply, stage) in ranked:
             if len(out) >= k:
                 break
-            elo, headers, moves = self.con.execute("SELECT elo, headers, moves FROM games WHERE id = ?", (game,)).fetchone()
+            elo, headers, moves = self.con.execute(
+                "SELECT elo, headers, moves FROM games WHERE id = ?", (game,)
+            ).fetchone()
             h = json.loads(headers)
             if (h.get("White"), h.get("Black"), h.get("Date")) in exclude:
                 continue

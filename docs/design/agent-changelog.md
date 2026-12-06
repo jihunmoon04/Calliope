@@ -2533,3 +2533,27 @@ Tests: `tests/tools/test_positional_index.py` (8): the packing and sampling, the
 lenient materials, the query's one position a game, the floor, the shared-line filter, held-out
 games, lenient material finding a pawn-down position, filter 1 on a scripted engine, and the illegal
 record left out. No score row: no harness change.
+
+## 2026-12-06 — PX P1: the selection, the packet and the writer (branch `agent/positional`)
+
+PX-D §9, step 2:
+- `tools/positional/packet.py` chooses a game's positions (§2) and builds each one's packet: the
+  board, the move that led to it, the stored evaluation and best move, `pawns_v1`, the kings,
+  the material, the opening, and five references with their differences.
+- `writer.py` sends one request a position, four at a time, to Haiku 5.5. It stores the cards as
+  written in the game's `positional.json`, with the facts rev. 1's checks would have caught,
+  recorded only.
+- The guide is `positional_ko_v2.md`. v1 is kept as the first run's.
+
+The design changed in one point: one request a position, not a game. One request a game repeated
+itself up to its 16k-token limit (PX-D §4, §12).
+
+On the owner's game:
+- nine cards, at plies 7–89, each citing a reference with its players and moves;
+- $0.014, 51 s;
+- four runs in all, about $0.045.
+
+Faults left for P3: labels in two cards, years not given in two, cards longer than asked. The
+record is PX-D §12.
+
+Tests: `tests/tools/test_positional_writer.py` (6). No score row: no harness change.

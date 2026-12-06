@@ -140,8 +140,10 @@ the server's engine. No API cost.
 
 ## 4. The writer
 
-One request a game, to the model chosen for the game (Haiku 5.5 by default, through the Claude API
-client the harness already uses). No tools. The answer is JSON.
+One request a position, four at a time, to the model chosen for the game (Haiku 5.5 by default,
+through the Claude API client the harness already uses). Each answer is capped at 4k tokens. No
+tools. The answer is JSON. Rev. 2 had one request a game; in P1 that answer repeated itself up to
+its 16k-token limit (§12).
 
 **The packet** (built by code, one section per selected position):
 
@@ -194,8 +196,8 @@ If P3 finds invented games or moves, checks can come back as a later revision.
 
 **Cost** (Haiku 5.5, ≤100k tier): a packet of about 3k tokens a position. Ten positions come to
 about 30k tokens in, written to the cache once, plus about 3k out. That is about $0.01 a game. On
-Sonnet 5.5 it is about 20 times that. These are estimates; P1 measures them before any repeated
-run.
+Sonnet 5.5 it is about 20 times that. P1 measured $0.012–0.014 a game, with nine requests and
+45k tokens in and 17k out (§12).
 
 ## 5. Storage and serving
 
@@ -358,3 +360,56 @@ Coverage of the positions a card needs:
 The owner's quiet middlegame (plies 26–74) is where references are far (21–36). Per owner point 2
 and §2, the writer gets them anyway and judges their fit. P1 shows whether it writes anything
 useful from them.
+
+## 12. P1 run (2026-12-06)
+
+`tools/positional/packet.py` (§2 and §4: the selection and the packet), `writer.py` (the requests,
+the cards, the recorded facts, `positional.json`) and the guide
+`tools/positional/prompts/positional_ko_v2.md`. Run on the owner's latest game (Labadi5 733 –
+moorumuru 754, 175 plies). The runs are kept as `run-own-v1.json` and `run-own-v2.json` beside the
+index.
+
+**The selection.**
+- **Nine positions:** plies 7, 15, 23, 36, 50, 59, 73, 81 and 89.
+- **Ply 7** is the first out of book: CX-1 names the opening up to ply 6.
+- **Left out:** plies where White stood more than five pawns down (around ply 30) and the
+  endgame of seven pieces or fewer from ply 91.
+- **References:** filter 1 dropped 0–2 references at a position, and each kept five.
+- **The packet:** 50k characters, about 5k tokens a position.
+
+**The runs**, all on Haiku 5.5:
+
+| Run | Guide | Requests | Cards citing a reference | Cost | Seconds |
+| --- | --- | --- | --- | --- | --- |
+| 1 | v1 (cite only when the differences do not break the idea) | one a game | 2 of 9 | $0.0065 | 45 |
+| 2 | v2 (lenient: always cite the most useful one, name the differences) | one a game | none stored: the answer repeated itself up to 16k tokens | $0.012 | 92 |
+| 3 | v2 | one a position | 9 of 9 | $0.012 | 47 |
+| 4 | v2, labels and missing years forbidden in the text | one a position | 9 of 9 | $0.014 | 51 |
+
+**What the cards are like** (run 4, kept in the game's `positional.json`).
+- **Shape:** about five sentences and 420 characters a card. Each card does three things:
+  - names the position's main features (isolated pawns, passed pawns, half-open files, the
+    kings);
+  - introduces one reference with its players, event or year and the moves that followed;
+  - says what differs and what idea might still apply.
+- **An example, ply 7:** 「2023년 Suleymanli–Mamedyarov 대국(9th Gashimov Memorial)의 비슷한 국면에서
+  흑은 7...Nc6으로 나이트를 먼저 전개했고, 이어서 8.h3 Be6 9.Qb5 O-O-O 10.Qxa5 Nxa5로 퀸 교환이
+  이루어졌습니다.」
+- **Faults that stand, as the owner's rev. 2 asks.** P3 counts them.
+  - **Labels:** a label appears in the text in 2 cards ("R3(Baumann–Vladov)", "대국(R1)"), though
+    the guide forbids it.
+  - **Years:** a year the packet did not give, in 2 cards ("2023년이 아닌 연도 미상", "2022~2023년대").
+    That game's PGN has no date.
+  - **The recorded facts:** one move outside the packet, "Nc3" (a placement read as a move).
+    No unknown label, no uncited player.
+  - **Length:** the cards are longer than §1's 2–4 sentences.
+
+Tests: `tests/tools/test_positional_writer.py` (6):
+- the book's end and the decided bound;
+- the spacing, the nearest in a window and the cap;
+- no later move in the packet;
+- the recorded facts;
+- fenced and bare answers;
+- a written card kept as written, a skip and a broken answer logged, through a scripted client.
+
+With the index's 8 and the package boundaries, 26 passed.

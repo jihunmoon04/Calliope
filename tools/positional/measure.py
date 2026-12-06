@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import chess
+import chess.engine
 
 from tools.positional.filters import blunder
 from tools.positional.index import FLOOR, Index
@@ -37,8 +38,6 @@ def measure(ix: Index, queries: list[dict], engine_path: str | None) -> dict:
     rows = []
     engine = None
     if engine_path:
-        import chess.engine
-
         engine = chess.engine.SimpleEngine.popen_uci(engine_path)
     try:
         for q in queries:
@@ -47,7 +46,9 @@ def measure(ix: Index, queries: list[dict], engine_path: str | None) -> dict:
                    "pieces": chess.popcount(chess.Board(q["fen"]).occupied)}  # fmt: skip
             for floor in FLOORS:
                 row[f"floor{floor}"] = _summary(ix.query(q["fen"], floor=floor, exclude=exclude))
-            row["floor2000_strict"] = _summary(ix.query(q["fen"], floor=FLOOR, exclude=exclude, lenient=False))
+            row["floor2000_strict"] = _summary(
+                ix.query(q["fen"], floor=FLOOR, exclude=exclude, lenient=False)
+            )
             if engine:
                 kept, dropped = [], []
                 for ref in ix.query(q["fen"], floor=FLOOR, exclude=exclude)["references"]:
@@ -77,7 +78,9 @@ def totals(rows: list[dict]) -> dict:
                 "positions": len(s),
                 "with_a_game": sum(x["games"] > 0 for x in s),
                 "with_a_close_game": sum(x["close"] > 0 for x in s),
-                "nearest_median": statistics.median([x["nearest"] for x in s if x["nearest"] is not None] or [0]),
+                "nearest_median": statistics.median(
+                    [x["nearest"] for x in s if x["nearest"] is not None] or [0]
+                ),
                 "seconds_max": max((x["seconds"] for x in s), default=0),
             }
         if g and "writer" in g[0]:
@@ -97,7 +100,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     queries = json.loads(args.queries.read_text(encoding="utf-8"))
     if args.found:
-        flags = {q["id"]: q.get("open") for q in json.loads(args.found.read_text(encoding="utf-8"))["queries"]}
+        flags = {
+            q["id"]: q.get("open")
+            for q in json.loads(args.found.read_text(encoding="utf-8"))["queries"]
+        }
         for q in queries:
             q["open"] = flags.get(q["id"])
     result = measure(Index(args.index), queries, args.engine)

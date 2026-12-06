@@ -22,7 +22,15 @@ RUY = "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8
 QGD = "1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 h6 7. Bh4 b6 8. cxd5 Nxd5 9. Bxe7 Qxe7 10. Nxd5 exd5 11. Bd3 c5"
 
 
-def _pgn(white: str, black: str, welo: int, belo: int, moves: str, result: str = "1-0", date: str = "2025.01.01") -> str:
+def _pgn(
+    white: str,
+    black: str,
+    welo: int,
+    belo: int,
+    moves: str,
+    result: str = "1-0",
+    date: str = "2025.01.01",
+) -> str:
     return (f'[Event "Test"]\n[Date "{date}"]\n[White "{white}"]\n[Black "{black}"]\n[WhiteElo "{welo}"]\n'
             f'[BlackElo "{belo}"]\n[Result "{result}"]\n[GameURL "https://example.org/{white}"]\n\n{moves} {result}\n\n')  # fmt: skip
 
@@ -111,7 +119,11 @@ class _Engine:
     def analyse(self, board, limit):
         import chess.engine
 
-        return {"score": chess.engine.PovScore(chess.engine.Cp(self.bad.get(board.fen(), 0)), board.turn)}
+        return {
+            "score": chess.engine.PovScore(
+                chess.engine.Cp(self.bad.get(board.fen(), 0)), board.turn
+            )
+        }
 
 
 def test_blunder_filter_reads_only_the_reference_sides_moves(tmp_path):
@@ -120,7 +132,9 @@ def test_blunder_filter_reads_only_the_reference_sides_moves(tmp_path):
     ix = _index(tmp_path, _pgn("A", "B", 2400, 2300, RUY + " 12. a3 c5 13. d5 c4 14. Nf1 Nc5"))
     ref = ix.query(_board(RUY, 16).fen(), floor=1800)["references"][0]
     assert ref["ply"] == 16 and blunder(_Engine({}), ref) is None
-    after_own = _board(RUY + " 12. a3 c5 13. d5 c4 14. Nf1 Nc5", 17).fen()  # after the side's first move
+    after_own = _board(
+        RUY + " 12. a3 c5 13. d5 c4 14. Nf1 Nc5", 17
+    ).fen()  # after the side's first move
     assert blunder(_Engine({after_own: 500}), ref) == {"at": 0, "move": "h3", "loss": 500}
     # the opponent's second move gives the side 500, which it keeps: not the side's blunder
     line = RUY + " 12. a3 c5 13. d5 c4 14. Nf1 Nc5"
@@ -132,5 +146,7 @@ def test_blunder_filter_reads_only_the_reference_sides_moves(tmp_path):
 
 
 def test_a_record_with_an_illegal_move_is_left_out(tmp_path):
-    ix = _index(tmp_path, _pgn("A", "B", 2400, 2300, RUY + " 12. Ke5"), _pgn("C", "D", 2400, 2300, QGD))
+    ix = _index(
+        tmp_path, _pgn("A", "B", 2400, 2300, RUY + " 12. Ke5"), _pgn("C", "D", 2400, 2300, QGD)
+    )
     assert ix.meta["games"] == 1

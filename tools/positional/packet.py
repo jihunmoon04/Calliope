@@ -1,0 +1,304 @@
+"""PX-D §2 and §4: which positions of a game get a card, and the packet the writer reads.
+
+A position is the board after a ply. The packet holds what is known at that position: the board,
+the move that led to it, the stored analysis's evaluation and best move there, the pawn structure
+(`pawns_v1` of the fact engine), the kings, the material, the opening name, and up to five
+reference games with their differences from it. Nothing of the game after the position is in it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from types import SimpleNamespace
+
+import chess
+
+from calliope.facts.families.pawns import PawnsFamily
+from tools.positional.index import FLOOR, Index, reference_board
+
+BOOK_NEAR = 8  # plies after the book's end in which the opening is still named (§4)
+MIN_PIECES = 8  # §2: below it, the tablebase lines speak
+DECIDED_CP = 500  # §2: beyond ±5.00 the game is decided
+SPACING = 8  # §2: plies between cards
+MAX_CARDS = 10
+WRITER_REFS = 5
+SHOWN = 10  # plies of a reference shown after its position
+VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
+NAMES = {chess.PAWN: "pawn", chess.KNIGHT: "knight", chess.BISHOP: "bishop", chess.ROOK: "rook",
+         chess.QUEEN: "queen", chess.KING: "king"}  # fmt: skip
+
+
+@dataclass
+class Position:
+    ply: int
+    fen: str
+    san: str  # the move that led to it, numbered
+    evaluation: dict | None  # {"cp": white's view} or {"mate": n}
+    best: str | None  # the engine's best move in it (SAN)
+    opening: dict | None  # {"eco", "name", "ply", "in_book": bool}
+    references: list[dict] = field(default_factory=list)
+    dropped: list[dict] = field(default_factory=list)  # filter 1's drops
+    first: bool = False  # the first out-of-book card
+
+
+def numbered(board_before: chess.Board, san: str) -> str:
+    n = board_before.fullmove_number
+    return f"{n}.{san}" if board_before.turn == chess.WHITE else f"{n}...{san}"
+
+
+def line_san(board: chess.Board, ucis: list[str]) -> str:
+    out, b = [], board.copy(stack=False)
+    for i, uci in enumerate(ucis):
+        move = chess.Move.from_uci(uci)
+        san = b.san(move)
+        if b.turn == chess.WHITE:
+            out.append(f"{b.fullmove_number}.{san}")
+        elif i == 0:
+            out.append(f"{b.fullmove_number}...{san}")
+        else:
+            out.append(san)
+        b.push(move)
+    return " ".join(out)
+
+
+def _book(context: dict | None) -> tuple[int, list[dict]]:
+    openings = sorted((context or {}).get("openings") or [], key=lambda o: o["ply"])
+    return (openings[-1]["ply"] if openings else 0), openings
+
+
+def _eval(ply: dict) -> dict | None:
+    return ((ply.get("evaluation") or {}).get("played")) or None
+
+
+def candidates(result: dict, context: dict | None) -> list[Position]:
+    """Every position after the book's end that §2's material and decision rules allow."""
+
+    book_end, openings = _book(context)
+    plies = result["plies"]
+    out = []
+    for i, p in enumerate(plies):
+        n = p["ply"]
+        if n <= book_end:
+            continue
+        board = chess.Board(p["fen_after"])
+        if chess.popcount(board.occupied) < MIN_PIECES or board.is_game_over():
+            continue
+        ev = _eval(p)
+        if ev is None or "mate" in ev or abs(ev.get("cp", 0)) > DECIDED_CP:
+            continue
+        nxt = plies[i + 1] if i + 1 < len(plies) else None
+        best = ((nxt or {}).get("evaluation") or {}).get("best_move") or {}
+        named = [o for o in openings if o["ply"] <= n]
+        opening = None
+        if named:
+            last = named[-1]
+            opening = {"eco": last["eco"], "name": last["name"], "ply": last["ply"],
+                       "in_book": n - book_end <= BOOK_NEAR}  # fmt: skip
+        out.append(Position(ply=n, fen=p["fen_after"], san=numbered(chess.Board(p["fen_before"]), p["san"]),
+                            evaluation=ev, best=best.get("san"), opening=opening))  # fmt: skip
+    return out
+
+
+def select(cands: list[Position], nearest: dict[int, float | None]) -> list[Position]:
+    """§2: the first position out of book, then in each window of `SPACING` plies after the last
+    card the one with the nearest reference (ties to the earlier), at most `MAX_CARDS`."""
+
+    if not cands:
+        return []
+    chosen = [cands[0]]
+    cands[0].first = True
+    rest = [c for c in cands[1:] if nearest.get(c.ply) is not None]
+    while len(chosen) < MAX_CARDS:
+        start = chosen[-1].ply + SPACING
+        window = [c for c in rest if start <= c.ply < start + SPACING]
+        if not window:
+            later = [c for c in rest if c.ply >= start]
+            if not later:
+                break
+            window = [c for c in later if c.ply < later[0].ply + SPACING]
+        chosen.append(min(window, key=lambda c: (nearest[c.ply], c.ply)))
+    return chosen
+
+
+def references(
+    ix: Index, pos: Position, engine=None, *, floor: int = FLOOR, exclude=frozenset()
+) -> None:
+    """The nearest games after §3.3's filters, at most `WRITER_REFS`, onto `pos`."""
+
+    from tools.positional.filters import blunder
+
+    found = ix.query(pos.fen, floor=floor, exclude=exclude)
+    for ref in found["references"]:
+        if len(pos.references) >= WRITER_REFS:
+            break
+        b = blunder(engine, ref) if engine is not None else None
+        (pos.dropped if b else pos.references).append({**ref, **({"blunder": b} if b else {})})
+
+
+# --- the packet's text ---
+
+
+def board_text(board: chess.Board) -> str:
+    rows = []
+    for rank in range(7, -1, -1):
+        cells = []
+        for file in range(8):
+            piece = board.piece_at(chess.square(file, rank))
+            cells.append(piece.symbol() if piece else ".")
+        rows.append(f"{rank + 1} " + " ".join(cells))
+    rows.append("  a b c d e f g h")
+    return "\n".join(rows)
+
+
+def _squares(bb: int) -> str:
+    return ", ".join(chess.square_name(s) for s in chess.scan_forward(bb)) or "-"
+
+
+def _material(board: chess.Board) -> str:
+    parts = []
+    for color, name in ((chess.WHITE, "White"), (chess.BLACK, "Black")):
+        pieces = []
+        for t in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.PAWN):
+            n = len(board.pieces(t, color))
+            if n:
+                pieces.append(f"{n} {NAMES[t]}{'s' if n > 1 else ''}")
+        points = sum(v * len(board.pieces(t, color)) for t, v in VALUE.items())
+        parts.append(f"{name}: {', '.join(pieces) or 'king only'} ({points} points)")
+    return "; ".join(parts)
+
+
+def structure(board: chess.Board) -> str:
+    """The pawn structure (`pawns_v1`), the kings and the material, as lines."""
+
+    facts = PawnsFamily().compute(SimpleNamespace(board=board))
+    lines = []
+    for color, name in (("white", "White"), ("black", "Black")):
+        own = [p for p in facts.pawns if p.color == color]
+        flags = []
+        for flag in ("isolated", "doubled", "backward", "passed"):
+            squares = [p.square for p in own if getattr(p, flag)]
+            if squares:
+                flags.append(f"{flag}: {', '.join(squares)}")
+        islands = getattr(facts.islands, color)
+        lines.append(f"{name} pawns: {', '.join(p.square for p in own) or '-'}; {len(islands)} island(s)"
+                     + (f"; {'; '.join(flags)}" if flags else ""))  # fmt: skip
+    files = {"open": [], "half_open_white": [], "half_open_black": []}
+    for f in facts.files:
+        if f.white_pawns == 0 and f.black_pawns == 0:
+            files["open"].append(f.file)
+        elif f.white_pawns == 0:
+            files["half_open_white"].append(f.file)  # no white pawn: half-open for White
+        elif f.black_pawns == 0:
+            files["half_open_black"].append(f.file)
+    lines.append(f"Open files: {', '.join(files['open']) or '-'}; half-open for White (no white pawn): "
+                 f"{', '.join(files['half_open_white']) or '-'}; half-open for Black: "
+                 f"{', '.join(files['half_open_black']) or '-'}")  # fmt: skip
+    for color, name in ((chess.WHITE, "White"), (chess.BLACK, "Black")):
+        king = board.king(color)
+        file, rank = chess.square_file(king), chess.square_rank(king)
+        step = 1 if color == chess.WHITE else -1
+        shield = [chess.square(f, rank + step * k) for k in (1, 2) for f in (file - 1, file, file + 1)
+                  if 0 <= f < 8 and 0 <= rank + step * k < 8]  # fmt: skip
+        own = [
+            s for s in shield if board.piece_type_at(s) == chess.PAWN and board.color_at(s) == color
+        ]
+        rights = []
+        if board.has_kingside_castling_rights(color):
+            rights.append("O-O")
+        if board.has_queenside_castling_rights(color):
+            rights.append("O-O-O")
+        lines.append(f"{name} king: {chess.square_name(king)}; pawns in front of it: "
+                     f"{', '.join(chess.square_name(s) for s in own) or 'none'}; castling: {' and '.join(rights) or 'none'}")  # fmt: skip
+    lines.append(f"Material: {_material(board)}")
+    return "\n".join(lines)
+
+
+def differences(query: chess.Board, ref: chess.Board) -> str:
+    """What differs between the user's position and a reference's, square by square."""
+
+    out = []
+    for color, name in ((chess.WHITE, "White"), (chess.BLACK, "Black")):
+        for t in (chess.PAWN, chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN, chess.KING):
+            here = int(query.pieces_mask(t, color))
+            there = int(ref.pieces_mask(t, color))
+            if here != there:
+                out.append(f"{name} {NAMES[t]}s: here {_squares(here)}; there {_squares(there)}")
+        for side, has in (("O-O", chess.Board.has_kingside_castling_rights),
+                          ("O-O-O", chess.Board.has_queenside_castling_rights)):  # fmt: skip
+            if has(query, color) != has(ref, color):
+                out.append(f"{name} {side} right: here {'yes' if has(query, color) else 'no'}; "
+                           f"there {'yes' if has(ref, color) else 'no'}")  # fmt: skip
+    return "\n".join(f"- {line}" for line in out) or "- none: the same position"
+
+
+def _who(h: dict, side: str) -> str:
+    title = h.get(f"{side}Title", "")
+    return f"{(title + ' ') if title else ''}{h.get(side, '?')} ({h.get(side + 'Elo', '?')})"
+
+
+def _year(h: dict) -> str:
+    year = (h.get("Date") or "")[:4]
+    return year if year.isdigit() else "year not given"
+
+
+def reference_text(label: str, query: chess.Board, ref: dict) -> str:
+    h = ref["headers"]
+    board = reference_board(ref)
+    follow = line_san(board, ref["moves"][ref["ply"] : ref["ply"] + SHOWN])
+    return "\n".join([
+        f"### {label}: {_who(h, 'White')} – {_who(h, 'Black')}",
+        f"Event: {h.get('Event', '?')}, {_year(h)}. Result: {h.get('Result', '?')}. Distance: {ref['distance']}",
+        (f"Its position (after its move {board.fullmove_number - (1 if board.turn == chess.WHITE else 0)}, "
+         f"{'White' if board.turn else 'Black'} to move): FEN {board.fen()}"),
+        board_text(board),
+        "Differences from the position (here = the user's game, there = this game):",
+        differences(query, board),
+        f"What followed in that game: {follow}",
+        f"Link: {h.get('GameURL') or h.get('Site', '')}",
+    ])  # fmt: skip
+
+
+def _eval_text(ev: dict | None) -> str:
+    if not ev:
+        return "unknown"
+    cp = ev.get("cp", 0)
+    side = "White" if cp > 0 else "Black"
+    if abs(cp) < 30:
+        return f"{cp / 100:+.2f} (about equal)"
+    return f"{cp / 100:+.2f} from White's view ({side} is better)"
+
+
+def position_text(pos: Position) -> str:
+    board = chess.Board(pos.fen)
+    parts = [
+        f"## Position at ply {pos.ply}",
+        f"Reached by {pos.san}. {'White' if board.turn else 'Black'} to move. FEN {pos.fen}",
+        board_text(board),
+        f"Engine (depth 12): evaluation {_eval_text(pos.evaluation)}; its best move here: {pos.best or 'unknown'}",
+        structure(board),
+    ]
+    if pos.opening:
+        o = pos.opening
+        parts.append(f"Opening: {o['name']} ({o['eco']}), named up to ply {o['ply']}"
+                     + ("; the game has just left the known lines" if o["in_book"] else "; the game left book earlier"))  # fmt: skip
+    if pos.references:
+        parts.append("References (similar positions in games of players rated 2000+):")
+        parts += [reference_text(f"R{i}", board, ref) for i, ref in enumerate(pos.references, 1)]
+    else:
+        parts.append("References: none.")
+    return "\n\n".join(parts)
+
+
+def packet_moves(pos: Position) -> set[str]:
+    """Every SAN move the packet names for this position (for the recorded facts, §4)."""
+
+    moves = {pos.san.split(".")[-1].lstrip(".")}
+    if pos.best:
+        moves.add(pos.best)
+    for ref in pos.references:
+        board = reference_board(ref)
+        for uci in ref["moves"][ref["ply"] : ref["ply"] + SHOWN]:
+            move = chess.Move.from_uci(uci)
+            moves.add(board.san(move))
+            board.push(move)
+    return moves

@@ -1,0 +1,139 @@
+"""PX-D P1: the selection (§2), the packet (§4) and the writer's handling of answers, without an API."""
+
+from __future__ import annotations
+
+import io
+import itertools
+import json
+import re
+from types import SimpleNamespace
+
+import chess
+import chess.pgn
+
+from tools.positional.index import Index, build
+from tools.positional.packet import MAX_CARDS, SPACING, Position, candidates, position_text, select
+from tools.positional.writer import parse, recorded, write
+
+MOVES = ("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 "
+         "10. d4 Nbd7 11. Nbd2 Bb7 12. Bc2 Re8 13. Nf1 Bf8 14. Ng3 g6 15. a4 c5 16. d5 c4 17. Bg5 h6 "
+         "18. Be3 Nc5 19. Qd2 h5 20. Bg5 Be7 21. Ra3 Nh7 22. Bh6 Bf6 23. Rf1 Qe7 24. Kh1 Bg5")  # fmt: skip
+
+
+def _result(evals: dict[int, int] | None = None) -> dict:
+    game = chess.pgn.read_game(io.StringIO(MOVES))
+    board = game.board()
+    plies = []
+    for i, move in enumerate(game.mainline_moves(), 1):
+        before = board.fen()
+        san = board.san(move)
+        board.push(move)
+        cp = (evals or {}).get(i, 20)
+        plies.append({"ply": i, "san": san, "fen_before": before, "fen_after": board.fen(),
+                      "evaluation": {"played": {"cp": cp}, "best_move": {"san": f"best{i}"}}})  # fmt: skip
+    return {"game": {"headers": {"white": "W", "black": "B", "white_rating": 800, "black_rating": 790}},
+            "plies": plies}  # fmt: skip
+
+
+CONTEXT = {
+    "openings": [
+        {"eco": "C60", "name": "Ruy Lopez", "ply": 5},
+        {"eco": "C84", "name": "Ruy Lopez: Closed", "ply": 10},
+    ]
+}
+
+
+def test_candidates_start_after_the_book_and_leave_decided_positions_out():
+    cands = candidates(_result({15: 650, 16: -501}), CONTEXT)
+    plies = [c.ply for c in cands]
+    assert plies[0] == 11 and 15 not in plies and 16 not in plies
+    first = cands[0]
+    assert first.opening["name"] == "Ruy Lopez: Closed" and first.opening["in_book"]
+    assert first.best == "best12"  # the engine's best move in the position, read from the next ply
+    assert next(c for c in cands if c.ply == 30).opening["in_book"] is False
+
+
+def test_select_spacing_nearest_and_cap():
+    cands = candidates(_result(), CONTEXT)
+    nearest = {c.ply: float(100 - c.ply % 7) for c in cands}
+    chosen = select(cands, nearest)
+    plies = [p.ply for p in chosen]
+    assert plies[0] == 11 and chosen[0].first
+    assert all(b - a >= SPACING for a, b in itertools.pairwise(plies))
+    assert len(plies) <= MAX_CARDS
+    window = [c.ply for c in cands if plies[0] + SPACING <= c.ply < plies[0] + 2 * SPACING]
+    assert plies[1] == min(window, key=lambda p: (nearest[p], p))
+    assert [p.ply for p in select(cands, {c.ply: None for c in cands})] == [11]
+
+
+def test_the_packet_holds_nothing_after_the_position():
+    result = _result()
+    pos = next(c for c in candidates(result, CONTEXT) if c.ply == 20)
+    text = position_text(pos)
+    later = [p["san"] for p in result["plies"][20:]]
+    assert pos.san == "10...Nbd7" and "Nbd2" in later
+    for san in later:
+        assert not re.search(rf"(?<![A-Za-z0-9]){re.escape(san)}(?![A-Za-z0-9])", text), san
+    assert "Ruy Lopez: Closed" in text and "References: none." in text
+
+
+def test_recorded_facts_name_what_is_not_in_the_packet():
+    pos = Position(
+        ply=20,
+        fen=chess.STARTING_FEN,
+        san="10...Nbd7",
+        evaluation={"cp": 0},
+        best="Nd2",
+        opening=None,
+    )
+    card = {"text": "Nd2 그리고 Qh5+ 와 O-O-O", "cites": ["R1"]}
+    assert recorded(card, pos) == {
+        "cites_unknown": ["R1"],
+        "san_not_in_packet": ["O-O-O", "Qh5"],
+        "names_uncited": [],
+    }
+
+
+def test_parse_reads_fenced_and_bare_answers():
+    assert parse('```json\n{"cards": [{"ply": 3, "text": "x"}]}\n```') == [{"ply": 3, "text": "x"}]
+    assert parse('앞말 {"cards": []} 뒷말') == []
+
+
+class _Client:
+    """Answers by the position's ply: a card, a skip, a broken answer."""
+
+    def __init__(self, answers: dict[int, str]):
+        self.answers = answers
+
+    def complete(self, messages, tools):
+        ply = int(re.search(r"## Position at ply (\d+)", messages[-1]["content"]).group(1))
+        usage = {"input_tokens": 100, "output_tokens": 10, "cost": 0.001, "finish": "end_turn"}
+        return SimpleNamespace(message={"content": self.answers.get(ply, "")}, usage=usage)
+
+
+def test_write_keeps_cards_as_written_and_logs_the_rest(tmp_path):
+    pgn = tmp_path / "ref.pgn"
+    pgn.write_text(f'[White "A"]\n[Black "B"]\n[WhiteElo "2400"]\n[BlackElo "2300"]\n[Result "1-0"]\n\n{MOVES} 1-0\n\n',
+                   encoding="utf-8")  # fmt: skip
+    build([str(pgn)], tmp_path / "index.sqlite", floor=1800, workers=1)
+    game = tmp_path / "game"
+    game.mkdir()
+    (game / "result.json").write_text(json.dumps(_result()), encoding="utf-8")
+    (game / "context.json").write_text(json.dumps(CONTEXT), encoding="utf-8")
+    dry = write(game, Index(tmp_path / "index.sqlite"), dry_run=True)
+    chosen = dry["selection"]["chosen"]
+    assert dry["state"] == "dry_run" and len(chosen) >= 3
+    a, b, c = chosen[:3]
+    answers = {a: json.dumps({"cards": [{"ply": a, "text": "Qh5+ 가 좋다", "cites": ["R1", "R9"]}]}),
+               b: json.dumps({"cards": [{"ply": b, "skip": "참고 대국 없음"}]}),
+               c: "{ not json"}  # fmt: skip
+    out = write(game, Index(tmp_path / "index.sqlite"), client=_Client(answers))
+    assert out["state"] == "done" and out["usage"]["requests"] == len(chosen)
+    card = next(x for x in out["cards"] if x["ply"] == a)
+    assert card["text"] == "Qh5+ 가 좋다"  # kept as written (rev. 2)
+    assert card["recorded"]["cites_unknown"] == ["R9"] and card["recorded"][
+        "san_not_in_packet"
+    ] == ["Qh5"]
+    assert card["references"] and card["references"][0]["white"] == "A"
+    assert {"ply": b, "reason": "참고 대국 없음"} in out["skipped"]
+    assert any(x["ply"] == c and x["reason"].startswith("answer") for x in out["invalid"])
