@@ -581,3 +581,88 @@ games.
      - Add "해야" to the sentences to avoid.
 - Either is a new guide or packet revision, and its own run and review. The owner decides.
 
+## 16. Guide v4 and the board's relations; the second review (2026-12-06)
+
+The owner, after P3, asked for two things:
+- the packet strengthened with the relations the model misread;
+- the guide steered from concrete moves towards strategy and piece activity. A sentence such as
+  "if the knight reaches d5 its activity grows" can be true where "the knight should go to d5" may
+  be an impossible move. The master games' own moves stay as the citable moves.
+
+**The packet** (`packet.relations`, computed with python-chess):
+- every piece or pawn under attack, with its attackers and defenders (geometric);
+- the pieces and pawns that nothing defends, and those pinned to their king;
+- each piece's reach (the squares it attacks or can enter);
+- the kings' squares: legal for the side to move, unattacked for the other;
+- a check.
+
+The engine's best move is no longer in the packet. Comments on it read as advice on the next
+move in P3.
+
+**Guide v4** (`positional_ko_v4.md`):
+- the position in terms of strategy and activity;
+- in this position, plans and squares ("if the knight takes d5…"), never a move to play;
+- moves only as the reference games played them;
+- attacks, defences and king squares only as the relations list them;
+- "open" and "half-open" defined;
+- "해야", "필요하다" among the sentences to avoid.
+
+**The run.** The same four games, nine, seven, eight and five cards (29), cost $0.053.
+- No label in the text.
+- Cards are 375–569 characters long.
+- The cards lean on the relations: "c3 나이트는 … 핀되어 있고 b2 폰 하나로만 지켜진다", "백 룩은 g3에서
+  닿는 칸이 1개뿐이라 방어에 묶여 있다".
+- They write plans as conditions: "나이트가 d5를 차지하면 백 기물의 활동성이 한층 커진다".
+- They sometimes repeat the reach counts.
+
+**The second review.**
+- Codex (GPT-6.2-Sol) rated the shuffled cards blind, in a new session (packet `p3b-*`, ratings
+  `ratings-v4-codex.json`).
+- The owner stopped the Antigravity rater, so the marks that count two raters are read on Codex's
+  alone.
+
+| Codex | v3 (§15) | v4 |
+| --- | --- | --- |
+| Sentences | 192 | 199 |
+| Wrong | 34 | 17 |
+| Per 100 | 17.7 | 8.5 |
+| Invented | 0 | 0 |
+| Cited references yes / weak / no | 18 / 11 / 1 | 16 / 12 / 1 |
+| Cards read as a prescription | 3 | 2 |
+
+| Game | v4 sentences | Wrong |
+| --- | --- | --- |
+| Owner | 61 | 6 |
+| Club 1 | 45 | 3 |
+| Club 2 | 53 | 5 |
+| Amateur | 40 | 3 |
+
+**Against §8's marks, on one rater:**
+- **Wrong sentences:** 8.5 in 100, within 10.
+- **References:** 16 of 29 rated yes, more than half.
+- **Prescription:** 2 cards, where the two-rater mark could not be applied:
+  - C14: "무엇이 먼저인지를 따져야 합니다" while in check;
+  - C21: a rook attacked "물러나지 않으면 손해" when the opponent is to move.
+
+**What remains wrong.**
+- **Misread reference games (10 of 17).** These describe the reference games, which the relations
+  do not cover:
+  - a move order ("13...Re8 … 13...Nb6", where 14.Rab1 came between);
+  - a piece's square when a move was played (the bishop still on f6 at 16...Qc5);
+  - a retreat that was an advance (Bd2 from e1);
+  - "c3 supports d5";
+  - a game's end that the ten plies do not show.
+- **Whose turn it is (3).** Advice framed for the side not to move: the rook "must leave" when the
+  opponent takes it next; a choice while in check.
+- **The query's board (4).** A queen said to hold the whole c-file; a king's "way out" that the
+  relations do not give.
+
+**Reading.**
+- The relations halved the wrong sentences.
+- The remaining errors are mostly in retelling the references' ten plies.
+- Two further packet changes, both cheap, would cover the next part:
+  - write each reference's plies with the moving piece's square (for example "16...Qc5 (queen
+    d8→c5)") and the board after them;
+  - say who is to move in the relations' header and in the guide's rules on threats.
+- They are left to the owner.
+

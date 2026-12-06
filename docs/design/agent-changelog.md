@@ -2632,3 +2632,35 @@ Changes for the review:
 Tests: the own-record exclusion (`tests/tools/test_positional_writer.py`). No score row: the
 harness is unchanged.
 
+## 2026-12-06 — PX guide v4: the board's relations in the packet, plans over moves (branch `agent/positional`)
+
+The owner's follow-up to P3.
+- **The packet:**
+  - it lists the board's relations, computed by code: attacks and defences, undefended and
+    pinned pieces, each piece's reach, the kings' squares and a check;
+  - it no longer gives the engine's best move.
+- **Guide v4:**
+  - it asks for strategy and activity;
+  - in this position, plans and squares, not moves to play;
+  - moves only as the reference games played them;
+  - relations only as listed.
+
+The same four games: 29 cards, $0.053. Codex rated them blind again. The Antigravity rater was
+stopped at the owner's word.
+
+| Codex | v3 | v4 |
+| --- | --- | --- |
+| Wrong sentences, per 100 | 17.7 | 8.5 (within the mark of 10) |
+| Invented | 0 | 0 |
+| References rated yes | 18 of 30 | 16 of 29 |
+| Cards read as a prescription | 3 | 2 |
+
+Most remaining errors retell the reference games' moves wrongly. Record: PX-D §16.
+
+Tests: `tests/tools/test_positional_writer.py` covers:
+- the relations on two boards;
+- the packet without later moves or the best move;
+- the recorded facts.
+
+21 positional tests pass. No score row: the harness is unchanged.
+
