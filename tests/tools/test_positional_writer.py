@@ -149,7 +149,7 @@ def test_write_keeps_cards_as_written_and_logs_the_rest(tmp_path):
     client = _Client(items, broken={c})
     out = write(game, Index(tmp_path / "index.sqlite"), client=client)
     assert out["state"] == "done" and out["usage"]["requests"] == -(-len(chosen) // BATCH)
-    assert sorted(client.batches)[0] == chosen[:BATCH]  # consecutive positions together
+    assert min(client.batches) == chosen[:BATCH]  # consecutive positions together
     card = next(x for x in out["cards"] if x["ply"] == a)
     assert card["text"] == "Qh5+ 가 좋다"  # kept as written (rev. 2)
     assert card["recorded"]["cites_unknown"] == ["R9"] and card["recorded"][
