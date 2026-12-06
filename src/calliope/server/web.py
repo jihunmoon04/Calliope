@@ -18,7 +18,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from calliope.server.cache import canonical
 from calliope.server.commentary import CommentaryStore, game_key, listing, with_commentary
+from calliope.server.context import VERSION as CONTEXT_VERSION
+from calliope.server.context import game_context
+from calliope.server.files import atomic_write, read_or_none
 from calliope.server.jobs import Jobs, QueueFull
 from calliope.server.pipeline import InputError, parse_game
 
@@ -28,6 +32,7 @@ RESULT = re.compile(r"^/api/games/([0-9a-f]{64})/result$")
 COMMENTARY = re.compile(r"^/api/games/([0-9a-f]{64})/commentary$")  # AG-D §8
 COMMENTARY_JOB = re.compile(r"^/api/games/([0-9a-f]{64})/commentary/job$")
 COMMENTARY_CANCEL = re.compile(r"^/api/games/([0-9a-f]{64})/commentary/cancel$")
+CONTEXT = re.compile(r"^/api/games/([0-9a-f]{64})/context$")  # CX-1: opening names, tablebase verdicts
 IMMUTABLE = "private, max-age=31536000, immutable"
 # UI-1, UI-5: the viewer's fonts, icons and app manifest, by name from `viewer/` only; no other
 # file is served
@@ -101,7 +106,43 @@ class Server(ThreadingHTTPServer):
         # UX-4: games whose AI commentary starts as soon as their analysis is done
         self.auto_commentary: dict[str, str | None] = {}  # UI-4: with the model picked
         self._auto_lock = threading.Lock()
+        # CX-1: the tablebase prober (`calliope.server.context.make_tablebase`), None for none
+        self.tablebase = None
+        self._context_lock = threading.Lock()
         super().__init__(address, Handler)
+
+    # -- a game's context from prior data (CX-1) -----------------------------------------------
+
+    def _warm_context(self, jid: str) -> None:
+        try:
+            self.game_context(jid)
+        except Exception as error:  # noqa: BLE001 - the route builds it again when asked
+            log.warning("cannot build the context of %s: %s", jid, error)
+
+    def game_context(self, jid: str) -> dict:
+        """The game's `calliope_context_v1`, kept in its folder once whole (no tablebase error)
+        and built again for another version or another tablebase source."""
+
+        path = self.jobs.games / jid / "context.json"
+        source = getattr(self.tablebase, "source", None)
+        with self._context_lock:  # one build at a time: the tablebase API takes one request
+            raw = read_or_none(path)
+            if raw is not None:
+                try:
+                    stored = json.loads(raw)
+                except ValueError:
+                    stored = None
+                if (isinstance(stored, dict) and stored.get("version") == CONTEXT_VERSION
+                        and stored.get("tablebase", {}).get("source") == source):  # fmt: skip
+                    return stored
+            parsed = parse_game(self.jobs.pgn(jid))
+            context = game_context(parsed.game.start_fen, list(parsed.uci), self.tablebase)
+            if "error" not in context["tablebase"]:
+                try:
+                    atomic_write(path, canonical(context))
+                except OSError as error:
+                    log.warning("cannot keep the context of %s: %s", jid, error)
+            return context
 
     # -- AI commentary (AG3b; UX-4 starts it after the analysis) ------------------------------
 
@@ -197,8 +238,11 @@ class Server(ThreadingHTTPServer):
         return "started" if code in (HTTPStatus.OK, HTTPStatus.ACCEPTED) else "failed"
 
     def analysis_done(self, jid: str) -> None:
-        """`Jobs.on_done`: start the commentary a finished game was posted with."""
+        """`Jobs.on_done`: build the game's context (CX-1) and start the commentary a finished game
+        was posted with."""
 
+        if self.tablebase is not None:  # the tablebase API takes a minute or so: ready when opened
+            threading.Thread(target=self._warm_context, args=(jid,), daemon=True).start()
         with self._auto_lock:
             if jid not in self.auto_commentary:
                 return
@@ -259,6 +303,13 @@ class Handler(BaseHTTPRequestHandler):
                 combined = with_commentary(json.loads(body), records, played)
                 return self._json(HTTPStatus.OK, combined)
             return self._send(HTTPStatus.OK, body, "application/json", IMMUTABLE)
+        if match := CONTEXT.match(path):  # CX-1
+            if jobs.status(match[1]) is None:
+                return self._error(HTTPStatus.NOT_FOUND, "no such game")
+            try:
+                return self._json(HTTPStatus.OK, self.server.game_context(match[1]))
+            except InputError:
+                return self._error(HTTPStatus.CONFLICT, "the job's game cannot be read")
         if match := COMMENTARY_JOB.match(path):
             if jobs.status(match[1]) is None:
                 return self._error(HTTPStatus.NOT_FOUND, "no such game")

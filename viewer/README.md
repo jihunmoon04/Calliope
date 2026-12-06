@@ -49,6 +49,13 @@ Any other move opens with a code line, the first that applies:
 4. For a quiet move, its evaluation against the engine's move (「자동 설명」). In a run of three or
    more quiet moves, one line tells the whole stretch (「구간 요약」).
 
+Against the server, a dashed block under the card adds prior data (CX-1,
+`/api/games/<id>/context`), each line tagged with its source. 「오프닝」 names the opening a move
+reaches, from lichess-org/chess-openings (CC0). 「테이블베이스」 marks the first endgame position of
+seven pieces or fewer and each move that threw away a win or a draw, with the moves that kept it.
+The tablebase is the Lichess API by default; `tools.serve --tablebase PATH` uses Syzygy files on
+the machine instead, and `--tablebase off` turns it off.
+
 The engine's explanation is folded at the end of the card in Korean (「엔진 설명」), with the English
 under it (「영어 원문」). The Korean is read back from `phrases_en_v1` in the page (KO-1,
 `PHRASES_KO`), so the documents and the analysis cache stay as they are.

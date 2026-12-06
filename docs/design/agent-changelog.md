@@ -2360,3 +2360,57 @@ row on each move (the engine's move, 「엔진 최선수」, 「판정 보류」
 the AI card is, head then sentence list. In `tests/viewer/test_viewer_commentary_job.py`, the panel
 is now drawn with the game, so one more body write comes before the server answers (≤ 3). In WSL
 `tests/viewer`: 44 passed. No score row: a viewer-only change.
+
+## 2026-12-06 — Opening names and tablebase verdicts beside the moves (branch `agent/context-data`)
+
+**Why.** The owner asked Codex (GPT-6.2-Astra) and Antigravity (Gemini 4 Hydrogen) whether prior
+data could fill the missing positional commentary, with the data itself as the evidence. Both put
+opening names and endgame tablebases first: they are certain, cheap and offline-capable. Reference
+games, cited for their plans, came second, after an experiment. Astra probed the owner's game: the
+opening table names it up to 3…Qa5 (Scandinavian Defense, Main Line), and Syzygy shows that after
+63…Qxh8+ the move 64.Kxh8 drew while the played 64.Kf7 lost. The owner approved step 1
+(2026-12-06).
+
+**What (CX-1).**
+- `calliope.server.context` builds `calliope_context_v1` for a game:
+  - `openings`: each ply that reaches a newly named position of lichess-org/chess-openings (CC0
+    1.0). The table is `src/calliope/server/data/openings.tsv`: 3,865 positions keyed by EPD, so
+    transpositions are named too. `tools/serve/build_openings.py` builds it from the source files at
+    a pinned commit (`48a8c0e`).
+  - `tablebase`: for positions of at most 7 pieces without castling rights, the first verdict
+    (`entry`) and each ply after which its mover's verdict is worse (`drop`), with up to three moves
+    that kept it. Results are absolute (`white_win`, `white_cursed`, `draw`, `black_cursed`,
+    `black_win`). Checkmate, stalemate and bare material are read from the board, not asked.
+  - The prober is the Lichess tablebase API (one request at a time, a minute's wait on 429, each
+    answer kept under `DATA/tablebase`) or a folder of Syzygy files (python-chess).
+    `tools.serve --tablebase lichess|PATH|off` picks it (env `CALLIOPE_TABLEBASE`, default
+    `lichess`).
+- `GET /api/games/<id>/context` returns it. It is kept as `games/<id>/context.json` once whole: an
+  answer with a tablebase error is not kept, and another version or another tablebase source is
+  built again. A finished analysis builds it in the background (`Server.analysis_done`, now wired
+  whether or not the AI commentary is on). The first build of the owner's game made 85 sequential
+  requests and took 86 s; later reads are immediate.
+- The viewer fetches it after the result and shows a dashed block under the move's card, at the
+  same place on every move. Each line carries its source as a tag with the source in its tooltip:
+  - 「오프닝」 「스칸디나비안 디펜스: Main Line (B01)」. About 70 opening families have Korean names;
+    the variation stays as the table writes it.
+  - 「테이블베이스」 「남은 기물이 7개라 이제 테이블베이스로 결과가 정해진다: 무승부.」
+  - 「테이블베이스」 「이 수 전에는 무승부였지만, 이 수 뒤에는 흑 필승이다. 64.Kxh8을 두면 무승부를
+    지킬 수 있었다.」
+- On the owner's game: 4 opening marks (plies 1, 2, 4, 6) and 6 tablebase marks (entry at ply 91,
+  drops at 95, 116, 119, 120 and 127).
+- The AI commentary does not read the context yet. Giving it to the writer is a harness change and
+  needs a score run.
+
+**Tests.** `tests/server/test_context.py` covers:
+- the table, a transposition, and the Scandinavian names;
+- a drop with the move that kept the draw, a single entry with no probe of a finished position, no
+  probe of a large position;
+- the Lichess prober's kept answers and its wait on 429, a tablebase error told and not kept;
+- the route: 404, built, kept, and built again for another source.
+
+`tests/viewer/test_viewer_ko.py::test_prior_data_reads_as_its_source_says` checks the Korean lines
+and their source tags. The launcher test's stand-in server gained `analysis_done`. In WSL,
+`tests/viewer`, `tests/server`, `tests/tools/test_serve_start.py` and the package boundaries: 277
+passed, 1 skipped. The owner's game was checked in the browser (3…Qa5, 46.Kxe5, 64.Kf7). No score
+row: the harness and its prompts are unchanged.

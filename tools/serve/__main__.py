@@ -21,6 +21,7 @@ import webbrowser
 from pathlib import Path
 
 from calliope.server import MAX_LOADED, MAX_LOADED_MB, MAX_POSITION_RECORDS, MAX_STORE_SEARCHES
+from calliope.server.context import make_tablebase
 from calliope.server.jobs import Jobs
 from calliope.server.pipeline import EngineSlot
 from calliope.server.web import serve
@@ -322,6 +323,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--data", type=Path, default=DATA)
     parser.add_argument("--viewer", type=Path, default=VIEWER)
+    parser.add_argument(  # CX-1: endgame verdicts beside the analysis
+        "--tablebase",
+        default=os.environ.get("CALLIOPE_TABLEBASE", "lichess"),
+        help='"lichess" (the Lichess tablebase API, answers kept under DATA/tablebase), a folder of '
+        'Syzygy files, or "off" (env CALLIOPE_TABLEBASE)',
+    )
     # the ply cache (CC-D §2.3, §3.2)
     parser.add_argument(
         "--verify-writes",
@@ -476,9 +483,13 @@ def main(argv: list[str] | None = None) -> int:
         close_engines(jobs, slot)
         return 2
     server.about = {"version": code_version(), "pid": os.getpid()}  # UI-6: the launcher's check
+    try:  # CX-1
+        server.tablebase = make_tablebase(args.tablebase, args.data.expanduser())
+    except (OSError, ValueError) as error:
+        print(f"tablebase: off ({error})", file=sys.stderr)
+    jobs.on_done = server.analysis_done  # UX-4: a game posted with its commentary; CX-1: its context
     if commentary_config.enabled:
         commentary_jobs.start_worker()
-        jobs.on_done = server.analysis_done  # UX-4: a game posted with its commentary
         # change log 2026-12-05: each ply's summary written as its analysis is read or made, so the
         # first commentary job's overview reads them instead of replaying the game
         jobs.on_loaded = summary_writer(jobs.cache)

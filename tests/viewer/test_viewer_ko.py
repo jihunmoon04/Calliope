@@ -77,6 +77,12 @@ def _run(tmp_path) -> dict:
         "josa": [["16...h5", "은"], ["d7 비숍", "을"], ["나이트", "이"], ["13.b5", "으로"], ["−1.50", "으로"],
                  ["+0.27", "으로"], ["21.Ra1", "을"], ["63.h8=Q", "은"], ["O-O", "을"], ["d1 룩", "으로"]],
         "synthetic": _synthetic(),
+        "context": {"format": "calliope_context_v1", "openings": [
+            {"ply": 6, "eco": "B01", "name": "Scandinavian Defense: Main Line"}],
+            "tablebase": {"source": "lichess", "limit": 7, "marks": [
+                {"ply": 91, "kind": "entry", "pieces": 7, "result": "draw"},
+                {"ply": 116, "kind": "drop", "before": "black_win", "after": "draw", "keep": ["58...Qf8", "58...Qe5"]},
+                {"ply": 127, "kind": "drop", "before": "draw", "after": "black_win", "keep": ["64.Kxh8"]}]}},
     }  # fmt: skip
     path = tmp_path / "cases.json"
     path.write_text(json.dumps(cases), encoding="utf-8")
@@ -178,3 +184,19 @@ def test_every_move_has_the_same_rows(tmp_path) -> None:
         assert head < sentences, card
     assert '<span class="tag code">자동 설명</span>' in out["codeCard"]
     assert 'class="seg claim"' in out["codeCard"]  # its board references kept
+
+
+def test_prior_data_reads_as_its_source_says(tmp_path) -> None:
+    """CX-1: an opening name with its family in Korean, the tablebase's entry and the moves that
+    threw away a verdict, each tagged with its source."""
+
+    out = _run(tmp_path)
+    context = out["context"]
+    assert context["6"] == [["오프닝", "스칸디나비안 디펜스: Main Line (B01)"]]
+    assert context["91"] == [["테이블베이스", "남은 기물이 7개라 이제 테이블베이스로 결과가 정해진다: 무승부."]]
+    assert context["116"] == [["테이블베이스", "이 수 전에는 흑 필승이었지만, 이 수 뒤에는 무승부다. "
+                                            "58...Qf8, 58...Qe5를 두면 흑 필승을 지킬 수 있었다."]]  # fmt: skip
+    assert context["127"] == [["테이블베이스", "이 수 전에는 무승부였지만, 이 수 뒤에는 흑 필승이다. "
+                                            "64.Kxh8을 두면 무승부를 지킬 수 있었다."]]  # fmt: skip
+    assert context["50"] == []
+    assert 'title="Syzygy 테이블베이스 (Lichess API)"' in out["contextBlock"] and "data-line tb-drop" in out["contextBlock"]
