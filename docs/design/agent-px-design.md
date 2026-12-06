@@ -769,3 +769,59 @@ The owner asked for the same four games written with Sonnet 5.5, guide v5 and th
 - **Haiku 5.5 with guide v5 stays the default.** The owner's game's cards were set back to the
   Haiku ones, which match the server's default model.
 
+## 19. Every position, one or two sentences, the code card's shape (2026-12-07)
+
+The owner (2026-12-07) found the cards too long. They asked for three things:
+- the core in one or two sentences;
+- the same shape as the move's other cards;
+- the cost in time of a card at every move.
+
+**Measured before the change** (Haiku 5.5, a card each):
+- reference search 0.2–0.5 s a position;
+- filter 1 3–4 s on one engine;
+- writing 6–8 s, four requests at a time;
+- about $0.0024, mostly the model's reasoning.
+
+**The changes** (the owner took the plan):
+- **Selection:** every position §2's rules allow. The 8-ply spacing and the cap of 10 are gone
+  (`packet.select_all`).
+- **References:**
+  - each position takes its 20 nearest games, and `packet.assign` gives them in ply order;
+  - a game given to a position is not given again within 8 plies (`RECENT`), so neighbouring
+    cards do not cite the same game;
+  - filter 1's verdicts are kept by game and ply, as neighbours share games;
+  - the game is split between two engines.
+- **Writing:**
+  - six consecutive positions a request (`BATCH`), so the writer sees its neighbours and does not
+    repeat them;
+  - eight requests at a time, the model's effort `low`, 8k output tokens a request.
+- **Guide v6** (`positional_ko_v6.md`):
+  - one or two sentences, about 150 characters and at most 200;
+  - the first sentence the position's one core point in strategic terms;
+  - the second, only when one fits, a reference's idea with one move it played;
+  - what changed since the previous card rather than the same point again;
+  - v5's rules on moves, relations, turns and references, kept short.
+- **The viewer:**
+  - the card in the code card's shape (`code-one`): the head 「국면 해설」 with 「참고 대국」 or
+    「포지션」, one line a sentence, then the cited games and the source;
+  - the ◇ marks and 「다음 국면 해설 →」 are gone, as nearly every move has a card.
+
+**The owner's game:**
+
+| | v5 (§17) | v6 |
+| --- | --- | --- |
+| Cards | 9 | 76 |
+| Time | 58 s | 129 s (2.5 min for the references alone in a dry run) |
+| Requests | 9 | 13 |
+| Cost | $0.022 | $0.063 |
+| Characters a card | 386–538 | median 103, at most 188 |
+| Cards citing a game | 9 | 30 (27 different games among 29 cited) |
+| Labels in the text | 0 | 2 |
+
+A game's cards now take about two minutes beside the commentary's six to seven, so they add no
+wait. They cost about $0.06 a game, against the commentary's $0.1. The cards were checked in the
+browser at ply 14.
+
+v6 has not had a blind review. Its short cards make fewer claims each, but there are eight times
+as many.
+
