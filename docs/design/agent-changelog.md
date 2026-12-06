@@ -2328,3 +2328,35 @@ in Korean too.
 `tests/viewer/test_viewer_models.py` now checks the first shown number. In WSL, `tests/viewer` and
 `tests/server/test_web.py`: 78 passed, 1 skipped. The owner's game was checked in the desktop and
 phone layouts. No score row: a viewer-only change, and the harness and its prompts are unchanged.
+
+## 2026-12-06 — The same rows on every move (branch `agent/steady-card`)
+
+**Why.** Paging through the moves, the owner had to look up and down: the code line sat under the
+evaluation, while the AI commentary sat lower, under the panel's bar. Some moves also had a label
+sentence, a 「다음 AI 해설 보기」 box or no evaluation row (when the move was the engine's).
+
+**What (UI-7).**
+- Every analysed move has the same rows in the same places:
+  1. The title with its badges, the move in words, and one evaluation row. The evaluation row shows
+     the played move's score beside the engine's move, or 「엔진 최선수」 when they are the same, or
+     「판정 보류」 with its reason.
+  2. The panel bar (now 「해설」). 「다음 AI 해설 →」 sits in the bar at the same place on every move,
+     with 「근거 보기」 left of it on an AI move.
+  3. One card: the AI's, or the code's built the same way, with its tag where the AI card names its
+     source (「자동 설명」 / 「구간 요약」 / 「진행 참고」 · 「엔진 데이터」), its line where the AI's first
+     sentence is, and a neutral bar. A loading line or an error goes under the card.
+  4. 「엔진 설명」, folded, last.
+- The label sentence under the evaluation is gone. The engine's account in Korean still tells it, and
+  the badge names the label.
+- The panel shows for any result document, not only with the AI. A move the analysis did not reach
+  still says 「이 수에는 AI 해설이 없습니다」.
+
+Checked on the owner's game: 16.Nd4 (code card), 17.Bb2 (AI card), 4.d4 (stretch) and 1.e4 (the
+engine's move) have their title, evaluation, bar, card head and first line at the same heights. Only
+「엔진 설명」 moves, with the card's length.
+
+**Tests.** `tests/viewer/test_viewer_ko.py::test_every_move_has_the_same_rows` checks one evaluation
+row on each move (the engine's move, 「엔진 최선수」, 「판정 보류」) and that the code card is built as
+the AI card is, head then sentence list. In `tests/viewer/test_viewer_commentary_job.py`, the panel
+is now drawn with the game, so one more body write comes before the server answers (≤ 3). In WSL
+`tests/viewer`: 44 passed. No score row: a viewer-only change.
