@@ -200,14 +200,23 @@ main {
 .center, .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 /* the commentary card: the engine's verdict (facts) on top, the AI commentary under it */
 #comment { padding: 0; overflow: hidden; }
-#comment > #ply, #comment > #ai { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+#comment > #ply, #comment > #ai, #comment > #engine { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 #comment > #ai { border-top: 1px solid var(--border); }
+#comment > #engine { border-top: 1px solid var(--border); }
+#engine { padding: 12px 22px 14px; }
 .engine-ko { margin: 10px 0 2px; font-size: 15.5px; line-height: 1.7; }
 #ai .ai-sentences .sent.echo { color: var(--muted); font-size: 13.5px; }
+details.engine-detail > summary { font-size: 13px; }
 details.engine-en { margin-top: 10px; font-size: 13px; }
+/* KO-2: the move's lead line, the code's when the AI did not write the move */
+.move-lead { margin: 12px 0 2px; font-size: 15.5px; line-height: 1.75; }
+.move-lead .tag.src { margin-right: 8px; vertical-align: 1px; }
+.move-lead.stretch .tag.src { color: var(--accent-text); }
+.ai-jumponly { padding: 8px 14px; justify-content: flex-end; }
 details.engine-en > summary, details > summary { cursor: pointer; color: var(--muted); }
 details > summary:hover { color: var(--text); }
-details.engine-en #text { font-size: 14px; margin-top: 6px; }
+details.engine-detail #text { font-size: 14.5px; margin-top: 6px; }
+details.engine-en .segtext { font-size: 13.5px; margin-top: 6px; color: var(--muted); }
 #ai:not(.evidence) .chip, #ai:not(.evidence) .ai-props { display: none; }
 #ai .ai-sentences .sent.has-frames { text-decoration: none; }
 #ai .ai-sentences .sent.has-frames:hover, #ai .ai-sentences .sent.has-frames.active { background: var(--ref-soft); }
@@ -257,12 +266,12 @@ details.engine-en #text { font-size: 14px; margin-top: 6px; }
 .evalline { color: var(--muted); font-size: 13.5px; margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .evalline b { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 650; }
 .evalline .ev { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 10px; border-radius: 8px; background: var(--raised); }
-#text { font-size: 15px; line-height: 1.7; }
-#text .seg { border-radius: 3px; }
-#text .seg.has-refs { cursor: pointer; text-decoration: underline dotted var(--ref); text-underline-offset: 3px; }
-#text .seg.has-refs:hover, #text .seg.active { background: var(--ref-soft); }
+.segtext { line-height: 1.7; }
+.segtext .seg { border-radius: 3px; }
+.segtext .seg.has-refs { cursor: pointer; text-decoration: underline dotted var(--ref); text-underline-offset: 3px; }
+.segtext .seg.has-refs:hover, .segtext .seg.active { background: var(--ref-soft); }
 #text .seg.judgement { font-weight: 650; }
-#text .seg.scope { color: var(--muted); font-size: 14px; }
+.segtext .seg.scope { color: var(--muted); font-size: 0.93em; }
 details.claims { margin-top: 10px; font-size: 13px; color: var(--muted); }
 #ai { padding: 18px 22px 20px; font-size: 14.5px; }
 #ai[hidden] { display: none; }
@@ -437,7 +446,7 @@ details.notation p { margin: 6px 0; line-height: 1.65; }
 @media (prefers-reduced-motion: reduce) { #job .bar div { transition: none; } }
 /* UI-2: the review's rounds 1 and 2 */
 #app .viewtabs { display: none; }  /* shown only by the two-column layout */
-.seg { display: inline-flex; padding: 4px; gap: 2px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.controls .seg, .viewtabs.seg { display: inline-flex; padding: 4px; gap: 2px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow); }  /* not a text segment (KO-1) */
 .viewtabs button, #analyse .tabs button { flex: 1; height: 34px; border: 0; background: transparent; border-radius: 8px; color: var(--muted); font-weight: 650; }
 .viewtabs button:hover, #analyse .tabs button:hover { background: var(--raised); color: var(--text); }
 .viewtabs button.on, #analyse .tabs button.on { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
@@ -570,16 +579,17 @@ button.link:hover { background: none; text-decoration: underline; text-underline
   header #new { width: 36px; padding: 0; }
   main { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 12px 84px; }
   .panel, #analyse, #analyse .start { min-width: 0; max-width: 100%; }
-  #comment > #ply, #comment > #ai { border: 1px solid var(--border); border-radius: var(--radius);
+  #comment > #ply, #comment > #ai, #comment > #engine { border: 1px solid var(--border); border-radius: var(--radius);
     background: linear-gradient(180deg, var(--panel-2), var(--panel)); }
   #comment > #ply, #comment > #ai, #ai { padding: 16px; }
+  #engine { padding: 12px 16px; }
   .left { position: static; }
   #preview { position: sticky; top: calc(var(--header) + 4px); }
   .left, .center, .side, #comment { display: contents; }
   .players { flex-wrap: wrap; row-gap: 4px; }
   .players .errs { order: 3; flex-basis: 100%; padding-left: 40px; }
   #top { order: 1; } #preview { order: 2; } .board-wrap { order: 3; } #bottom { order: 4; }
-  #keys { order: 5; } #ply { order: 5; } #ai { order: 5; }
+  #keys { order: 5; } #ply { order: 5; } #ai { order: 5; } #engine { order: 5; }
   #graph { order: 6; } #moves { order: 7; }
   #meta { order: 9; }
   #moves { max-height: 260px; }
@@ -762,6 +772,454 @@ function plyKo(p) {
   if (!p || p.status === "inconclusive") return "";
   // the badge already names the grade (QA #8): only a label's meaning is new
   return (p.label && LABEL_SENTENCE[p.label.kind]) || "";
+}
+
+// -- the code commentary in Korean (KO-1) ---------------------------------------------------------
+// phrases_en_v1 is a closed vocabulary (src/calliope/reasoning/render/phrases/en.toml): each entry
+// pairs its one English variant, kept equal to the file by tests/viewer/test_viewer_ko.py, with a
+// Korean form. A segment's English text is read back through its variant and the slot values are
+// put into the Korean form, so the stored documents and the analysis cache stay as they are. A
+// Korean slot may carry a particle chosen by the value's last sound: `{piece:을}`.
+const PHRASES_KO = {
+  judgement: {
+    best: ["{move} is the best move.", "{move:은} 최선의 수다."],
+    excellent: ["{move} is an excellent move.", "{move:은} 아주 좋은 수다."],
+    good: ["{move} is a good move.", "{move:은} 좋은 수다."],
+    inaccuracy: ["{move} is an inaccuracy.", "{move:은} 부정확한 수다."],
+    mistake: ["{move} is a mistake.", "{move:은} 실수다."],
+    blunder: ["{move} is a blunder.", "{move:은} 큰 실수(블런더)다."],
+    inconclusive: ["{move} could not be judged ({reason}).", "{move:은} 판정하지 못했다({reason})."],
+  },
+  label: {
+    forced: ["It is the only legal move.", "둘 수 있는 수가 이것 하나뿐이었다."],
+    brilliant: ["This is a brilliant move.", "기물을 내주는 뛰어난 수(브릴리언트)다."],
+    great: ["This is a great move.", "결정적인 순간에 찾은 좋은 수(그레이트)다."],
+    miss: ["This is a missed opportunity.", "상대의 실수를 응징할 기회를 놓쳤다."],
+    "miss.lead": ["This is a missed opportunity;", "상대의 실수를 응징할 기회를 놓쳤다."],
+  },
+  mate_delivered_v1: { sentence: ["It is checkmate.", "체크메이트다."] },
+  mate_found_v1: { sentence: ["The engine line leads to mate in {count}: {line}.", "엔진 수순은 {count}수 만에 메이트로 이어진다: {line}."] },
+  mate_in_one_allowed_v1: { sentence: ["It allows mate in one with {reply}.", "상대에게 {reply}의 한 수 메이트를 허용한다."] },
+  mate_allowed_v1: { sentence: ["It allows mate in {count} along {line}.", "{count}수 메이트를 허용한다: {line}."] },
+  mate_missed_v1: { sentence: ["There was mate in {count} with {best}.", "{best:으로} {count}수 메이트가 있었다."] },
+  material_loss_v2: {
+    "sentence.capture": ["It loses {victim} at {capture} (net material loss over the line: at least {amount}).", "{capture}에 {victim:을} 잃는다(수순 전체의 순손실 최소 {amount})."],
+    "sentence.promotion": ["It allows a promotion at {capture} (net material loss over the line: at least {amount}).", "{capture}에 상대의 승격을 허용한다(수순 전체의 순손실 최소 {amount})."],
+    "sentence.capture_promotion": ["It loses {victim} to a promotion at {capture} (net material loss over the line: at least {amount}).", "{capture}에 승격과 함께 {victim:을} 잃는다(수순 전체의 순손실 최소 {amount})."],
+    "sentence.line.capture": ["Along the engine line, it loses {victim} at {capture} (net material loss over the line: at least {amount}).", "엔진 수순에서는 {capture}에 {victim:을} 잃는다(수순 전체의 순손실 최소 {amount})."],
+    "sentence.line.promotion": ["Along the engine line, it allows a promotion at {capture} (net material loss over the line: at least {amount}).", "엔진 수순에서는 {capture}에 상대의 승격을 허용한다(수순 전체의 순손실 최소 {amount})."],
+    "sentence.line.capture_promotion": ["Along the engine line, it loses {victim} to a promotion at {capture} (net material loss over the line: at least {amount}).", "엔진 수순에서는 {capture}에 승격과 함께 {victim:을} 잃는다(수순 전체의 순손실 최소 {amount})."],
+  },
+  material_gain_v3: {
+    "sentence.capture": ["It wins {victim} at {capture} (net material gain over the line: at least {amount}).", "{capture:으로} {victim:을} 얻는다(수순 전체의 순이득 최소 {amount})."],
+    "sentence.promotion": ["It promotes at {capture} (net material gain over the line: at least {amount}).", "{capture:으로} 승격한다(수순 전체의 순이득 최소 {amount})."],
+    "sentence.capture_promotion": ["It wins {victim} and promotes at {capture} (net material gain over the line: at least {amount}).", "{capture:으로} {victim:을} 잡으며 승격한다(수순 전체의 순이득 최소 {amount})."],
+    "sentence.line.capture": ["Along the engine line, it wins {victim} at {capture} (net material gain over the line: at least {amount}).", "엔진 수순에서는 {capture:으로} {victim:을} 얻는다(수순 전체의 순이득 최소 {amount})."],
+    "sentence.line.promotion": ["Along the engine line, it promotes at {capture} (net material gain over the line: at least {amount}).", "엔진 수순에서는 {capture:으로} 승격한다(수순 전체의 순이득 최소 {amount})."],
+    "sentence.line.capture_promotion": ["Along the engine line, it wins {victim} and promotes at {capture} (net material gain over the line: at least {amount}).", "엔진 수순에서는 {capture:으로} {victim:을} 잡으며 승격한다(수순 전체의 순이득 최소 {amount})."],
+  },
+  checks_draw_v1: {
+    "sentence.opponent.scored": ["Along the engine line, {side} then gives check after check, {line}, and the engine scores it as a draw.", "엔진 수순에서는 이어서 {side:이} 연속 체크({line})를 걸고, 엔진은 무승부로 평가한다."],
+    "sentence.opponent.repeated": ["Along the engine line, {side} then gives check after check, {line}, repeating the position, and the engine scores it as a draw.", "엔진 수순에서는 이어서 {side:이} 연속 체크({line})로 같은 국면을 되풀이하고, 엔진은 무승부로 평가한다."],
+    "sentence.opponent.threefold": ["Along the engine line, {side} then gives check after check, {line}, repeating the position a third time, so a draw can be claimed.", "엔진 수순에서는 이어서 {side:이} 연속 체크({line})로 같은 국면을 세 번째 만들어 무승부를 주장할 수 있다."],
+    "sentence.opponent.fivefold": ["Along the engine line, {side} then gives check after check, {line}, repeating the position a fifth time: the game is drawn.", "엔진 수순에서는 이어서 {side:이} 연속 체크({line})로 같은 국면을 다섯 번째 만들어 무승부가 된다."],
+    "sentence.mover.scored": ["It settles for checks, {line}, which the engine scores as a draw.", "연속 체크({line})에 만족하고, 엔진은 이를 무승부로 평가한다."],
+    "sentence.mover.repeated": ["It settles for checks, {line}, repeating the position, which the engine scores as a draw.", "연속 체크({line})로 같은 국면을 되풀이하고, 엔진은 이를 무승부로 평가한다."],
+    "sentence.mover.threefold": ["It settles for checks, {line}, repeating the position a third time, so a draw can be claimed.", "연속 체크({line})로 같은 국면을 세 번째 만들어 무승부를 주장할 수 있다."],
+    "sentence.mover.fivefold": ["It settles for checks, {line}, repeating the position a fifth time: the game is drawn.", "연속 체크({line})로 같은 국면을 다섯 번째 만들어 무승부가 된다."],
+  },
+  forcing_v1: {
+    "sentence.check": ["It gives check.", "체크를 건다."],
+    "sentence.single": ["It leaves the opponent a single legal reply.", "상대에게 둘 수 있는 수를 하나만 남긴다."],
+    "sentence.check_single": ["It gives check and leaves a single legal reply.", "체크를 걸어 상대에게 둘 수 있는 수를 하나만 남긴다."],
+  },
+  check_answer_v1: {
+    "sentence.block": ["It blocks the check from {checker}.", "{checker}의 체크를 가로막는다."],
+    "sentence.capture": ["It answers the check by taking {checker}.", "체크를 건 {checker:을} 잡아 체크에서 벗어난다."],
+    "sentence.king": ["It moves the king out of check.", "킹을 옮겨 체크에서 벗어난다."],
+  },
+  only_move_v1: { sentence: ["Every other move, including {second}, is clearly worse.", "{second:을} 비롯한 다른 수는 모두 분명히 더 나쁘다."] },
+  prevents_v1: {
+    "sentence.mate": ["The other {count|move/moves} the engine reported all allow mate.", "엔진이 보고한 다른 수 {count}개는 모두 메이트를 허용한다."],
+    "sentence.material": ["The other {count|move/moves} the engine reported all lose at least {amount}.", "엔진이 보고한 다른 수 {count}개는 모두 최소 {amount:을} 잃는다."],
+    "sentence.mixed": ["The other {count|move/moves} the engine reported all allow mate or lose material.", "엔진이 보고한 다른 수 {count}개는 모두 메이트를 허용하거나 기물을 잃는다."],
+    "sentence.mate.one": ["The only other move the engine reported allows mate.", "엔진이 보고한 다른 수 하나는 메이트를 허용한다."],
+    "sentence.material.one": ["The only other move the engine reported loses at least {amount}.", "엔진이 보고한 다른 수 하나는 최소 {amount:을} 잃는다."],
+    "sentence.mixed.one": ["The only other move the engine reported allows mate or loses material.", "엔진이 보고한 다른 수 하나는 메이트를 허용하거나 기물을 잃는다."],
+  },
+  sacrifice_offer_v1: { lead: ["Giving up {victim} ({amount}),", "{victim:을} 내주고({amount}),"] },
+  sacrifice_sound_v1: { sentence: ["The engine still rates the position as holding.", "엔진은 그래도 버틸 수 있는 형세로 본다."] },
+  sacrifice_compensated_v2: {
+    "sentence.mate": ["In return the engine line leads to mate, while the moves that keep the material, among those the engine reported, all end worse.", "그 대가로 엔진 수순은 메이트로 이어지고, 엔진이 보고한 수 가운데 기물을 지키는 수는 모두 더 나쁘게 끝난다."],
+    "sentence.material_return": ["In return it wins back more than the moves that keep the material, among those the engine reported.", "그 대가로 엔진이 보고한 수 가운데 기물을 지키는 수보다 더 많이 되찾는다."],
+    "sentence.mate_over_scores": ["In return the engine line leads to mate; the moves that keep the material, among those the engine reported, are rated below it by the engine, with no mate.", "그 대가로 엔진 수순은 메이트로 이어진다. 엔진이 보고한 수 가운데 기물을 지키는 수는 메이트가 없고 엔진 평가도 더 낮다."],
+  },
+  fork_v2: {
+    means: ["Through the fork by {actor} at {move},", "{move}의 {actor} 포크로,"],
+    "means.walked": ["Walking into the fork by {actor},", "{actor}의 포크에 걸려들어,"],
+  },
+  pin_v2: {
+    means: ["Through the pin by {actor} at {move},", "{move}의 {actor} 핀으로,"],
+    "means.walked": ["Walking into the pin by {actor},", "{actor}의 핀에 걸려들어,"],
+  },
+  skewer_v2: {
+    means: ["Through the skewer by {actor} at {move},", "{move}의 {actor} 스큐어로,"],
+    "means.walked": ["Walking into the skewer by {actor},", "{actor}의 스큐어에 걸려들어,"],
+  },
+  discovery_v2: { means: ["Through the discovered attack by {actor} at {move},", "{move}의 {actor} 디스커버드 어택으로,"] },
+  removed_defender_v2: { means: ["With {defender} no longer defending {defended},", "{defender:이} 더 이상 {defended:을} 지키지 못해,"] },
+  newly_exposed_v1: {
+    "means.moved_into_attack": ["Moving {piece} onto an attacked square,", "{piece:을} 공격받는 칸으로 옮겨,"],
+    "means.line_opened": ["Opening a line onto {piece},", "{piece} 쪽으로 길을 열어,"],
+  },
+  left_en_prise_v2: { means: ["Leaving {piece} under attack,", "{piece:을} 공격받는 채로 두어,"] },
+  better_move_v1: { sentence: ["Instead, {best} was better: {line}.", "대신 {best:이} 더 좋았다: {line}."] },
+  missed_gain_v1: { sentence: ["Instead, {best} was stronger.", "대신 {best:이} 더 강했다."] },
+  better_alternative_v1: { sentence: ["Instead, {best} was better.", "대신 {best:이} 더 좋았다."] },
+  checks_draw_missed_v1: {
+    "sentence.scored": ["Instead, {best} was needed: it starts a series of checks, {line}, which the engine scores as a draw.", "대신 {best:이} 필요했다: 연속 체크({line})가 시작되고, 엔진은 이를 무승부로 평가한다."],
+    "sentence.repeated": ["Instead, {best} was needed: it starts a series of checks, {line}, repeating the position, which the engine scores as a draw.", "대신 {best:이} 필요했다: 연속 체크({line})로 같은 국면을 되풀이하고, 엔진은 이를 무승부로 평가한다."],
+    "sentence.threefold": ["Instead, {best} was needed: it starts a series of checks, {line}, repeating the position a third time, so a draw can be claimed.", "대신 {best:이} 필요했다: 연속 체크({line})로 같은 국면을 세 번째 만들어 무승부를 주장할 수 있다."],
+    "sentence.fivefold": ["Instead, {best} was needed: it starts a series of checks, {line}, repeating the position a fifth time: the game is drawn.", "대신 {best:이} 필요했다: 연속 체크({line})로 같은 국면을 다섯 번째 만들어 무승부가 된다."],
+  },
+  best_stops_reply_v1: {
+    "sentence.rescues": ["{best} saves {piece} from {reply}.", "{best:은} {piece:을} {reply}의 위협에서 구한다."],
+    "sentence.defends": ["{best} defends {piece}: if {reply}, the static exchange on {square} yields no net gain, starting with {capture}.", "{best:은} {piece:을} 지킨다: {reply:을} 두어도 {capture:으로} 시작하는 {square}의 기물 교환에서 얻는 것이 없다."],
+    "sentence.covers.piece": ["{best} covers {square}: after {best}, {reply} would lose {piece} in the exchange there, starting with {capture}.", "{best:은} {square:을} 지킨다: {best} 뒤에 {reply:을} 두면 {capture:으로} 시작하는 그 칸의 교환에서 {piece:을} 잃는다."],
+    "sentence.covers.material": ["{best} covers {square}: after {best}, {reply} would lose material in the exchange there (net {amount}), starting with {capture}.", "{best:은} {square:을} 지킨다: {best} 뒤에 {reply:을} 두면 {capture:으로} 시작하는 그 칸의 교환에서 기물을 잃는다(순 {amount})."],
+  },
+  piece_offer_v1: { lead: ["Offering {piece} (net {amount}) to {capture},", "{capture}에 {piece:을} 내주고(순 {amount}),"] },
+  capture_holds_v1: { sentence: ["It still holds after the capture, with {reply}.", "잡혀도 {reply:으로} 버틸 수 있다."] },
+  rescue_v1: { sentence: ["It moves {piece} out of danger.", "{piece:을} 위험에서 빼낸다."] },
+  scope: {
+    "engine.specific_line": ["the engine line at depth {depth}", "깊이 {depth}의 엔진 수순"],
+    "engine.all_alternatives.engine_ranked": ["the engine's full search at depth {depth}", "깊이 {depth}의 엔진 전체 탐색"],
+    "engine.all_alternatives.engine_reported": ["the {count|move/moves} the engine reported", "엔진이 보고한 수 {count}개"],
+    "engine.exists_alternative.engine_reported": ["the {count|move/moves} the engine reported", "엔진이 보고한 수 {count}개"],
+    "engine.exists_response.engine_ranked": ["the engine's search after the capture at depth {depth}", "잡은 뒤 깊이 {depth}의 엔진 탐색"],
+    "policy.see_v1": ["piece exchanges judged by static exchange evaluation", "정적 교환 평가(SEE)로 판단한 기물 교환"],
+    sentence: ["Based on {scopes}.", "근거: {scopes}."],
+    pending: ["The {claim} could not be confirmed ({reason}).", "{claim:은} 확인하지 못했다({reason})."],
+  },
+  reason: {
+    LINE_TOO_SHORT: ["the line is too short", "수순이 너무 짧음"],
+    UNSTABLE: ["the outcome is not settled", "결과가 정해지지 않음"],
+    MATE_LINE: ["the line ends in mate", "수순이 메이트로 끝남"],
+    SCOPE_SHORT: ["the search does not cover it", "탐색 범위 밖"],
+    BUDGET: ["the analysis budget ran out", "분석 예산 소진"],
+    ROUND_LIMIT: ["the round limit was reached", "분석 횟수 한도 도달"],
+    NEED_UNMET: ["the needed facts were not obtained", "필요한 사실을 얻지 못함"],
+    NOT_COMPUTED: ["not computed", "계산하지 않음"],
+    PARENT_NOT_SEARCHED: ["the position was not searched", "이 국면을 탐색하지 않음"],
+    DEADLINE: ["the time limit was reached", "시간 한도 도달"],
+    IRREGULAR_SEARCH: ["the engine search was incomplete", "엔진 탐색이 불완전함"],
+    NOT_IN_BASIS: ["the move is not in the engine's results", "엔진 결과에 없는 수"],
+    WDL_UNAVAILABLE: ["the engine gave no win/draw/loss figures", "엔진이 승·무·패 수치를 주지 않음"],
+    NOT_APPLICABLE: ["the game was already over", "대국이 이미 끝남"],
+    COMPARISON_NOT_REQUESTED: ["no comparison search was made", "비교 탐색을 하지 않음"],
+  },
+  claim: {
+    material_loss_v2: ["material loss", "기물 손실"],
+    material_gain_v3: ["material gain", "기물 이득"],
+    fork_v2: ["fork", "포크"],
+    pin_v2: ["pin", "핀"],
+    skewer_v2: ["skewer", "스큐어"],
+    discovery_v2: ["discovered attack", "디스커버드 어택"],
+    removed_defender_v2: ["removed defender", "수비 기물 제거"],
+    newly_exposed_v1: ["exposed piece", "노출된 기물"],
+    left_en_prise_v2: ["piece left en prise", "공격받는 채 남은 기물"],
+    only_move_v1: ["only-move test", "유일한 수 검사"],
+    prevents_v1: ["losses of the other moves", "다른 수들의 손실"],
+    sacrifice_compensated_v2: ["return on the sacrifice", "희생의 대가"],
+    sacrifice_sound_v1: ["soundness of the sacrifice", "희생의 타당성"],
+    better_move_v1: ["better move", "더 나은 수"],
+    mate_missed_v1: ["missed mate", "놓친 메이트"],
+    piece_offer_v1: ["piece offer", "기물 제공"],
+    capture_holds_v1: ["position after the capture", "잡힌 뒤의 형세"],
+    rescue_v1: ["rescue of the piece", "기물 구출"],
+    missed_gain_v1: ["stronger move", "더 강한 수"],
+    better_alternative_v1: ["better alternative", "더 나은 대안"],
+    checks_draw_v1: ["draw by checks", "연속 체크 무승부"],
+    checks_draw_missed_v1: ["missed draw by checks", "놓친 연속 체크 무승부"],
+    best_stops_reply_v1: ["answer to the reply", "응수에 대한 대답"],
+    mate_delivered_v1: ["mate", "메이트"],
+    mate_found_v1: ["mate along the line", "수순 속 메이트"],
+    mate_in_one_allowed_v1: ["mate in one allowed", "한 수 메이트 허용"],
+    mate_allowed_v1: ["mate allowed", "메이트 허용"],
+    forcing_v1: ["forcing test", "강제성 검사"],
+    check_answer_v1: ["check answer", "체크 대응"],
+    sacrifice_offer_v1: ["material offer", "기물 제공"],
+  },
+};
+const PIECE_SLOTS = ["piece", "victim", "checker", "actor", "defender", "defended"];
+const MOVE_SLOTS = ["move", "best", "second", "reply", "capture"];
+const PARTICLES = { "은": ["은", "는"], "이": ["이", "가"], "을": ["을", "를"], "과": ["과", "와"], "으로": ["으로", "로"] };
+// the last sound of a digit or a SAN letter read aloud in Korean: [has a final consonant, it is ㄹ]
+const DIGIT_SOUND = { 0: [1, 0], 1: [1, 1], 2: [0, 0], 3: [1, 0], 4: [0, 0], 5: [0, 0], 6: [1, 0], 7: [1, 1], 8: [1, 1], 9: [0, 0] };
+const LETTER_SOUND = { K: [1, 0], Q: [1, 0], R: [1, 0], B: [1, 0], N: [0, 0], O: [0, 0] };
+
+/** `word` with the particle `kind` (은 이 을 과 으로) that its last sound takes. */
+function josa(word, kind) {
+  const pair = PARTICLES[kind];
+  const s = String(word).replace(/[\s.…+#!?)\]]+$/, "");
+  const ch = s.slice(-1);
+  let sound = [0, 0];
+  const code = ch.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) {
+    const final = (code - 0xac00) % 28;
+    sound = [final > 0 ? 1 : 0, final === 8 ? 1 : 0];
+  } else if (/\d/.test(ch)) sound = DIGIT_SOUND[ch];
+  else if (LETTER_SOUND[ch]) sound = LETTER_SOUND[ch];
+  if (kind === "으로") return word + (sound[0] && !sound[1] ? pair[0] : pair[1]);
+  return word + (sound[0] ? pair[0] : pair[1]);
+}
+
+const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const SLOT_EN = /\{([a-z_]+)(?:\|([^/}]*)\/([^}]*))?\}/g;
+const patterns = new Map();
+
+/** The anchored pattern of an English variant and its slot names, cached. A final period is
+ *  optional: a truncated line ends the sentence without one (R3-D §16). */
+function enPattern(variant) {
+  if (patterns.has(variant)) return patterns.get(variant);
+  const names = [];
+  let re = "", last = 0;
+  for (const m of variant.matchAll(SLOT_EN)) {
+    re += reEsc(variant.slice(last, m.index));
+    names.push(m[1]);
+    re += m[2] !== undefined ? `(\\d+) (?:${reEsc(m[2])}|${reEsc(m[3])})` : "(.+?)";
+    last = m.index + m[0].length;
+  }
+  const tail = variant.slice(last);
+  re += tail.endsWith(".") ? reEsc(tail.slice(0, -1)) + "\\.?" : reEsc(tail);
+  if (/^[A-Za-z]/.test(re)) re = `[${re[0].toUpperCase()}${re[0].toLowerCase()}]` + re.slice(1);  // a lowered rest
+  const out = { re: new RegExp(`^${re}$`), names };
+  patterns.set(variant, out);
+  return out;
+}
+
+const literal = (en) => en.replace(SLOT_EN, "").length;
+const ordered = new Map();
+
+/** The entries of a table whose English variant reads `text`, each {key, ko, values}: the one
+ *  with the most fixed words first, as a slot could swallow another variant's words ("…, {line},
+ *  and" against "…, {line}, repeating the position, and"). */
+function readBacks(table, text, keys) {
+  if (!ordered.has(table)) {
+    ordered.set(table, Object.entries(PHRASES_KO[table] || {}).sort((a, b) => literal(b[1][0]) - literal(a[1][0])));
+  }
+  const out = [];
+  for (const [key, [en, ko]] of ordered.get(table)) {
+    if (keys && !keys(key)) continue;
+    const { re, names } = enPattern(en);
+    const m = re.exec(text);
+    if (m) out.push({ key, ko, values: Object.fromEntries(names.map((n, i) => [n, m[i + 1]])) });
+  }
+  return out;
+}
+
+/** The first reading of `text` in `table` whose slot values are all known, in Korean; or null. */
+function readBack(table, text, keys) {
+  for (const hit of readBacks(table, text, keys)) {
+    const ko = fillKo(hit.ko, hit.values);
+    if (ko !== null) return ko;
+  }
+  return null;
+}
+
+/** A slot value in Korean, or null when it is not one phrases_en_v1 writes. */
+function slotKo(name, value) {
+  if (PIECE_SLOTS.includes(name)) {
+    const m = /^the (king|queen|rook|bishop|knight|pawn) on ([a-h][1-8])$/.exec(value);
+    return m ? `${m[2]} ${PIECE_KO[m[1]]}` : null;
+  }
+  if (name === "amount") { const m = /^(\d+) points?$/.exec(value); return m ? `${m[1]}점` : null; }
+  if (name === "side") return value === "White" ? "백" : value === "Black" ? "흑" : null;
+  if (MOVE_SLOTS.includes(name)) return /^\d+\.(\.\.)?[^\s,]+$/.test(value) ? value : null;  // one numbered move
+  if (name === "line") return /^[^,;:]+$/.test(value) ? value : null;  // moves, no clause
+  if (name === "count" || name === "depth") return /^\d+$/.test(value) ? value : null;
+  if (name === "square") return /^[a-h][1-8]$/.test(value) ? value : null;
+  if (name === "reason" || name === "claim") {
+    const hit = Object.values(PHRASES_KO[name]).find(([en]) => en === value);
+    return hit ? hit[1] : null;
+  }
+  if (name === "scopes") {
+    const parts = value.split(/, | and /).map((x) => readBack("scope", x, (k) => k !== "sentence" && k !== "pending"));
+    return parts.every((x) => x !== null) ? parts.join(", ") : null;
+  }
+  return value;
+}
+
+/** A Korean form with the slot values put in, particles chosen; null when a value is unknown. */
+function fillKo(ko, values) {
+  let failed = false;
+  const out = ko.replace(/\{([a-z_]+)(?::([^}]+))?\}/g, (_, name, particle) => {
+    const v = slotKo(name, values[name] === undefined ? "" : values[name]);
+    if (v === null) { failed = true; return ""; }
+    return particle ? josa(v, particle) : v;
+  });
+  if (failed) return null;
+  return out.endsWith("....") ? out.slice(0, -1) : out;  // a truncated line ends the sentence
+}
+
+/** One segment of `calliope_result_v1` in Korean; null when its text is not phrases_en_v1's. A
+ *  connective is kept. `template` is the claim's, for a claim segment. */
+function segmentKo(seg, template) {
+  if (seg.source === "connective") return seg.text;
+  const tables = seg.source === "judgement" ? ["judgement"] : seg.source === "label" ? ["label"]
+    : seg.source === "scope" ? ["scope"] : [template, "scope"];  // a pending claim is told by the scope table
+  for (const table of tables) {
+    if (!table || !PHRASES_KO[table]) continue;
+    const out = readBack(table, seg.text, table === "scope" ? (k) => k === "sentence" || k === "pending" : null);
+    if (out !== null) return out;
+  }
+  return null;
+}
+
+const koCache = new WeakMap();
+
+/** A ply's segments in Korean, each {text, ko, i}: `ko` false where the English is kept. */
+function plySegmentsKo(p) {
+  if (koCache.has(p)) return koCache.get(p);
+  const templates = new Map((p.claims || []).map((c) => [c.id, c.template]));
+  const out = (p.segments || []).map((s, i) => {
+    const ko = segmentKo(s, s.claim ? templates.get(s.claim) : null);
+    return { text: ko === null ? s.text : ko, ko: ko !== null, i, source: s.source };
+  });
+  koCache.set(p, out);
+  return out;
+}
+
+// -- one lead a move (KO-2) -----------------------------------------------------------------------
+// Every analysed move opens with one line: the AI's commentary where it has one, else the code's:
+// the followed-line note, what the engine confirmed (its claims and label), what happened on the
+// board (a capture, castling, a promotion, a check), and for a quiet move its evaluation. Quiet
+// moves in a row read as one stretch.
+const QUIET_RUN = 3;  // quiet moves in a row told as one stretch
+const NEAR_BEST = 20;  // a loss (expected points of 1000) not worth naming the engine's move for
+
+function sideKo(white) { return white ? "백" : "흑"; }
+
+/** What a ply opens with when the AI has not written it: "note", "claim", "event", "quiet" or
+ *  "none" (not analysed or not judged). */
+function leadKind(p, note) {
+  if (note) return "note";
+  if (!p || p.status !== "decided") return "none";
+  if (plySegmentsKo(p).some((s) => s.ko && (s.source === "claim" || s.source === "label"))) return "claim";
+  if (/x|O-O|=|\+|#/.test(p.san || "")) return "event";
+  return p.evaluation && p.evaluation.best_move ? "quiet" : "none";
+}
+
+/** What a move did on the board, in Korean: a capture (the piece taken read from the position),
+ *  castling, a promotion, a check or mate. */
+function eventKo(p) {
+  const san = String(p.san || "").replace(/[!?]+$/, "");
+  const white = fenMover(p.fen_before).white;
+  const side = sideKo(white);
+  const mate = san.endsWith("#"), check = san.endsWith("+");
+  const s = san.replace(/[+#]$/, "");
+  const end = (stem, rest) => (mate ? `${stem}${rest} 체크메이트했다.` : check ? `${stem}${rest} 체크를 걸었다.` : null);
+  if (/^O-O(-O)?$/.test(s)) {
+    const where = s === "O-O" ? "킹 쪽으로" : "퀸 쪽으로";
+    return end(`${side}이 ${where} 캐슬링하`, "며") || `${side}이 ${where} 캐슬링했다.`;
+  }
+  const m = /^([KQRBN])?([a-h]?[1-8]?)(x)?([a-h][1-8])(?:=?([QRBN]))?$/.exec(s);
+  if (!m) return "";
+  const subject = SAN_SUBJECT[m[1] || "P"];
+  let victim = null;
+  if (m[3]) {
+    const board = parsePlacement(p.fen_before);
+    const there = board[squareIndex(m[4])];
+    victim = there ? PIECE_KO[{ k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" }[there.toLowerCase()]] : "폰";
+  }
+  const takes = victim ? `${m[4]}의 ${josa(victim, "을")} 잡` : null;
+  if (m[5]) {
+    const into = josa(SAN_PIECE[m[5]], "으로");
+    const stem = takes ? `${side} ${subject} ${takes}으며 ${into} 승격하` : `${side} ${subject} ${m[4]}에서 ${into} 승격하`;
+    return end(stem, "며") || `${stem}였다.`.replace("하였다.", "했다.");
+  }
+  if (takes) return end(`${side} ${subject} ${takes}`, "으며") || `${side} ${subject} ${takes}았다.`;
+  return end(`${side} ${subject} ${josa(m[4], "으로")} 가`, "며") || "";
+}
+
+/** The standing a score reads as, in Korean ("백이 약간 유리하다"). */
+function standingKo(score) {
+  if (!score) return "";
+  if ("mate" in score) return `${sideKo(score.mate > 0)}이 ${Math.abs(score.mate)}수 안에 메이트할 수 있는 형세다`;
+  const v = Math.abs(score.cp) / 100, side = sideKo(score.cp > 0);
+  if (v < 0.5) return "형세는 비슷하다";
+  return `${side}이 ${v < 1.5 ? "약간 유리하다" : v < 3 ? "유리하다" : "크게 유리하다"}`;
+}
+
+const playedBest = (p) => !!(p.evaluation && p.evaluation.best_move && p.evaluation.best_move.uci === p.uci);
+const bestSan = (p) => numbered(p.fen_before, p.evaluation.best_move.san);
+
+/** A quiet move on its own: the engine's move named only when the loss shows. */
+function quietKo(p) {
+  const ev = p.evaluation;
+  if (playedBest(p)) return `엔진의 최선수와 같은 수다. 평가는 ${josa(scoreText(ev.played), "으로")} ${standingKo(ev.played)}.`;
+  if ((ev.loss || 0) <= NEAR_BEST) return `엔진의 최선수 ${josa(bestSan(p), "과")} 거의 차이가 없는 수다.`;
+  return `엔진은 ${josa(bestSan(p), "을")} 더 높게 봤다.`;
+}
+
+/** A stretch of quiet moves in one line: its moves, how the evaluation moved, how many were the
+ *  engine's first choice. `before` is the score before the stretch, when known. */
+function stretchKo(plies, before) {
+  const first = plies[0], last = plies[plies.length - 1];
+  const start = before || first.evaluation.best, end = last.evaluation.played;
+  const span = `${numbered(first.fen_before, first.san)}부터 ${numbered(last.fen_before, last.san)}까지 ${plies.length}수 동안`;
+  let trend;
+  if ("cp" in start && "cp" in end) {
+    const d = end.cp - start.cp;
+    const to = josa(scoreText(end), "으로");
+    trend = Math.abs(d) < 50 ? `${to}, 큰 변화가 없었다`
+      : `${to} ${sideKo(d > 0)} 쪽으로 ${Math.abs(d) < 150 ? "조금 " : ""}기울었다`;
+  } else {
+    trend = `${josa(scoreText(end), "으로")} 바뀌었다`;
+  }
+  const best = plies.filter(playedBest).length;
+  return `${span} 평가는 ${scoreText(start)}에서 ${trend}. ` +
+    (best ? `그중 ${best}수가 엔진의 최선수였다.` : "엔진의 최선수와 같은 수는 없었다.");
+}
+
+/** The code's lead of `ply` in `doc` (KO-2): {kind, tag, text} or, for "claim", {kind, tag,
+ *  segs} (Korean segments, each with its index into the ply's segments); null for a ply with an
+ *  AI commentary (`aiPlies`), one not analysed, or one with nothing to tell. `notes` maps a ply to
+ *  its followed-line note. */
+function codeLead(doc, ply, aiPlies, notes) {
+  if (aiPlies && aiPlies.has(ply)) return null;
+  const byPly = new Map(doc.plies.map((p) => [p.ply, p]));
+  const p = byPly.get(ply);
+  const note = notes && notes.get(ply);
+  const kind = leadKind(p, note);
+  if (kind === "note") return { kind, tag: "진행 참고", text: note };
+  if (kind === "claim") {
+    const segs = plySegmentsKo(p).filter((s) => s.ko && (s.source === "claim" || s.source === "label" || s.source === "connective"));
+    while (segs.length && segs[0].source === "connective") segs.shift();
+    while (segs.length && segs[segs.length - 1].source === "connective") segs.pop();
+    // a check the engine confirmed and nothing more: the board's account says it, and what was taken
+    const templates = new Map((p.claims || []).map((c) => [c.id, c.template]));
+    const own = p.segments.filter((s) => s.source === "claim" || s.source === "label");
+    if (own.length && own.every((s) => s.source === "claim" && templates.get(s.claim) === "forcing_v1")) {
+      const text = eventKo(p);
+      const single = own.some((s) => /single legal reply/.test(s.text));
+      if (text) return { kind: "event", tag: "자동 설명", text: text + (single ? " 상대가 둘 수 있는 수는 하나뿐이다." : "") };
+    }
+    return { kind, tag: "자동 설명", segs };
+  }
+  if (kind === "event") { const text = eventKo(p); return text ? { kind, tag: "자동 설명", text } : null; }
+  if (kind !== "quiet") return null;
+  const quiet = (n) => !(aiPlies && aiPlies.has(n)) && leadKind(byPly.get(n), notes && notes.get(n)) === "quiet";
+  let a = ply, b = ply;
+  while (quiet(a - 1)) a -= 1;
+  while (quiet(b + 1)) b += 1;
+  if (b - a + 1 < QUIET_RUN) return { kind, tag: "자동 설명", text: quietKo(p) };
+  const plies = [];
+  for (let n = a; n <= b; n += 1) plies.push(byPly.get(n));
+  const prev = byPly.get(a - 1);
+  const before = prev && prev.evaluation && prev.evaluation.played ? prev.evaluation.played : null;
+  const own = !playedBest(p) && (p.evaluation.loss || 0) > NEAR_BEST ? ` 이 수에서는 엔진이 ${josa(bestSan(p), "을")} 더 높게 봤다.` : "";
+  return { kind: "stretch", tag: "구간 요약", text: stretchKo(plies, before) + own, from: a, to: b };
 }
 
 /** A player's bar counts (UX-6): blunders, mistakes and inaccuracies always; then the labels
@@ -1354,7 +1812,7 @@ function commentaryHtml(c, k, other) {
       (s.by_agent ? `<span class="tag agent">에이전트 탐색</span>` : "");
     const chips = s.cites.map((id) => `<span class="chip" data-p="${esc(id)}" title="${esc(id)}">${esc(chipLabel(id))}</span>`).join("");
     const kind = marked && (s.kind === "fact" || s.kind === "inference") ? ` ${s.kind}` : "";
-    const at = marked ? ` style="counter-set: sent ${i}"` : "";
+    const at = marked ? ` style="counter-set: sent ${i + 1}"` : "";  // counter-set comes after the increment: the number shown
     return `<li class="sent ${s.class}${kind}"${at}>${tags}<span class="t">${esc(s.text)}</span> ${chips}</li>`;
   };
   let body;
@@ -1594,6 +2052,7 @@ const CalliopeViewer = { parsePlacement, applyUci, gamePositions, refFrames, seg
                          fetchCommentary, AI_NOTE, appBridge, showGameArguments, toolText, keptPly,
                          sanKo, keyMoments, openingPly, chipLabel, koError, plyKo, errorCounts, importQuery, chesscomGames, importClient,
                          viewDocument, pollInterval, stateText, jobText,
+                         PHRASES_KO, josa, segmentKo, plySegmentsKo, codeLead, eventKo, quietKo, stretchKo, enPattern,
                          APP_PROTOCOL, VIEWER_VERSION, SIZE_DEBOUNCE_MS };
 if (typeof globalThis !== "undefined") globalThis.CalliopeViewer = CalliopeViewer;
 
@@ -1669,6 +2128,7 @@ if (typeof document !== "undefined") {
         <div class="panel" id="comment">
           <div class="panel" id="ply"></div>
           <div class="panel" id="ai" hidden></div>
+          <div class="panel" id="engine" hidden></div>
         </div>
       </div>
       <div class="side">
@@ -1831,8 +2291,23 @@ if (typeof document !== "undefined") {
     return `<span class="badge b-${kind}${provisional ? " provisional" : ""}" style="--k:var(--${kind})">${esc(info.sym)} ${esc(info.ko)}</span>`;
   }
 
+  /** KO-2: the plies the AI commented (their main commentary), and the followed-line notes. */
+  function aiMainPlies() {
+    const index = state.ai && state.ai.index;
+    return new Set(index && index.plies ? [...index.plies.entries()].filter(([, slot]) => slot && slot.main).map(([ply]) => ply) : []);
+  }
+
+  function tier0Map() {
+    const job = state.ai && state.ai.job;
+    const notes = job && Array.isArray(job.tier0_notes) ? job.tier0_notes : [];
+    return new Map(notes.filter((n) => n && typeof n.ply === "number" && typeof n.text === "string" && n.text.trim())
+      .map((n) => [n.ply, n.text]));
+  }
+
   function renderPly() {
     const el = $("ply");
+    const engineEl = $("engine");
+    if (engineEl && (state.ply === 0 || !state.plies.get(state.ply))) { engineEl.hidden = true; engineEl.innerHTML = ""; }
     if (state.ply === 0) {
       const moments = keyMoments(state.doc, state.ai && state.ai.index);
       const first = moments.find((m) => m.ai) || moments[0];
@@ -1855,8 +2330,10 @@ if (typeof document !== "undefined") {
     if (p.grade) head += badge(p.grade, GRADES[p.grade]);
     if (p.label) head += badge(p.label.kind, LABELS[p.label.kind], p.label.provisional);
     head += "</h2>";
+    const aiPlies = aiMainPlies();
+    const lead = codeLead(state.doc, state.ply, aiPlies, tier0Map());  // KO-2
     const words = sanKo(move.san, fen ? fenMover(fen).white : undefined);
-    if (words) head += `<div class="san-ko">${esc(words)}</div>`;
+    if (words && !(lead && lead.kind === "event")) head += `<div class="san-ko">${esc(words)}</div>`;  // the event says it
     const ev = p.evaluation;
     let evline = "";
     if (ev && ev.played && ev.best_move && ev.best_move.uci !== p.uci) {  // the number itself is in the bar
@@ -1865,18 +2342,31 @@ if (typeof document !== "undefined") {
     } else if (p.status === "inconclusive") {
       evline = `<div class="evalline">판정 보류: ${esc(p.reason || "")}</div>`;
     }
-    const segs = p.segments.map((s, i) => {
-      const cls = ["seg", s.source, s.refs.length ? "has-refs" : ""].join(" ");
-      return `<span class="${cls}" data-i="${i}"${s.refs.length ? ` title="누르면 판에 고정 (Esc로 해제)"` : ""}>${esc(s.text)}</span>`;
-    }).join("");
-    const verdict = plyKo(p);
-    // UX-6: one card. With an AI commentary the engine's English sentence repeats its first line,
-    // so it is folded; without one the verdict in Korean leads and the English waits under it.
-    el.innerHTML = head + evline + (verdict ? `<p class="engine-ko">${esc(verdict)}</p>` : "") +
-      `<details class="engine-en"${state.engineOpen ? " open" : ""}><summary>엔진 설명 (영어)</summary><div id="text">${segs}</div></details>`;
-    const fold = el.querySelector("details.engine-en");
-    if (fold) fold.addEventListener("toggle", () => { state.engineOpen = fold.open; });
-    el.querySelectorAll(".seg.has-refs").forEach((span) => {
+    // KO-1: a segment drawn in Korean (or its English where phrases_en_v1 does not read back), its
+    // board references kept by its index into the ply's segments
+    const segSpan = (text, i, en) => {
+      const s = p.segments[i];
+      const cls = ["seg", s.source, s.refs.length ? "has-refs" : "", en ? "en" : ""].filter(Boolean).join(" ");
+      return `<span class="${cls}" data-i="${i}"${s.refs.length ? ` title="누르면 판에 고정 (Esc로 해제)"` : ""}>${esc(text)}</span>`;
+    };
+    const ko = plySegmentsKo(p);
+    // KO-2: one card. A move the AI commented opens with its commentary (the panel under this
+    // one); any other analysed move opens with the code's line, the engine's account folded last
+    const leadHtml = lead
+      ? `<div class="move-lead ${lead.kind}"><span class="tag src">${esc(lead.tag)}</span><span class="segtext">` +
+        (lead.segs ? lead.segs.map((s) => segSpan(s.text, s.i, !s.ko)).join("") : esc(lead.text)) + "</span></div>"
+      : "";
+    const verdict = aiPlies.has(state.ply) ? plyKo(p) : "";  // without the AI, the lead tells the label
+    el.innerHTML = head + evline + leadHtml + (verdict ? `<p class="engine-ko">${esc(verdict)}</p>` : "");
+    if (engineEl) {
+      engineEl.hidden = false;
+      engineEl.innerHTML = `<details class="engine-detail"${state.engineOpen ? " open" : ""}><summary>엔진 설명</summary>` +
+        `<div class="segtext" id="text">${ko.map((s) => segSpan(s.text, s.i, !s.ko)).join("")}</div>` +
+        `<details class="engine-en"><summary>영어 원문</summary><div class="segtext">${p.segments.map((s, i) => segSpan(s.text, i, true)).join("")}</div></details></details>`;
+      const fold = engineEl.querySelector("details.engine-detail");
+      if (fold) fold.addEventListener("toggle", () => { state.engineOpen = fold.open; });
+    }
+    [el, engineEl].filter(Boolean).flatMap((x) => [...x.querySelectorAll(".seg.has-refs")]).forEach((span) => {
       const seg = p.segments[Number(span.dataset.i)];
       span.onmouseenter = () => { if (!state.preview || !state.preview.pinned) setPreview(seg, span, false); };
       span.onmouseleave = () => { if (state.preview && !state.preview.pinned) clearPreview(); };
@@ -2028,8 +2518,7 @@ if (typeof document !== "undefined") {
     if (!el || el.hidden || !bodyEl) return;
     const index = ai.index;
     const here = index ? index.plies.get(state.ply) : null;
-    const tier0Notes = (ai.job && Array.isArray(ai.job.tier0_notes) ? ai.job.tier0_notes : [])
-      .filter((n) => n && n.ply === state.ply && typeof n.text === "string" && n.text.trim());
+    const tier0Notes = tier0Map().has(state.ply) ? [tier0Map().get(state.ply)] : [];  // KO-2: the move's lead tells it
     ai.shown = [];
     const one = (c, other) => { ai.shown.push(c); return commentaryHtml(c, ai.shown.length - 1, other); };
     let body = "", placeholder = "";
@@ -2043,8 +2532,12 @@ if (typeof document !== "undefined") {
         placeholder = withAi.length ? `<div class="ai-empty"><span>AI 해설이 있는 수 <b>${withAi.length}</b>개</span>` +
           `<button id="ai-jump" class="link" data-ply="${next}">첫 해설 보기 →</button></div>` : "";
       } else {
-        placeholder = `<div class="ai-empty"><span>이 수에는 AI 해설이 없습니다.</span>` +
-          (next !== undefined && next !== state.ply ? `<button id="ai-jump" class="link" data-ply="${next}">${next > state.ply ? "다음" : "이전"} 해설 보기 →</button>` : "") + "</div>";
+        // KO-2: an analysed move opens with the code's line above, so only the way on is left here
+        const jump = next !== undefined && next !== state.ply
+          ? `<button id="ai-jump" class="link" data-ply="${next}">${next > state.ply ? "다음" : "이전"} AI 해설 보기 →</button>` : "";
+        placeholder = state.plies.get(state.ply)
+          ? (jump ? `<div class="ai-empty ai-jumponly">${jump}</div>` : "")
+          : `<div class="ai-empty"><span>이 수에는 AI 해설이 없습니다.</span>${jump}</div>`;
       }
     }
     if (here && here.others.length) {
@@ -2055,9 +2548,10 @@ if (typeof document !== "undefined") {
       body += `<details class="ai-offgame"><summary>본선 밖 해설 ${index.offGame.length}개</summary>` +
         index.offGame.map((o) => one(o.c, o)).join("") + "</details>";
     }
-    const tier0Html = tier0Notes.map((n) =>
+    // KO-2: a move the analysis did not reach still shows its note here
+    const tier0Html = state.plies.get(state.ply) ? "" : tier0Notes.map((text) =>
       `<div class="ai-tier0"><div class="ai-head"><span class="who">진행 참고</span>` +
-      `<span class="tag">자동 메모</span></div><p>${esc(n.text)}</p></div>`
+      `<span class="tag">자동 메모</span></div><p>${esc(text)}</p></div>`
     ).join("");
     bodyEl.innerHTML = (ai.error ? `<div class="error">${esc(ai.error)}</div>` : "") +
       (ai.server && !index && !ai.error ? `<div class="hint">해설을 불러오는 중…</div>` : "") +
@@ -2129,7 +2623,7 @@ if (typeof document !== "undefined") {
     renderAi();
     markAiMoves();
     renderKeys();
-    if (state.ply === 0) renderPly();  // its first-moment button follows the commentary
+    renderPly();  // the first-moment button and the move's lead (KO-2) follow the commentary
     return ok;
   }
 
@@ -2150,6 +2644,7 @@ if (typeof document !== "undefined") {
       const nextTier0 = ai.job && Array.isArray(ai.job.tier0_notes) ? ai.job.tier0_notes.length : 0;
       if (nextTier0 !== prevTier0) {
         renderAiBody();
+        renderPly();  // KO-2: a note is the move's lead
         markAiMoves();
       }
       if (ai.job && (ai.job.state === "queued" || ai.job.state === "running")) pollCommentaryJob(id);
@@ -2197,6 +2692,7 @@ if (typeof document !== "undefined") {
             if (curTier0 !== lastTier0) {
               lastTier0 = curTier0;
               renderAiBody();
+              renderPly();  // KO-2: a note is the move's lead
               markAiMoves();
             }
             renderAiControls();
@@ -2218,6 +2714,7 @@ if (typeof document !== "undefined") {
             if (curTier0 !== lastTier0) {
               lastTier0 = curTier0;
               renderAiBody();
+              renderPly();  // KO-2: a note is the move's lead
               markAiMoves();
             }
             renderAiControls();
