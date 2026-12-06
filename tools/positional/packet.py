@@ -145,6 +145,47 @@ def select(cands: list[Position], nearest: dict[int, float | None]) -> list[Posi
     return chosen
 
 
+RECENT = 8  # §19: a reference game given to a position is not given again within this many plies
+QUERY_K = (
+    20  # §19: the nearest games asked for each position, enough after the repeats are left out
+)
+
+
+def select_all(cands: list[Position]) -> list[Position]:
+    """§19 (the owner, 2026-12-07): every position §2's rules allow, the first out of book marked."""
+
+    if cands:
+        cands[0].first = True
+    return list(cands)
+
+
+def assign(
+    positions: list[Position], found: dict[int, list[dict]], engine=None, cache: dict | None = None
+) -> None:
+    """§19: each position's references from its nearest games, in ply order. A game given to a
+    position within `RECENT` plies before is passed over, so neighbouring cards do not cite the same
+    game; filter 1's verdicts are kept by (game, ply), as neighbours share their nearest games."""
+
+    from tools.positional.filters import blunder
+
+    cache = {} if cache is None else cache
+    recent: dict[int, int] = {}
+    for pos in positions:
+        for ref in found.get(pos.ply, []):
+            if len(pos.references) >= WRITER_REFS:
+                break
+            last = recent.get(ref["game"])
+            if last is not None and pos.ply - last < RECENT:
+                continue
+            key = (ref["game"], ref["ply"])
+            if engine is not None and key not in cache:
+                cache[key] = blunder(engine, ref)
+            b = cache.get(key) if engine is not None else None
+            (pos.dropped if b else pos.references).append({**ref, **({"blunder": b} if b else {})})
+        for ref in pos.references:
+            recent[ref["game"]] = pos.ply
+
+
 def references(
     ix: Index, pos: Position, engine=None, *, floor: int = FLOOR, exclude=frozenset()
 ) -> None:

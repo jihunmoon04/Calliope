@@ -23,21 +23,25 @@ from pathlib import Path
 
 from tools.positional.index import FLOOR, Index
 from tools.positional.packet import (
+    QUERY_K,
     Position,
+    assign,
     candidates,
     packet_moves,
     position_text,
-    references,
-    select,
+    select_all,
 )
 
 FORMAT = "calliope_positional_v1"
 VERSION = 1
-GUIDE = "positional_ko_v5"  # v1: few references; v2: restated data; v3: misread relations (P3); v4: relations given, plans over moves; v5: reference moves detailed, whose turn
+GUIDE = "positional_ko_v6"  # v1: few references; v2: restated data; v3: misread relations; v4: relations given; v5: reference plies detailed, turns; v6: every position, one or two sentences
 GUIDE_PATH = Path(__file__).parent / "prompts" / f"{GUIDE}.md"
 DEFAULT_MODEL = "claude-haiku-5-5"
-MAX_TOKENS = 4_000  # one position's answer; v2's one request a game looped to 16k
-PARALLEL = 4
+MAX_TOKENS = 8_000  # one batch's answer; v2's one request a game looped to 16k
+PARALLEL = 8  # §19: batches in flight at once
+BATCH = 6  # §19: consecutive positions a request, so the writer sees its neighbours
+ENGINES = 2  # §19: filter 1 on two engines, each over half the game
+EFFORT = "low"  # §19: short cards need little reasoning
 SAN = re.compile(
     r"(?<![A-Za-z0-9])(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][1-8]=[QRBN])[+#]?"
 )
@@ -120,23 +124,31 @@ def own_game(result: dict) -> frozenset:
 def plan(
     game_dir: Path, ix: Index, engine=None, floor: int = FLOOR
 ) -> tuple[dict, list[Position], dict]:
-    """The game's result, its chosen positions with references, and the selection's log."""
+    """The game's result, its positions with references, and the selection's log. `engine` is one
+    engine, a list of them (filter 1 splits the game between them) or None (no filter 1)."""
 
     result = json.loads((game_dir / "result.json").read_text(encoding="utf-8"))
     ctx_path = game_dir / "context.json"
     context = json.loads(ctx_path.read_text(encoding="utf-8")) if ctx_path.exists() else None
     cands = candidates(result, context)
     exclude = own_game(result)
-    nearest = {}
-    for c in cands:
-        found = ix.query(c.fen, floor=floor, exclude=exclude)["references"]
-        nearest[c.ply] = found[0]["distance"] if found else None
-    chosen = select(cands, nearest)
-    for pos in chosen:
-        references(ix, pos, engine, floor=floor, exclude=exclude)
-    log = {"candidates": [{"ply": c.ply, "nearest": nearest[c.ply]} for c in cands],
+    found = {
+        c.ply: ix.query(c.fen, floor=floor, exclude=exclude, k=QUERY_K)["references"] for c in cands
+    }
+    chosen = select_all(cands)
+    engines = engine if isinstance(engine, list) else [engine]
+    size = -(-len(chosen) // len(engines)) if chosen else 0
+    chunks = [chosen[i : i + size] for i in range(0, len(chosen), size)] if size else []
+    with ThreadPoolExecutor(max_workers=max(1, len(chunks))) as pool:
+        list(
+            pool.map(
+                lambda pair: assign(pair[0], found, pair[1]), zip(chunks, engines, strict=False)
+            )
+        )
+    log = {"candidates": [{"ply": c.ply, "nearest": found[c.ply][0]["distance"] if found[c.ply] else None} for c in cands],
            "chosen": [p.ply for p in chosen],
-           "dropped": {str(p.ply): [{"game": d["game"], "blunder": d["blunder"]} for d in p.dropped] for p in chosen}}  # fmt: skip
+           "dropped": {str(p.ply): [{"game": d["game"], "blunder": d["blunder"]} for d in p.dropped]
+                       for p in chosen if p.dropped}}  # fmt: skip
     return result, chosen, log
 
 
@@ -154,41 +166,43 @@ def write(game_dir: Path, ix: Index, *, engine=None, model: str = DEFAULT_MODEL,
     if client is None:
         from tools.rx.claude import Claude
 
-        client = Claude(model, max_tokens=MAX_TOKENS)
+        client = Claude(model, reasoning_effort=EFFORT, max_tokens=MAX_TOKENS)
     headers = result["game"]["headers"]
     system = guide()
+    batches = [chosen[i : i + BATCH] for i in range(0, len(chosen), BATCH)]
 
-    def one(pos: Position) -> tuple[Position, dict | None, str, str | None]:
+    def one(batch: list[Position]) -> tuple[list[Position], dict | None, str, str | None]:
         try:
             reply = client.complete([{"role": "system", "content": system},
-                                     {"role": "user", "content": prompt(headers, [pos])}], [])  # fmt: skip
-        except Exception as error:  # noqa: BLE001 - a failed request leaves its position without a card
-            return pos, None, "", f"request: {type(error).__name__}: {error}"
-        return pos, reply.usage, reply.message.get("content") or "", None
+                                     {"role": "user", "content": prompt(headers, batch)}], [])  # fmt: skip
+        except Exception as error:  # noqa: BLE001 - a failed request leaves its positions without cards
+            return batch, None, "", f"request: {type(error).__name__}: {error}"
+        return batch, reply.usage, reply.message.get("content") or "", None
 
     with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
-        answers = list(pool.map(one, chosen))
+        answers = list(pool.map(one, batches))
     cards, skipped, invalid, usages = [], [], [], []
-    for pos, usage, answer, error in answers:
+    pairs = []
+    for batch, usage, answer, error in answers:
         if usage:
             usages.append(usage)
         if error:
-            invalid.append({"ply": pos.ply, "reason": error})
+            invalid += [{"ply": pos.ply, "reason": error} for pos in batch]
             continue
         try:
             items = parse(answer)
         except ValueError as e:
-            invalid.append({"ply": pos.ply, "reason": f"answer: {e}", "finish": (usage or {}).get("finish"),
-                            "answer": answer[:2000]})  # fmt: skip
+            invalid += [{"ply": pos.ply, "reason": f"answer: {e}", "finish": (usage or {}).get("finish"),
+                         "answer": answer[:2000]} for pos in batch]  # fmt: skip
             continue
-        item = next(
-            (x for x in items if x.get("ply") == pos.ply), items[0] if len(items) == 1 else None
-        )
-        if item is None:
-            invalid.append(
-                {"ply": pos.ply, "reason": "no item for the ply", "answer": answer[:2000]}
-            )
-        elif item.get("skip") is not None or not item.get("text"):
+        for pos in batch:
+            item = next((x for x in items if x.get("ply") == pos.ply), None)
+            if item is None:
+                invalid.append({"ply": pos.ply, "reason": "no item for the ply"})
+            else:
+                pairs.append((pos, item))
+    for pos, item in pairs:
+        if item.get("skip") is not None or not item.get("text"):
             skipped.append({"ply": pos.ply, "reason": item.get("skip")})
         else:
             cites = [c for c in item.get("cites") or [] if isinstance(c, str)]
@@ -227,14 +241,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.engine:
         import chess.engine
 
-        engine = chess.engine.SimpleEngine.popen_uci(args.engine)
+        engine = [chess.engine.SimpleEngine.popen_uci(args.engine) for _ in range(ENGINES)]
     try:
         out = write(
             args.game_dir, Index(args.index), engine=engine, model=args.model, dry_run=args.dry_run
         )
     finally:
-        if engine:
-            engine.quit()
+        for e in engine or []:
+            e.quit()
     if args.dry_run:
         path = args.out or args.game_dir / "positional-packet.md"
         path.write_text(out["packet"], encoding="utf-8")

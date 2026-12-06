@@ -73,7 +73,11 @@ class PositionalJobs:
     # -- answers -------------------------------------------------------------------------------
 
     def capabilities(self) -> dict:
-        return {"available": self.enabled, "reason": None if self.enabled else self.reason, "model": self.model}
+        return {
+            "available": self.enabled,
+            "reason": None if self.enabled else self.reason,
+            "model": self.model,
+        }
 
     def active(self) -> bool:
         with self.lock:
@@ -97,7 +101,11 @@ class PositionalJobs:
     def status(self, jid: str) -> dict:
         with self.lock:
             job = self.jobs.get(jid)
-            running = None if job is None else {"state": job.state, "error": job.error, "model": job.model}
+            running = (
+                None
+                if job is None
+                else {"state": job.state, "error": job.error, "model": job.model}
+            )
         doc = self._stored(jid)
         out = {"available": self.enabled, "reason": None if self.enabled else self.reason,
                "state": "done" if doc else "none", "cards": (doc or {}).get("cards", []),
@@ -108,7 +116,9 @@ class PositionalJobs:
 
     # -- the queue -----------------------------------------------------------------------------
 
-    def start(self, jid: str, model: str | None = None, *, force: bool = False) -> tuple[dict, bool]:
+    def start(
+        self, jid: str, model: str | None = None, *, force: bool = False
+    ) -> tuple[dict, bool]:
         """Queue the game's cards: (status, whether a job was already queued or running). A game
         whose kept cards are current is not written again unless `force`."""
 
@@ -135,7 +145,9 @@ class PositionalJobs:
 
     def start_worker(self) -> None:
         if self._thread is None:
-            self._thread = threading.Thread(target=self._work, name="calliope-positional", daemon=True)
+            self._thread = threading.Thread(
+                target=self._work, name="calliope-positional", daemon=True
+            )
             self._thread.start()
 
     def stop(self, timeout: float = 5.0) -> bool:
@@ -181,20 +193,21 @@ class PositionalJobs:
         import chess.engine
 
         from tools.positional.index import Index
-        from tools.positional.writer import MAX_TOKENS, write
+        from tools.positional.writer import EFFORT, ENGINES, MAX_TOKENS, write
         from tools.rx.model import is_claude
 
         if is_claude(model):
             from tools.rx.claude import Claude
 
-            client = Claude(model, max_tokens=MAX_TOKENS)
+            client = Claude(model, reasoning_effort=EFFORT, max_tokens=MAX_TOKENS)
         else:
             from tools.rx.model import OpenRouter
 
-            client = OpenRouter(model)
-        engine = chess.engine.SimpleEngine.popen_uci(self.stockfish_path) if self.stockfish_path else None
+            client = OpenRouter(model, reasoning_effort=EFFORT)
+        engines = [chess.engine.SimpleEngine.popen_uci(self.stockfish_path) for _ in range(ENGINES)] \
+            if self.stockfish_path else None  # fmt: skip
         try:
-            return write(game_dir, Index(self.index), engine=engine, model=model, client=client)
+            return write(game_dir, Index(self.index), engine=engines, model=model, client=client)
         finally:
-            if engine is not None:
-                engine.quit()
+            for e in engines or []:
+                e.quit()

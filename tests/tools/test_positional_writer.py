@@ -107,18 +107,28 @@ def test_parse_reads_fenced_and_bare_answers():
 
 
 class _Client:
-    """Answers by the position's ply: a card, a skip, a broken answer."""
+    """Answers a batch (§19) with the items scripted for its plies; a batch holding a ply scripted
+    as broken gets a broken answer; a ply with no script gets no item."""
 
-    def __init__(self, answers: dict[int, str]):
-        self.answers = answers
+    def __init__(self, items: dict[int, dict], broken: set[int]):
+        self.items, self.broken = items, broken
+        self.batches: list[list[int]] = []
 
     def complete(self, messages, tools):
-        ply = int(re.search(r"## Position at ply (\d+)", messages[-1]["content"]).group(1))
+        plies = [int(x) for x in re.findall(r"## Position at ply (\d+)", messages[-1]["content"])]
+        self.batches.append(plies)
         usage = {"input_tokens": 100, "output_tokens": 10, "cost": 0.001, "finish": "end_turn"}
-        return SimpleNamespace(message={"content": self.answers.get(ply, "")}, usage=usage)
+        if self.broken & set(plies):
+            return SimpleNamespace(message={"content": "{ not json"}, usage=usage)
+        cards = [self.items[p] for p in plies if p in self.items]
+        return SimpleNamespace(
+            message={"content": json.dumps({"cards": cards}, ensure_ascii=False)}, usage=usage
+        )
 
 
 def test_write_keeps_cards_as_written_and_logs_the_rest(tmp_path):
+    from tools.positional.writer import BATCH
+
     pgn = tmp_path / "ref.pgn"
     pgn.write_text(f'[White "A"]\n[Black "B"]\n[WhiteElo "2400"]\n[BlackElo "2300"]\n[Result "1-0"]\n\n{MOVES} 1-0\n\n',
                    encoding="utf-8")  # fmt: skip
@@ -129,13 +139,17 @@ def test_write_keeps_cards_as_written_and_logs_the_rest(tmp_path):
     (game / "context.json").write_text(json.dumps(CONTEXT), encoding="utf-8")
     dry = write(game, Index(tmp_path / "index.sqlite"), dry_run=True)
     chosen = dry["selection"]["chosen"]
-    assert dry["state"] == "dry_run" and len(chosen) >= 3
-    a, b, c = chosen[:3]
-    answers = {a: json.dumps({"cards": [{"ply": a, "text": "Qh5+ 가 좋다", "cites": ["R1", "R9"]}]}),
-               b: json.dumps({"cards": [{"ply": b, "skip": "참고 대국 없음"}]}),
-               c: "{ not json"}  # fmt: skip
-    out = write(game, Index(tmp_path / "index.sqlite"), client=_Client(answers))
-    assert out["state"] == "done" and out["usage"]["requests"] == len(chosen)
+    assert dry["state"] == "dry_run" and len(chosen) > BATCH  # §19: every position
+    assert chosen == [c["ply"] for c in dry["selection"]["candidates"]]
+    a, b, c, missing = chosen[0], chosen[1], chosen[BATCH], chosen[2]
+    items = {p: {"ply": p, "text": f"{p} 국면", "cites": []} for p in chosen}
+    items[a] = {"ply": a, "text": "Qh5+ 가 좋다", "cites": ["R1", "R9"]}
+    items[b] = {"ply": b, "skip": "참고 대국 없음"}
+    del items[missing]
+    client = _Client(items, broken={c})
+    out = write(game, Index(tmp_path / "index.sqlite"), client=client)
+    assert out["state"] == "done" and out["usage"]["requests"] == -(-len(chosen) // BATCH)
+    assert sorted(client.batches)[0] == chosen[:BATCH]  # consecutive positions together
     card = next(x for x in out["cards"] if x["ply"] == a)
     assert card["text"] == "Qh5+ 가 좋다"  # kept as written (rev. 2)
     assert card["recorded"]["cites_unknown"] == ["R9"] and card["recorded"][
@@ -143,7 +157,24 @@ def test_write_keeps_cards_as_written_and_logs_the_rest(tmp_path):
     ] == ["Qh5"]
     assert card["references"] and card["references"][0]["white"] == "A"
     assert {"ply": b, "reason": "참고 대국 없음"} in out["skipped"]
-    assert any(x["ply"] == c and x["reason"].startswith("answer") for x in out["invalid"])
+    assert {"ply": missing, "reason": "no item for the ply"} in out["invalid"]
+    second = chosen[BATCH : 2 * BATCH]  # the broken answer costs its whole batch
+    assert {x["ply"] for x in out["invalid"] if x["reason"].startswith("answer")} == set(second)
+    assert {x["ply"] for x in out["cards"]} == set(chosen) - {b, missing} - set(second)
+
+
+def test_a_reference_game_is_not_given_again_within_eight_plies():
+    from tools.positional.packet import RECENT, assign
+
+    positions = [Position(ply=p, fen=chess.STARTING_FEN, san="1.e4", evaluation=None, best=None, opening=None)
+                 for p in (10, 11, 12, 18, 19)]  # fmt: skip
+    ref = lambda game: {"game": game, "ply": 20, "moves": [], "distance": 1.0, "headers": {}}  # noqa: E731
+    found = {p.ply: [ref(1), ref(2), ref(3)] for p in positions}
+    assign(positions, found)
+    given = {p.ply: [r["game"] for r in p.references] for p in positions}
+    assert RECENT == 8
+    assert given[10] == [1, 2, 3] and given[11] == [] and given[12] == []
+    assert given[18] == [1, 2, 3] and given[19] == []  # eight plies on, the same games again
 
 
 def test_the_game_itself_is_never_its_own_reference(tmp_path):
