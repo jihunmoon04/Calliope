@@ -2715,3 +2715,26 @@ Tests:
 
 27 positional tests pass. No score row: the harness is unchanged.
 
+## 2026-12-07 — UI-8: the key moments in the move list; the commentary at a glance (branch `agent/ui-compact`)
+
+The owner asked for two changes:
+- the 「핵심 장면」 panel removed, or folded into the move list;
+- the whole commentary readable without scrolling.
+
+- **The key moments.** The panel above the commentary is gone. `keyMoments` is unchanged; its
+  moves are tinted and bold in the move list (`.mv.key`), and the title says 「핵심 장면」. The
+  grade symbol and the AI dot stay as they were.
+- **Spacing.** The commentary column is tighter:
+  - smaller paddings and the move's title at 26 px instead of 30;
+  - the cards' margins and paddings;
+  - sentence spacing and line height (1.75 → 1.65).
+- **The finished run's line** ("AI 해설 완료 · 저장 2수 · $0.07") moved behind 「⋯」. The line
+  under the bar shows only while a run is queued, running or failed.
+
+Checked in the browser at 1536×816, the owner's window at 125% scaling. On the game of the owner's
+screenshot (10.Ng5), the AI card, the positional card, 「다른 해설」 and 「엔진 설명」 fit without
+scrolling.
+
+Tests: the commentary job test now finds the finished line in the menu. 48 viewer tests pass. No
+score row: the harness is unchanged.
+
