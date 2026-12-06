@@ -825,3 +825,71 @@ browser at ply 14.
 v6 has not had a blind review. Its short cards make fewer claims each, but there are eight times
 as many.
 
+## 20. v6's blind review and the code reviews (2026-12-07)
+
+The owner (2026-12-07) asked for two checks of §19's merged state: a blind review of the v6 cards
+and an independent review of the PX code with UI-8.
+
+### The blind review
+
+- **Cards:** the 92 v6 cards already stored, 76 on the owner's game and 16 on the game of the
+  owner's screenshot (`ff9ee1f5…`); 226 sentences. No new writing, so no API cost. v5's four review
+  games have no v6 cards, so the comparison with §17 is not on the same games.
+- **The tool:** `review.packet` looked for the cards' references again among the 12 nearest games;
+  v6 keeps them from 20 (`QUERY_K`). It now searches 20. Its header no longer mentions the best move.
+- **Rater:** Codex (gpt-6.2-sol), with the packet of §15 adjusted to v6.
+
+| | v5 (§17, Codex) | v6 |
+| --- | --- | --- |
+| Sentences | 211 | 226 (92 cards) |
+| Wrong sentences in 100 | 8.5 | 15.5 |
+| Wrong | 18 | 35 |
+| Invented | 0 | 6 |
+| References yes / weak / no | 17 / 11 / 1 | 11 / 13 / 12 |
+| Cards read as prescriptions | 2 | 6 |
+
+Not passed (§8's marks: at most 10 wrong in 100, half the references yes, no prescription).
+
+**The invented games come from the batches.** Six consecutive positions share one request, and
+each position labels its references R1–R5 again. Card 79 on the owner's game cites "Kao–Pacher",
+which was ply 76's R5 in the same batch. Others carry a reference's name in Korean transliteration
+("고스–과디에로" for Gonzalez Serrato–Anton Guijarro), against the guide.
+
+**The board errors** are of v5's kinds, more often:
+- pawns called isolated or passed when they are not;
+- a pin's line or a defence wrong;
+- a state already past ("before castling" after castling).
+
+The short cards now come at every position, many with little to say.
+
+An engine game ("Spaghet BologNNese_1.1.3 – Starzix 6.1") was among a position's references.
+
+Data: `~/.local/share/calliope/positional/p3e-key.json`, `ratings-v6-codex.json`.
+
+### The code reviews
+
+Codex (gpt-6.2-sol) and Antigravity (gemini-pro-orchestrator-neon) read `git diff 5bdf9ee main`
+outside `docs/`; both ran the 28 focused tests (all pass). Codex found no blocker and 12 should-fix
+items; Antigravity found three blockers and nine should-fix items. Their findings agree on most points:
+
+| Finding | Codex | Antigravity |
+| --- | --- | --- |
+| A run whose every batch failed is stored as done with no cards, over earlier cards, and not retried | should-fix | blocker |
+| Stopping the server leaves engines and request processes behind; a failed engine start or `quit()` leaks the other | should-fix | blocker |
+| The POST accepts any model; no bound on the queue or the cost; a Sonnet commentary run also runs PX on Sonnet; the packet marked for caching though never reused | should-fix | blocker |
+| Two concurrent starts queue the same game twice | should-fix | should-fix |
+| PX may start before `context.json` is written and write cards on book moves | should-fix | should-fix |
+| `Index._search` stops at 12 games, not the caller's `k`, and before the line and own-game filters | should-fix | should-fix |
+| The two engines' halves keep separate repeat maps and filter caches | should-fix | should-fix |
+| A card with a non-string text or non-list cites aborts the whole run | should-fix | should-fix |
+| `relations()`: en passant captures missing; a pinned piece listed as able to capture, its reach overstated | should-fix | should-fix |
+| The viewer's polling: duplicate loops, a re-render every 4 s closing open details, one failed poll stops it | should-fix | should-fix |
+| The game's own record excluded only by exact (white, black, date) | should-fix | should-fix |
+| Players' names, ratings and date sent with every batch, though the guide does not use them | should-fix | should-fix |
+| Filter 1 replays the reference without its history (repetition draws missed) | should-fix | — |
+| An interrupted index rebuild leaves no index; the identity is counts only | should-fix | — |
+| The viewer's sentence split breaks "12. Nf3" and "M. Carlsen" | nit | should-fix |
+| UI-8: a move's title keeps 「핵심 장면」 after it stops being one; the start help names the removed panel | nit | nit |
+
+No fixes are made yet; the owner chooses.
+

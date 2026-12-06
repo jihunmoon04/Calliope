@@ -2738,3 +2738,21 @@ scrolling.
 Tests: the commentary job test now finds the finished line in the menu. 48 viewer tests pass. No
 score row: the harness is unchanged.
 
+## 2026-12-07 — PX: v6's blind review and the code reviews (branch `agent/px-review-v6`)
+
+The owner asked for a blind review of the v6 cards and an independent review of the merged PX code
+with UI-8.
+
+- **The review tool:** `review.packet` finds the cards' references among the writer's 20 nearest
+  games (v6's `QUERY_K`), not 12; its header no longer mentions the best move.
+- **Blind review** (Codex, 92 cards on two games): 15.5 wrong sentences in 100 (v5: 8.5), six
+  invented games, 11 of 36 cited references rated yes. Not passed. The invented games are
+  neighbouring positions' references cited under the card's own labels, in the batches of six.
+- **Code reviews** (Codex, Antigravity): no blocker for Codex; three for Antigravity (a failed run
+  stored as done, processes left on shutdown, no bound on the model or the cost). Both list the
+  duplicate start, the 12-game search, the split repeat map, malformed cards, `relations()`'s en
+  passant and pins, and the viewer's polling.
+
+Record: PX-D §20. No fixes yet. No test change: the review tool's change is in an offline tool. No
+score row: the harness is unchanged.
+
