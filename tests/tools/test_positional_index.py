@@ -116,7 +116,7 @@ class _Engine:
     def __init__(self, bad: dict[str, int]):
         self.bad = bad
 
-    def analyse(self, board, limit):
+    def analyse(self, board, limit, **_):
         import chess.engine
 
         return {

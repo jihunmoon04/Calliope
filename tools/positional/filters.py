@@ -20,7 +20,9 @@ def _score(engine: chess.engine.SimpleEngine, board: chess.Board, depth: int) ->
         return -CLIP
     if board.is_game_over():
         return 0
-    info = engine.analyse(board, chess.engine.Limit(depth=depth))
+    # a new game each time (`ucinewgame`): the hash of earlier searches would make a loss near the
+    # limit depend on what was searched before (P3)
+    info = engine.analyse(board, chess.engine.Limit(depth=depth), game=object())
     return max(-CLIP, min(CLIP, info["score"].pov(board.turn).score(mate_score=10_000)))
 
 

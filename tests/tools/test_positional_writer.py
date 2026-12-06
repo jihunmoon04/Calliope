@@ -137,3 +137,26 @@ def test_write_keeps_cards_as_written_and_logs_the_rest(tmp_path):
     assert card["references"] and card["references"][0]["white"] == "A"
     assert {"ply": b, "reason": "참고 대국 없음"} in out["skipped"]
     assert any(x["ply"] == c and x["reason"].startswith("answer") for x in out["invalid"])
+
+
+def test_the_game_itself_is_never_its_own_reference(tmp_path):
+    pgn = tmp_path / "ref.pgn"
+    one = '[White "W"]\n[Black "B"]\n[Date "2026.08.02"]\n[WhiteElo "2400"]\n[BlackElo "2300"]\n[Result "1-0"]\n\n{} 1-0\n\n'
+    pgn.write_text(one.format(MOVES), encoding="utf-8")
+    build([str(pgn)], tmp_path / "index.sqlite", floor=1800, workers=1)
+    game = tmp_path / "game"
+    game.mkdir()
+    result = _result()
+    (game / "result.json").write_text(json.dumps(result), encoding="utf-8")
+    (game / "context.json").write_text(json.dumps(CONTEXT), encoding="utf-8")
+    nearest = [
+        c["nearest"]
+        for c in write(game, Index(tmp_path / "index.sqlite"), dry_run=True)["selection"][
+            "candidates"
+        ]
+    ]
+    assert min(n for n in nearest if n is not None) == 0
+    result["game"]["headers"]["date"] = "2026.08.02"  # the same players and day: the same game
+    (game / "result.json").write_text(json.dumps(result), encoding="utf-8")
+    cands = write(game, Index(tmp_path / "index.sqlite"), dry_run=True)["selection"]["candidates"]
+    assert cands and all(c["nearest"] is None for c in cands)

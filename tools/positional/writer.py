@@ -106,6 +106,17 @@ def _reference_out(label: str, ref: dict) -> dict:
             "link": h.get("GameURL") or h.get("Site"), "ply": ref["ply"], "distance": ref["distance"]}  # fmt: skip
 
 
+def own_game(result: dict) -> frozenset:
+    """The game's own record in the archive, if it is there: never its own reference (P3)."""
+
+    h = result["game"].get("headers") or {}
+    return (
+        frozenset({(h.get("white"), h.get("black"), h.get("date"))})
+        if h.get("white") and h.get("date")
+        else frozenset()
+    )
+
+
 def plan(
     game_dir: Path, ix: Index, engine=None, floor: int = FLOOR
 ) -> tuple[dict, list[Position], dict]:
@@ -115,13 +126,14 @@ def plan(
     ctx_path = game_dir / "context.json"
     context = json.loads(ctx_path.read_text(encoding="utf-8")) if ctx_path.exists() else None
     cands = candidates(result, context)
+    exclude = own_game(result)
     nearest = {}
     for c in cands:
-        found = ix.query(c.fen, floor=floor)["references"]
+        found = ix.query(c.fen, floor=floor, exclude=exclude)["references"]
         nearest[c.ply] = found[0]["distance"] if found else None
     chosen = select(cands, nearest)
     for pos in chosen:
-        references(ix, pos, engine, floor=floor)
+        references(ix, pos, engine, floor=floor, exclude=exclude)
     log = {"candidates": [{"ply": c.ply, "nearest": nearest[c.ply]} for c in cands],
            "chosen": [p.ply for p in chosen],
            "dropped": {str(p.ply): [{"game": d["game"], "blunder": d["blunder"]} for d in p.dropped] for p in chosen}}  # fmt: skip
