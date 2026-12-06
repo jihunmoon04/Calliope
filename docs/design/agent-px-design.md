@@ -458,3 +458,36 @@ Tests (16):
 
 With `tests/viewer`, `tests/server`, the launcher, the positional tools and the package boundaries:
 303 passed, 1 skipped.
+
+## 14. Guide v3: positions and ideas over restated data (2026-12-06)
+
+The owner asked, by the prompt alone, for fewer sentences that restate the data ("엔진은 백이 약
+0.7폰 앞선다고 봅니다"). They asked for more on what the position means and on the reference's idea.
+`positional_ko_v3.md` does this:
+- it says that the numbers, counts and castling rights are already on the screen;
+- it asks what is at stake (a target, a file, a piece's square, a king's cover, a passed pawn's
+  road), and what the reference was after, with one or two key moves instead of its ten;
+- it lists sentences to avoid, with examples, and allows the engine's verdict only when it shapes
+  the position, without a number;
+- it forbids labels in the text more firmly (the reader cannot see them), and English chess words;
+- it asks for agreement between `cites` and the text, and at most 600 characters a card.
+
+Three runs on the owner's game cost $0.050 in all; the guide changed between them.
+
+| Run | Change | Cards | Labels in the text | Cut at the limit |
+| --- | --- | --- | --- | --- |
+| 5 | v3 as first written | 9 | in 5 cards | 0 |
+| 6 | labels, `cites` and English words | 8 | none | 1 (ply 50, at 4k tokens) |
+| 7 | 600 characters, one paragraph | 9 | none | 0 |
+
+Run 7 is kept in the game's `positional.json` and as `run-own-v3.json`. Its cards are 350–525
+characters long.
+- **Engine verdicts:** they appear only as "흑이 분명히 편한 국면" at plies 23 and 89, where Black
+  stands well.
+- **The rest reads the position and the reference's plan,** for example ply 59: 「Cheparinov–Adhiban
+  대국에서 흑은 룩을 c3까지 끌어와 c파일 쪽 활동을 살린 뒤, b5와 a5로 퀸사이드 폰을 전진시켜 백의
+  방어 자원을 묶었습니다.」
+- **The recorded facts:** five moves outside the packet, all placements read as moves (Nc3, Bc1,
+  Bf5, Bb2, Qg4).
+
+The guide's identity changed, so the cards are written again the next time the commentary runs.

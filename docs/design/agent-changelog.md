@@ -2582,3 +2582,21 @@ PX-D §13.
 Tests: `tests/server/test_positional_route.py` (5), `tests/viewer/test_viewer_positional.py` (2).
 In WSL, the viewer, server, launcher and positional tests: 303 passed, 1 skipped. No score row: the
 harness is unchanged.
+
+## 2026-12-06 — PX guide v3: positions and ideas, not restated data (branch `agent/positional`)
+
+The owner asked, by the prompt alone, for less restating of the data (the engine's numbers, counts,
+castling rights). They asked for more on the position's meaning and on the reference games' ideas.
+`tools/positional/prompts/positional_ko_v3.md` is the writer's guide. It:
+- asks what is at stake and what the reference was after;
+- lists the sentences to avoid;
+- forbids labels in the text and English chess words;
+- bounds a card at 600 characters.
+
+On the owner's game, after three runs ($0.050), there are nine cards:
+- 350–525 characters each;
+- no labels in the text;
+- the engine's verdict only where Black clearly stands better.
+
+Record: PX-D §14. Tests: the positional writer and route tests pass unchanged. No score row: the
+harness is unchanged.
