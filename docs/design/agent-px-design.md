@@ -731,3 +731,41 @@ The owner asked for both changes §16 proposed.
   3. Write with Sonnet 5.5. That is about 20 times the cost, about $0.3 a game, and needs its own
      review.
 
+## 18. Sonnet 5.5 as the writer (2026-12-06)
+
+The owner asked for the same four games written with Sonnet 5.5, guide v5 and the same packets.
+
+**The run.**
+- **Cards:** 29, with no label in the text, 372–572 characters each.
+- **Cost:** $0.582, $0.10–0.21 a game (Haiku 5.5: $0.062).
+- **Time:** 64–105 s a game.
+- **Kept as:** the Haiku cards as `p3-v5-haiku-*.json` and the Sonnet cards as
+  `p3-v5-sonnet-*.json`, beside the index.
+
+**The review.** Codex (GPT-6.2-Sol), blind, in a new session (`p3d-*`,
+`ratings-v5-sonnet-codex.json`).
+
+| Codex | Haiku v5 | Sonnet v5 |
+| --- | --- | --- |
+| Sentences | 211 | 189 |
+| Wrong | 18 | 19 |
+| Per 100 | 8.5 | 10.1 |
+| Invented | 0 | 0 |
+| References yes / weak / no | 17 / 11 / 1 | 19 / 11 / 0 |
+| Cards read as a prescription | 2 | 4 |
+
+**Reading.**
+- **Accuracy did not improve.** Sonnet's wrong sentences are the same kinds as Haiku's:
+  - a piece's reach (the g7 bishop "길게 열려" with two squares);
+  - "c3 supports d5", once more;
+  - a reference's position (a knight "not on g1" that is on g1);
+  - counts;
+  - "a pawn ending" with a knight on the board.
+- **The references read a little better:** 19 yes and none rated no.
+- **Predictions:** four cards were flagged for predicting a side's plan ("백은 … 균형을 되찾게
+  된다"), more than Haiku's two.
+- **At nine times the cost, Sonnet buys no accuracy here.** The limit is the inferences the packet
+  does not settle, not the model.
+- **Haiku 5.5 with guide v5 stays the default.** The owner's game's cards were set back to the
+  Haiku ones, which match the server's default model.
+

@@ -2682,3 +2682,14 @@ Tests: the detailed plies (en passant, castling, promotion, capture) and the tur
 `tests/tools/test_positional_writer.py`. 23 positional tests pass. No score row: the harness is
 unchanged.
 
+## 2026-12-06 — PX: Sonnet 5.5 as the writer, reviewed (branch `agent/positional`)
+
+At the owner's request, Sonnet 5.5 wrote the four review games' 29 cards with guide v5, for
+$0.582. Codex rated them blind.
+- Wrong sentences: 10.1 in 100, against Haiku's 8.5. None invented.
+- References: 19 yes, 11 weak, none no.
+- Prescription: four cards read as predicting a plan.
+
+No gain in accuracy at nine times the cost, so Haiku 5.5 stays the default. Record: PX-D §18.
+No code change. No score row.
+
