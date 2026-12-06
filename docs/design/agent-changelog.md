@@ -2233,3 +2233,40 @@ The web app (`tools.serve`, `DEFAULT_HARNESS_REVISION`) and `python -m tools.rx 
 - `tests/facts/search/test_uci_adapter.py::test_no_readyok_and_no_bestmove_after_stop_raise`: failed
   once under the full run's load; it passed three times alone and on `main`.
 
+## 2026-12-06 — The launcher replaces an older running server; the progress card rises once (branch `agent/relaunch`)
+
+**Why.** After the Sonnet and rev. 24 merges the owner's app showed no model picker. A server
+started on 2026-12-05 21:29 was still running, and the shortcut only opens a window onto a running
+server. The viewer is read per request, but the server's code was the old one, so there was no
+`commentary_models` and rev. 23 was still the default. Separately, the progress card rose in again on
+every poll, because each two-second update redrew the whole card.
+
+**What (UI-6).**
+- **The running server says what it is.** `tools.serve` sets `Server.about` to
+  `{"version", "pid"}`. `version` is `code_version()`, a digest of the Python sources under
+  `src/calliope`, `tools/serve`, `tools/rx` and `tools/mcp`. The game listing then carries
+  `server: {version, pid, busy}`; `busy` is any analysis or commentary queued or running
+  (`Server.busy`, `CommentaryJobs.active`).
+- **`--open` with a server already answering** (`replace_older`):
+  - It opens that server when its version is this code's.
+  - It also opens it, saying so, when an older server is analysing or commenting a game. An older
+    server that names no `busy` is asked per game.
+  - Otherwise it stops the older server and starts this one. The pid comes from the listing, or for
+    a server that names none, from the port's listener (`netstat -ano` on Windows, `lsof`
+    elsewhere).
+  - If the older server cannot be stopped within 10 s, it opens it.
+- **The progress card.** The same game's card is updated in place (eyebrow, count, bar, status line,
+  notes). It rises in once and its bar grows smoothly.
+
+**Checked on the owner's machine.** The shortcut replaced an older server (pid 23288 → 20976). A
+second launch kept the current one, and the commentary route answered 200. A first shortcut
+launch against the server without a version left it running for a reason not found; the same
+command run with logging replaced it. A first build reused the name `listing` in `do_GET`, which
+broke the commentary route (`UnboundLocalError`); `tests/server/test_commentary_route.py` fails on it.
+It was renamed before this commit.
+
+**Tests.** `tests/tools/test_serve_start.py` (the version, the replace / busy / stuck outcomes, busy
+from the listing or per game, the listener from `netstat`), `tests/server/test_web.py` (the listing
+names the server and turns busy with a queued game). In WSL, `tests/server`: 199 passed, 1 skipped;
+`tests/viewer`, `tests/tools/test_serve_start.py`, the package boundaries passed.
+

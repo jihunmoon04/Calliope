@@ -72,6 +72,7 @@ def test_already_running_reads_the_game_listing(monkeypatch) -> None:
 def test_open_with_an_app_already_running_opens_it_and_starts_nothing(monkeypatch, capsys) -> None:
     opened = []
     monkeypatch.setattr(serve_main, "already_running", lambda url: True)
+    monkeypatch.setattr(serve_main, "replace_older", lambda url, port: "current")  # UI-6: this version
     monkeypatch.setattr(serve_main.webbrowser, "open", opened.append)
     monkeypatch.setattr(serve_main, "app_browser", lambda: None)  # no app window here: a tab
     monkeypatch.setattr(serve_main, "find_stockfish", lambda: pytest.fail("no engine is started"))
@@ -145,3 +146,61 @@ def test_the_shortcut_installer_points_at_the_launcher_and_the_icon() -> None:
     assert r"tools\serve\shortcut.ps1" in cmd and cmd.isascii() and ps1.isascii()
     assert "start-calliope.cmd" in ps1 and r"viewer\icons\calliope.ico" in ps1 and "WindowStyle = 7" in ps1
     assert (ROOT / "viewer" / "icons" / "calliope.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"
+
+
+def test_an_older_running_server_is_replaced_unless_it_is_working(monkeypatch) -> None:
+    """UI-6: `--open` with a server already answering opens it when it runs this code; an older
+    one is stopped (by the pid it names, else the port's listener) unless it is analysing or
+    commenting a game."""
+
+    mine = serve_main.code_version()
+    assert len(mine) == 16 and mine == serve_main.code_version()
+    stopped = []
+    monkeypatch.setattr(serve_main, "stop_server", lambda pid, url: stopped.append(pid) or True)
+    monkeypatch.setattr(serve_main, "listening_pid", lambda port: 4321)
+    url = "http://127.0.0.1:8765/"
+
+    def outcome(listing, busy=False):
+        monkeypatch.setattr(serve_main, "running_listing", lambda u: listing)
+        monkeypatch.setattr(serve_main, "running_busy", lambda u, l: busy)
+        return serve_main.replace_older(url, 8765)
+
+    assert outcome({"games": [], "server": {"version": mine, "pid": 7, "busy": False}}) == "current"
+    assert outcome({"games": [], "server": {"version": "old", "pid": 7}}, busy=True) == "busy" and not stopped
+    assert outcome({"games": [], "server": {"version": "old", "pid": 7}}) == "replaced" and stopped == [7]
+    assert outcome({"games": []}) == "replaced" and stopped == [7, 4321]  # no version: the port's pid
+    monkeypatch.setattr(serve_main, "stop_server", lambda pid, url: False)
+    assert outcome({"games": []}) == "stuck"
+
+
+
+def test_busy_is_read_from_the_listing_or_asked_per_game(monkeypatch) -> None:
+    import io
+    import json as _json
+
+    assert serve_main.running_busy("u/", {"server": {"busy": True}}) is True
+    assert serve_main.running_busy("u/", {"games": [{"id": "a", "state": "running"}]}) is True
+    answers = {"u/api/games/a/commentary/job": {"state": "idle"}, "u/api/games/b/commentary/job": {"state": "running"}}
+
+    class Reply(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout=0: Reply(_json.dumps(answers[url]).encode()))
+    assert serve_main.running_busy("u/", {"games": [{"id": "a", "state": "done"}]}) is False
+    assert serve_main.running_busy("u/", {"games": [{"id": "a", "state": "done"}, {"id": "b", "state": "done"}]}) is True
+
+
+def test_the_listener_of_a_port_is_found_on_windows() -> None:
+    out = ("  Proto  Local Address          Foreign Address        State           PID\n"
+           "  TCP    0.0.0.0:135            0.0.0.0:0              LISTENING       1012\n"
+           "  TCP    127.0.0.1:8765         0.0.0.0:0              LISTENING       23024\n"
+           "  TCP    127.0.0.1:8765         127.0.0.1:50000        ESTABLISHED     23024\n")  # fmt: skip
+    from types import SimpleNamespace
+
+    run = lambda *a, **k: SimpleNamespace(stdout=out)
+    assert serve_main.listening_pid(8765, run=run, platform="win32") == 23024
+    assert serve_main.listening_pid(9999, run=run, platform="win32") is None

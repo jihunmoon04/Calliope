@@ -95,6 +95,9 @@ class Server(ThreadingHTTPServer):
             if norm:
                 trusted.add(norm)
         self.allowed_hosts = frozenset(trusted)
+        # UI-6: what the launcher reads to tell an older server from this one (`tools.serve` sets
+        # {"version", "pid"}); empty, the listing names nothing
+        self.about: dict = {}
         # UX-4: games whose AI commentary starts as soon as their analysis is done
         self.auto_commentary: dict[str, str | None] = {}  # UI-4: with the model picked
         self._auto_lock = threading.Lock()
@@ -152,6 +155,15 @@ class Server(ThreadingHTTPServer):
         except ValueError as error:  # a model this server does not offer
             return HTTPStatus.BAD_REQUEST, {"error": str(error)}
         return (HTTPStatus.OK if active else HTTPStatus.ACCEPTED), cstatus
+
+    def busy(self) -> bool:
+        """UI-6: whether an analysis or an AI commentary is queued or running."""
+
+        if any(g.get("state") in ("queued", "running") for g in self.jobs.summaries()):
+            return True
+        cjobs = self.commentary_jobs
+        active = getattr(cjobs, "active", None)
+        return bool(callable(active) and active())
 
     def commentary_available(self) -> bool:
         cjobs = self.commentary_jobs
@@ -221,9 +233,12 @@ class Handler(BaseHTTPRequestHandler):
             kind = STATIC_TYPES[match[1][match[1].rindex("."):]]
             return self._send(HTTPStatus.OK, data, kind, FONT_CACHE if kind != STATIC_TYPES[".webmanifest"] else "no-cache")
         if path == "/api/games":
-            return self._json(HTTPStatus.OK, {"games": jobs.summaries(),  # UX-4: can it follow?
-                                              "commentary": self.server.commentary_available(),
-                                              "commentary_models": self.server.commentary_models()})
+            games = {"games": jobs.summaries(),  # UX-4: can it follow?
+                     "commentary": self.server.commentary_available(),
+                     "commentary_models": self.server.commentary_models()}
+            if self.server.about:  # UI-6: the launcher's version check
+                games["server"] = dict(self.server.about, busy=self.server.busy())
+            return self._json(HTTPStatus.OK, games)
         if match := GAME.match(path):
             status = jobs.status(match[1])
             if status is None:

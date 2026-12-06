@@ -82,6 +82,121 @@ def already_running(url: str, timeout: float = 1.0) -> bool:
     return isinstance(body, dict) and isinstance(body.get("games"), list)
 
 
+# UI-6: the code a server runs, so the launcher can tell an older running server from this one
+VERSION_TREES = ("src/calliope", "tools/serve", "tools/rx", "tools/mcp")
+
+
+def code_version(root: Path = REPO) -> str:
+    """A digest of the Python sources a server runs (the viewer is read per request)."""
+
+    import hashlib
+
+    digest = hashlib.sha256()
+    for tree in VERSION_TREES:
+        for path in sorted((root / tree).rglob("*.py")):
+            digest.update(path.relative_to(root).as_posix().encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
+
+
+def running_listing(url: str, timeout: float = 2.0) -> dict:
+    """The running server's game listing, or {}."""
+
+    import json
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(url + "api/games", timeout=timeout) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def running_busy(url: str, listing: dict) -> bool:
+    """Whether the running server is analysing or commenting a game. An older server that does not
+    say so is asked per game (its analyses in the listing, each game's commentary job)."""
+
+    import json
+    import urllib.request
+
+    about = listing.get("server")
+    if isinstance(about, dict) and "busy" in about:
+        return bool(about["busy"])
+    games = [g for g in listing.get("games") or [] if isinstance(g, dict)]
+    if any(g.get("state") in ("queued", "running") for g in games):
+        return True
+    for game in games:
+        try:
+            with urllib.request.urlopen(f"{url}api/games/{game.get('id')}/commentary/job", timeout=2.0) as r:
+                job = json.loads(r.read().decode("utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(job, dict) and job.get("state") in ("queued", "running"):
+            return True
+    return False
+
+
+def listening_pid(port: int, run=subprocess.run, platform: str | None = None) -> int | None:
+    """The process listening on a local `port` (an older server that does not name its pid):
+    `netstat -ano` on Windows, `lsof` elsewhere; None when it cannot be told."""
+
+    platform = sys.platform if platform is None else platform
+    try:
+        if platform == "win32":
+            out = run(["netstat", "-ano", "-p", "tcp"], capture_output=True, text=True, timeout=10).stdout
+            for line in out.splitlines():
+                parts = line.split()
+                if (len(parts) >= 5 and parts[3].upper() == "LISTENING"
+                        and parts[1].rsplit(":", 1)[-1] == str(port)):  # fmt: skip
+                    return int(parts[4])
+            return None
+        if not shutil.which("lsof"):
+            return None
+        out = run(["lsof", "-t", f"-iTCP:{port}", "-sTCP:LISTEN"], capture_output=True, text=True, timeout=10).stdout
+        first = out.split()
+        return int(first[0]) if first else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def stop_server(pid: int, url: str, wait: float = 10.0) -> bool:
+    """Stop the older server and wait until its port no longer answers."""
+
+    import signal
+    import time
+
+    if pid == os.getpid():
+        return False
+    try:
+        os.kill(pid, signal.SIGTERM)  # TerminateProcess on Windows
+    except OSError:
+        return False
+    deadline = time.monotonic() + wait
+    while time.monotonic() < deadline:
+        if not already_running(url, timeout=0.5):
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def replace_older(url: str, port: int) -> str:
+    """UI-6, with `--open` and a server already answering: "current" (open it), "busy" (an older
+    one is working on a game: open it), "stuck" (it could not be stopped: open it) or "replaced"
+    (it was stopped: start this one)."""
+
+    listing = running_listing(url)
+    about = listing.get("server") if isinstance(listing.get("server"), dict) else {}
+    if about.get("version") == code_version():
+        return "current"
+    if running_busy(url, listing):
+        return "busy"
+    pid = about.get("pid") if isinstance(about.get("pid"), int) else listening_pid(port)
+    if not pid or not stop_server(pid, url):
+        return "stuck"
+    return "replaced"
+
+
 def model_notice(model: str | None, environ: dict[str, str] | None = None) -> str | None:
     """A warning when a Claude API key is set but the auto-detected model goes to OpenRouter
     (the `anthropic` package is missing), so spending there is never a surprise."""
@@ -307,9 +422,15 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     url = _browser_url(args.host, args.port)
     if args.open and args.port and already_running(url):
-        print(f"Calliope is already running on {url}: opening it", file=sys.stderr)
-        _schedule_browser_open(url, args.open_mode).join()
-        return 0
+        outcome = replace_older(url, args.port)  # UI-6: an older server is replaced
+        if outcome != "replaced":
+            note = {"current": "opening it",
+                    "busy": "an older version is still working on a game: opening it (restart it when the game is done)",
+                    "stuck": "an older version could not be stopped: opening it"}[outcome]  # fmt: skip
+            print(f"Calliope is already running on {url}: {note}", file=sys.stderr)
+            _schedule_browser_open(url, args.open_mode).join()
+            return 0
+        print(f"An older Calliope on {url} was stopped: starting this version", file=sys.stderr)
     path = find_stockfish()
     if not path:
         print("error: Stockfish not found: set CALLIOPE_STOCKFISH_PATH to the Stockfish 19 binary, "
@@ -354,6 +475,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: cannot listen on {args.host}:{args.port}: {error}", file=sys.stderr)
         close_engines(jobs, slot)
         return 2
+    server.about = {"version": code_version(), "pid": os.getpid()}  # UI-6: the launcher's check
     if commentary_config.enabled:
         commentary_jobs.start_worker()
         jobs.on_done = server.analysis_done  # UX-4: a game posted with its commentary
