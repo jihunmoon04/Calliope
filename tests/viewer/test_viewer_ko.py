@@ -78,6 +78,7 @@ def _run(tmp_path) -> dict:
                  ["+0.27", "으로"], ["21.Ra1", "을"], ["63.h8=Q", "은"], ["O-O", "을"], ["d1 룩", "으로"]],
         "synthetic": _synthetic(),
         "context": {"format": "calliope_context_v1", "openings": [
+            {"ply": 4, "eco": "B01", "name": "Scandinavian Defense: Mieses-Kotrč Variation"},
             {"ply": 6, "eco": "B01", "name": "Scandinavian Defense: Main Line"}],
             "tablebase": {"source": "lichess", "limit": 7, "marks": [
                 {"ply": 91, "kind": "entry", "pieces": 7, "result": "draw"},
@@ -192,7 +193,9 @@ def test_prior_data_reads_as_its_source_says(tmp_path) -> None:
 
     out = _run(tmp_path)
     context = out["context"]
-    assert context["6"] == [["오프닝", "스칸디나비안 디펜스: Main Line (B01)"]]
+    assert context["4"] == context["5"] == [["오프닝", "스칸디나비안 디펜스: Mieses-Kotrč Variation (B01)"]]
+    assert context["6"] == [["오프닝", "스칸디나비안 디펜스: Main Line (B01)"]]  # the move between keeps the name
+    assert context["7"] == []  # past the last named move
     assert context["91"] == [["테이블베이스", "남은 기물이 7개라 이제 테이블베이스로 결과가 정해진다: 무승부."]]
     assert context["116"] == [["테이블베이스", "이 수 전에는 흑 필승이었지만, 이 수 뒤에는 무승부다. "
                                             "58...Qf8, 58...Qe5를 두면 흑 필승을 지킬 수 있었다."]]  # fmt: skip

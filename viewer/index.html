@@ -1167,11 +1167,16 @@ function openingKo(name) {
   return ko ? ko + (rest.length ? `:${rest.join(":")}` : "") : String(name);
 }
 
-/** The prior-data lines of `ply` (CX-1): [{tag, title, text, drop?}], from `calliope_context_v1`. */
+/** The prior-data lines of `ply` (CX-1): [{tag, title, text, drop?}], from `calliope_context_v1`.
+ *  The opening line names the latest named position up to `ply`, through the last named move. */
 function contextLines(ctx, ply) {
   if (!ctx || !ply) return [];
   const out = [];
-  const opening = (ctx.openings || []).find((o) => o.ply === ply);
+  // the latest name reached, on every move until the last named one (a move between two named
+  // positions keeps the name it is in)
+  const named = (ctx.openings || []).filter((o) => o.ply <= ply);
+  const last = (ctx.openings || []).reduce((m, o) => Math.max(m, o.ply), 0);
+  const opening = ply <= last && named.length ? named[named.length - 1] : null;
   if (opening) {
     out.push({ tag: "오프닝", title: "lichess-org/chess-openings (CC0)", text: `${openingKo(opening.name)} (${opening.eco})` });
   }

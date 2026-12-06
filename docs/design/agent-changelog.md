@@ -2397,6 +2397,9 @@ opening table names it up to 3…Qa5 (Scandinavian Defense, Main Line), and Syzy
   - 「테이블베이스」 「남은 기물이 7개라 이제 테이블베이스로 결과가 정해진다: 무승부.」
   - 「테이블베이스」 「이 수 전에는 무승부였지만, 이 수 뒤에는 흑 필승이다. 64.Kxh8을 두면 무승부를
     지킬 수 있었다.」
+- The opening line names the latest named position on every move up to the last named one, so a
+  move between two named positions keeps its name. The owner found the first build showing it
+  only on the named moves: on 3.Nc3 it was gone, and on 3…Qa5 it came back.
 - On the owner's game: 4 opening marks (plies 1, 2, 4, 6) and 6 tablebase marks (entry at ply 91,
   drops at 95, 116, 119, 120 and 127).
 - The AI commentary does not read the context yet. Giving it to the writer is a harness change and
