@@ -2693,3 +2693,25 @@ $0.582. Codex rated them blind.
 No gain in accuracy at nine times the cost, so Haiku 5.5 stays the default. Record: PX-D §18.
 No code change. No score row.
 
+## 2026-12-07 — PX: a card at every position, one or two sentences, in the code card's shape (branch `agent/positional-every`)
+
+The owner asked for short cards, in the shape of the move's other cards, at every move.
+
+| Part | Change |
+| --- | --- |
+| Selection | every position §2 allows (no spacing, no cap) |
+| References | 20 nearest a position; a game not given again within 8 plies; filter 1's verdicts cached and split between two engines |
+| Writing | six consecutive positions a request, eight at a time, effort `low` |
+| Guide v6 | one or two sentences, the core first, a reference's idea only when it fits, no repeats of the previous card |
+| Viewer | the card as a `code-one` card; the ◇ marks and the jump button gone |
+
+On the owner's game: 76 cards in 129 s for $0.063. Cards run to a median of 103 characters; 30
+cite a game. Record: PX-D §19.
+
+Tests:
+- the batch writer: consecutive batches, a broken batch, a missing item;
+- the reference repeat rule;
+- the card's shape and a card without a cited game.
+
+27 positional tests pass. No score row: the harness is unchanged.
+

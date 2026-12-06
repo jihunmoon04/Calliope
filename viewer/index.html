@@ -224,9 +224,8 @@ details.engine-en { margin-top: 10px; font-size: 13px; }
 .data-line + .data-line { margin-top: 6px; }
 .data-line .tag { margin-right: 8px; cursor: help; }
 .data-line.tb-drop .t { font-weight: 600; }
-/* PX-D §6: the positional card, after the move's card and its prior data */
-.px-one { margin-top: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--raised); font-size: 14.5px; line-height: 1.75; }
-.px-one .px-text { margin: 6px 0 0; }
+/* PX-D §19: the positional card, in the code card's shape, after the move's card and its prior data */
+.px-one::before { background: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
 .px-one .px-refs { margin-top: 8px; font-size: 13px; color: var(--muted); }
 .px-one .px-refs a { color: var(--accent-text); }
 .px-one .px-meta { color: var(--faint); }
@@ -352,7 +351,6 @@ details.claims li { margin: 2px 0; }
 #moves .mv.unanalysed { color: var(--muted); }
 #moves .mv.pending { color: var(--muted); font-style: italic; }
 #moves .mv.has-ai::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-#moves .mv.has-px::before { content: ""; width: 5px; height: 5px; transform: rotate(45deg); border: 1px solid var(--accent-text); }
 #moves .mv.has-memo::after { content: ""; width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--faint); }
 /* the key moments and the reading aids (UX-2) */
 #keys { padding: 14px 16px; }
@@ -1236,10 +1234,13 @@ function positionalHtml(px, ply) {
     const label = `${esc(r.white || "?")} – ${esc(r.black || "?")}` + (meta ? ` <span class="px-meta">(${esc(meta)})</span>` : "");
     return /^https:\/\//.test(r.link || "") ? `<a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${label}</a>` : label;
   };
-  return `<div class="px-one"><span class="tag data" title="참고 대국 색인과 엔진, 폰 구조로 쓴 해설">국면 해설</span>` +
-    `<p class="px-text">${esc(card.text)}</p>` +
-    (refs.length ? `<div class="px-refs">참고 대국: ${refs.map(one).join(" · ")}</div>` : "") +
-    `<div class="px-src">${PX_SOURCE}</div></div>`;
+  // PX-D §19: the shape of the move's other cards, one line a sentence
+  const sentences = String(card.text).trim().split(/(?<=[.!?])\s+/).filter(Boolean);
+  return `<div class="code-one px-one"><div class="ai-head"><span class="tag code">국면 해설</span>` +
+    `<span class="tag model" title="참고 대국 색인과 엔진, 폰 구조로 쓴 해설">${refs.length ? "참고 대국" : "포지션"}</span></div>` +
+    `<ol class="ai-sentences">${sentences.map((t, i) => `<li class="sent${i ? "" : " lead"}"><span class="t">${esc(t)}</span></li>`).join("")}</ol>` +
+    (refs.length ? `<div class="px-refs">참고 대국: ${refs.map(one).join(" · ")}</div><div class="px-src">${PX_SOURCE}</div>` : "") +
+    "</div>";
 }
 
 // -- one lead a move (KO-2) -----------------------------------------------------------------------
@@ -2610,8 +2611,6 @@ if (typeof document !== "undefined") {
     const withAi = index && index.plies ? [...index.plies.entries()].filter(([, slot]) => slot && slot.main).map(([ply]) => ply).sort((a, b) => a - b) : [];
     const nextAi = withAi.find((x) => x > state.ply);
     if (nextAi !== undefined && state.ply > 0) shown += `<button id="ai-jump" class="link" data-ply="${nextAi}" title="다음 AI 해설로">다음 AI 해설 →</button>`;
-    const nextPx = positionalPlies(state.positional).find((x) => x > state.ply);  // PX-D §6
-    if (nextPx !== undefined) shown += `<button id="px-jump" class="link" data-ply="${nextPx}" title="다음 국면 해설로">다음 국면 해설 →</button>`;
     if (hereMain) shown = `<button id="ai-evidence" aria-pressed="${ai.evidence ? "true" : "false"}">${ai.evidence ? "근거 숨기기" : "근거 보기"}</button>` + shown;
     const more = menu.length
       ? `<details class="ai-more"><summary title="해설 관리" aria-label="해설 관리">⋯</summary><div class="menu">${menu.join("")}` +
@@ -2621,7 +2620,6 @@ if (typeof document !== "undefined") {
     bindPicker(actionsEl);
     el.classList.toggle("evidence", !!ai.evidence);
     if ($("ai-jump")) $("ai-jump").onclick = () => go(Number($("ai-jump").dataset.ply));
-    if ($("px-jump")) $("px-jump").onclick = () => go(Number($("px-jump").dataset.ply));
     if ($("ai-evidence")) $("ai-evidence").onclick = () => { ai.evidence = !ai.evidence; renderAiControls(); };
     let jobLine = ai.server && !app ? commentaryJobText(ai.job) : "";
     if (jobLine && ai.job && ai.job.model && (ai.job.state === "queued" || ai.job.state === "running")) {
@@ -3044,14 +3042,12 @@ if (typeof document !== "undefined") {
       (state.ai && state.ai.job && Array.isArray(state.ai.job.tier0_notes) ? state.ai.job.tier0_notes : [])
         .map((n) => n && n.ply)
     );
-    const pxPlies = new Set(positionalPlies(state.positional));
     document.querySelectorAll("#moves .mv").forEach((el) => {
       const ply = Number(el.dataset.ply);
       const slot = index && index.plies ? index.plies.get(ply) : null;
       const ai = !!(slot && slot.main);
       el.classList.toggle("has-ai", ai);
       el.classList.toggle("has-memo", !ai && tier0Plies.has(ply));
-      el.classList.toggle("has-px", pxPlies.has(ply));  // PX-D §6
     });
   }
 

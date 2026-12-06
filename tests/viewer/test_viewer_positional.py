@@ -25,15 +25,30 @@ console.log(JSON.stringify({ plies: V.positionalPlies(px), seven: V.positionalHt
   none: V.positionalHtml(px, 8), empty: V.positionalHtml(null, 7), blank: V.positionalHtml(px, 9) }));
 """
 
-PX = {"state": "done", "cards": [
-    {"ply": 7, "text": "흑 퀸이 <a5>에 나와 있다.", "cites": ["R2"], "references": [
-        {"label": "R1", "white": "X", "black": "Y", "link": "https://lichess.org/a"},
-        {"label": "R2", "white": "Suleymanli", "black": "Mamedyarov", "event": "Gashimov Memorial", "year": "2023",
-         "link": "https://lichess.org/broadcast/b"},
-        {"label": "R3", "white": "Z", "black": "W", "link": "javascript:alert(1)"}]},
-    {"ply": 3, "text": "참고 대국 없이 쓴 카드", "cites": []},
-    {"ply": 9, "text": "  "},
-]}
+PX = {
+    "state": "done",
+    "cards": [
+        {
+            "ply": 7,
+            "text": "흑 퀸이 <a5>에 나와 있다. 그 대국에서는 Rc3로 압박했다.",
+            "cites": ["R2"],
+            "references": [
+                {"label": "R1", "white": "X", "black": "Y", "link": "https://lichess.org/a"},
+                {
+                    "label": "R2",
+                    "white": "Suleymanli",
+                    "black": "Mamedyarov",
+                    "event": "Gashimov Memorial",
+                    "year": "2023",
+                    "link": "https://lichess.org/broadcast/b",
+                },
+                {"label": "R3", "white": "Z", "black": "W", "link": "javascript:alert(1)"},
+            ],
+        },
+        {"ply": 3, "text": "참고 대국 없이 쓴 카드", "cites": []},
+        {"ply": 9, "text": "  "},
+    ],
+}
 
 
 def _run(px: dict) -> dict:
@@ -52,6 +67,30 @@ def test_the_card_cites_only_its_references_and_escapes() -> None:
     assert "lichess.org/a" not in html  # R1 is not cited
     assert "CC BY-SA 4.0" in html
     assert got["none"] == "" and got["empty"] == "" and got["blank"] == ""
+    # §19: the shape of the code card, a line a sentence
+    assert html.startswith(
+        '<div class="code-one px-one"><div class="ai-head"><span class="tag code">국면 해설</span>'
+    )
+    assert (
+        '<li class="sent lead"><span class="t">흑 퀸이 &lt;a5&gt;에 나와 있다.</span></li>' in html
+    )
+    assert '<li class="sent"><span class="t">그 대국에서는 Rc3로 압박했다.</span></li>' in html
+
+
+def test_a_card_without_a_cited_game_has_no_source_line() -> None:
+    html = _run(
+        {
+            "cards": [
+                {
+                    "ply": 7,
+                    "text": "흑 퀸이 중앙을 쥐고 있다.",
+                    "cites": [],
+                    "references": PX["cards"][0]["references"],
+                }
+            ]
+        }
+    )["seven"]
+    assert "포지션" in html and "참고 대국:" not in html and "CC BY-SA" not in html
 
 
 def test_a_link_that_is_not_https_is_not_linked() -> None:
