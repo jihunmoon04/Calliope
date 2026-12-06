@@ -50,7 +50,7 @@ def test_commentary_job_client_and_status_text() -> None:
     assert "다시 확인 중" in dom["retryWrapHtml"]
     assert "다시 확인 중" not in dom["clearedErrorWrapHtml"]
     assert "주요 수 1/2" in dom["clearedErrorWrapHtml"]
-    assert dom["retryBodyWrites"] <= 2
+    assert dom["retryBodyWrites"] <= 3  # UI-7: the panel is drawn with the game, before the server answers
     assert dom["sentinelDuringPoll"] is True
     assert dom["sentinelAfterDone"] is True
     assert dom["bodyWritesAtDone"] == dom["retryBodyWrites"] + 1

@@ -208,11 +208,17 @@ main {
 #ai .ai-sentences .sent.echo { color: var(--muted); font-size: 13.5px; }
 details.engine-detail > summary { font-size: 13px; }
 details.engine-en { margin-top: 10px; font-size: 13px; }
-/* KO-2: the move's lead line, the code's when the AI did not write the move */
-.move-lead { margin: 12px 0 2px; font-size: 15.5px; line-height: 1.75; }
-.move-lead .tag.src { margin-right: 8px; vertical-align: 1px; }
-.move-lead.stretch .tag.src { color: var(--accent-text); }
-.ai-jumponly { padding: 8px 14px; justify-content: flex-end; }
+/* UI-7: the code's card has the AI card's place and shape, a neutral bar and a dash for a number */
+.code-one { margin-top: 14px; padding: 14px 16px 12px; border-radius: 12px; background: var(--input);
+  border: 1px solid var(--border); position: relative; }
+.code-one::before { content: ""; position: absolute; left: -1px; top: 14px; bottom: 14px; width: 3px; border-radius: 3px;
+  background: var(--border-strong); }
+.code-one.stretch::before { background: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
+.code-one .ai-sentences li::before { content: "–"; background: none; color: var(--faint); }
+.code-one .ai-head .hint { margin: 0; font-size: 12px; }
+.tag.code { border-color: var(--border-strong); color: var(--text); }
+.evalline .ev.best { color: var(--best); font-weight: 650; }
+#ai .ai-actions button.link { border: 0; background: none; padding: 0 6px; color: var(--accent-text); }
 details.engine-en > summary, details > summary { cursor: pointer; color: var(--muted); }
 details > summary:hover { color: var(--text); }
 details.engine-detail #text { font-size: 14.5px; margin-top: 6px; }
@@ -1088,6 +1094,35 @@ function plySegmentsKo(p) {
   });
   koCache.set(p, out);
   return out;
+}
+
+/** UI-7: the evaluation row, always one row: the played move's score beside the engine's move,
+ *  or 「엔진 최선수」 when they are the same; the reason when the move was not judged. */
+function evalRow(p) {
+  const ev = p.evaluation;
+  if (p.status === "inconclusive") return `<div class="evalline"><span class="ev">판정 보류: ${esc(p.reason || "")}</span></div>`;
+  if (!ev || !ev.played) return `<div class="evalline"><span class="ev">평가 없음</span></div>`;
+  const played = `<span class="ev">둔 수 <b>${scoreText(ev.played)}</b></span>`;
+  if (!ev.best_move || ev.best_move.uci === p.uci) return `<div class="evalline">${played}<span class="ev best">엔진 최선수</span></div>`;
+  return `<div class="evalline">${played}<span class="ev">최선 <b>${esc(numbered(p.fen_before, ev.best_move.san))}</b> <b>${scoreText(ev.best)}</b></span></div>`;
+}
+
+/** KO-1: a segment drawn in Korean (or its English where phrases_en_v1 does not read back), its
+ *  board references kept by its index into the ply's segments. */
+function segSpan(p, text, i, en) {
+  const s = p.segments[i];
+  const cls = ["seg", s.source, s.refs.length ? "has-refs" : "", en ? "en" : ""].filter(Boolean).join(" ");
+  return `<span class="${cls}" data-i="${i}"${s.refs.length ? ` title="누르면 판에 고정 (Esc로 해제)"` : ""}>${esc(text)}</span>`;
+}
+
+/** KO-2, UI-7: the code's commentary of a move the AI did not write, as a card shaped like the
+ *  AI's: its tag where the AI card names its source, its line where the AI's first sentence is. */
+function codeCardHtml(p, lead) {
+  const text = lead.segs ? lead.segs.map((x) => segSpan(p, x.text, x.i, !x.ko)).join("") : esc(lead.text);
+  const note = lead.kind === "stretch" ? `<span class="hint">${lead.to - lead.from + 1}수를 한 줄로 묶었습니다</span>` : "";
+  return `<div class="code-one ${lead.kind}"><div class="ai-head"><span class="tag code">${esc(lead.tag)}</span>` +
+    `<span class="tag model">엔진 데이터</span>${note}</div>` +
+    `<ol class="ai-sentences"><li class="sent lead"><span class="t segtext">${text}</span></li></ol></div>`;
 }
 
 // -- one lead a move (KO-2) -----------------------------------------------------------------------
@@ -2053,6 +2088,7 @@ const CalliopeViewer = { parsePlacement, applyUci, gamePositions, refFrames, seg
                          sanKo, keyMoments, openingPly, chipLabel, koError, plyKo, errorCounts, importQuery, chesscomGames, importClient,
                          viewDocument, pollInterval, stateText, jobText,
                          PHRASES_KO, josa, segmentKo, plySegmentsKo, codeLead, eventKo, quietKo, stretchKo, enPattern,
+                         evalRow, codeCardHtml,
                          APP_PROTOCOL, VIEWER_VERSION, SIZE_DEBOUNCE_MS };
 if (typeof globalThis !== "undefined") globalThis.CalliopeViewer = CalliopeViewer;
 
@@ -2330,43 +2366,26 @@ if (typeof document !== "undefined") {
     if (p.grade) head += badge(p.grade, GRADES[p.grade]);
     if (p.label) head += badge(p.label.kind, LABELS[p.label.kind], p.label.provisional);
     head += "</h2>";
-    const aiPlies = aiMainPlies();
-    const lead = codeLead(state.doc, state.ply, aiPlies, tier0Map());  // KO-2
+    // UI-7: every analysed move has the same rows in the same places: the title, the move in
+    // words, the evaluation row; then the commentary panel (the AI's card or the code's, same
+    // place, same shape); the engine's account folded last
     const words = sanKo(move.san, fen ? fenMover(fen).white : undefined);
-    if (words && !(lead && lead.kind === "event")) head += `<div class="san-ko">${esc(words)}</div>`;  // the event says it
-    const ev = p.evaluation;
-    let evline = "";
-    if (ev && ev.played && ev.best_move && ev.best_move.uci !== p.uci) {  // the number itself is in the bar
-      evline = `<div class="evalline"><span class="ev">둔 수 <b>${scoreText(ev.played)}</b></span>` +
-        `<span class="ev">최선 <b>${esc(numbered(p.fen_before, ev.best_move.san))}</b> <b>${scoreText(ev.best)}</b></span></div>`;
-    } else if (p.status === "inconclusive") {
-      evline = `<div class="evalline">판정 보류: ${esc(p.reason || "")}</div>`;
-    }
-    // KO-1: a segment drawn in Korean (or its English where phrases_en_v1 does not read back), its
-    // board references kept by its index into the ply's segments
-    const segSpan = (text, i, en) => {
-      const s = p.segments[i];
-      const cls = ["seg", s.source, s.refs.length ? "has-refs" : "", en ? "en" : ""].filter(Boolean).join(" ");
-      return `<span class="${cls}" data-i="${i}"${s.refs.length ? ` title="누르면 판에 고정 (Esc로 해제)"` : ""}>${esc(text)}</span>`;
-    };
+    head += `<div class="san-ko">${esc(words || " ")}</div>`;
+    el.innerHTML = head + evalRow(p);
     const ko = plySegmentsKo(p);
-    // KO-2: one card. A move the AI commented opens with its commentary (the panel under this
-    // one); any other analysed move opens with the code's line, the engine's account folded last
-    const leadHtml = lead
-      ? `<div class="move-lead ${lead.kind}"><span class="tag src">${esc(lead.tag)}</span><span class="segtext">` +
-        (lead.segs ? lead.segs.map((s) => segSpan(s.text, s.i, !s.ko)).join("") : esc(lead.text)) + "</span></div>"
-      : "";
-    const verdict = aiPlies.has(state.ply) ? plyKo(p) : "";  // without the AI, the lead tells the label
-    el.innerHTML = head + evline + leadHtml + (verdict ? `<p class="engine-ko">${esc(verdict)}</p>` : "");
     if (engineEl) {
       engineEl.hidden = false;
       engineEl.innerHTML = `<details class="engine-detail"${state.engineOpen ? " open" : ""}><summary>엔진 설명</summary>` +
-        `<div class="segtext" id="text">${ko.map((s) => segSpan(s.text, s.i, !s.ko)).join("")}</div>` +
-        `<details class="engine-en"><summary>영어 원문</summary><div class="segtext">${p.segments.map((s, i) => segSpan(s.text, i, true)).join("")}</div></details></details>`;
+        `<div class="segtext" id="text">${ko.map((s) => segSpan(p, s.text, s.i, !s.ko)).join("")}</div>` +
+        `<details class="engine-en"><summary>영어 원문</summary><div class="segtext">${p.segments.map((s, i) => segSpan(p, s.text, i, true)).join("")}</div></details></details>`;
       const fold = engineEl.querySelector("details.engine-detail");
       if (fold) fold.addEventListener("toggle", () => { state.engineOpen = fold.open; });
+      bindSegs(engineEl, p);
     }
-    [el, engineEl].filter(Boolean).flatMap((x) => [...x.querySelectorAll(".seg.has-refs")]).forEach((span) => {
+  }
+
+  function bindSegs(root, p) {
+    root.querySelectorAll(".seg.has-refs").forEach((span) => {
       const seg = p.segments[Number(span.dataset.i)];
       span.onmouseenter = () => { if (!state.preview || !state.preview.pinned) setPreview(seg, span, false); };
       span.onmouseleave = () => { if (state.preview && !state.preview.pinned) clearPreview(); };
@@ -2425,10 +2444,10 @@ if (typeof document !== "undefined") {
     const el = $("ai"), ai = state.ai;
     if (!el) return null;
     const index = ai.index;
-    if (!ai.server && !app && !(index && index.any)) { el.hidden = true; el.innerHTML = ""; return null; }
+    if (!state.doc) { el.hidden = true; el.innerHTML = ""; return null; }  // UI-7: the code's card needs no AI
     el.hidden = false;
     if (!el.querySelector("#ai-body")) {
-      el.innerHTML = `<div class="ai-top"><h2><span class="spark">${ICON.spark}</span>AI 해설</h2><div class="ai-actions"></div></div>` +
+      el.innerHTML = `<div class="ai-top"><h2><span class="spark">${ICON.spark}</span>해설</h2><div class="ai-actions"></div></div>` +
         `<div id="ai-job-wrap"></div><div id="ai-body"></div>`;
     }
     return el;
@@ -2466,6 +2485,10 @@ if (typeof document !== "undefined") {
       menu.push(`<button id="ai-refresh" ${app.canRefresh() ? "" : "disabled"}>해설 새로고침</button>`);
     }
     const hereMain = index && index.plies && index.plies.get(state.ply) && index.plies.get(state.ply).main;
+    // UI-7: the way to the next AI commentary sits in the bar, at the same place on every move
+    const withAi = index && index.plies ? [...index.plies.entries()].filter(([, slot]) => slot && slot.main).map(([ply]) => ply).sort((a, b) => a - b) : [];
+    const nextAi = withAi.find((x) => x > state.ply);
+    if (nextAi !== undefined && state.ply > 0) shown += `<button id="ai-jump" class="link" data-ply="${nextAi}" title="다음 AI 해설로">다음 AI 해설 →</button>`;
     if (hereMain) shown = `<button id="ai-evidence" aria-pressed="${ai.evidence ? "true" : "false"}">${ai.evidence ? "근거 숨기기" : "근거 보기"}</button>` + shown;
     const more = menu.length
       ? `<details class="ai-more"><summary title="해설 관리" aria-label="해설 관리">⋯</summary><div class="menu">${menu.join("")}` +
@@ -2474,6 +2497,7 @@ if (typeof document !== "undefined") {
     actionsEl.innerHTML = shown + more;
     bindPicker(actionsEl);
     el.classList.toggle("evidence", !!ai.evidence);
+    if ($("ai-jump")) $("ai-jump").onclick = () => go(Number($("ai-jump").dataset.ply));
     if ($("ai-evidence")) $("ai-evidence").onclick = () => { ai.evidence = !ai.evidence; renderAiControls(); };
     let jobLine = ai.server && !app ? commentaryJobText(ai.job) : "";
     if (jobLine && ai.job && ai.job.model && (ai.job.state === "queued" || ai.job.state === "running")) {
@@ -2523,21 +2547,19 @@ if (typeof document !== "undefined") {
     const one = (c, other) => { ai.shown.push(c); return commentaryHtml(c, ai.shown.length - 1, other); };
     let body = "", placeholder = "";
     const entry = state.view ? state.view.states.get(state.ply) : null;
+    const p = state.ply > 0 ? state.plies.get(state.ply) : null;
     if (here && here.main) body += one(here.main);
     else if (entry && entry.omitted === "commentary") placeholder = `<div class="hint">이 수의 해설은 판에 다 담지 못했습니다. show_game을 이 수의 범위로 다시 열어 보세요.</div>`;
-    else if ((ai.server || app) && index && !tier0Notes.length) {
+    else if (p) {  // UI-7: the code's card, where the AI's would be
+      const lead = codeLead(state.doc, state.ply, aiMainPlies(), tier0Map());
+      if (lead) body += codeCardHtml(p, lead);
+    } else if ((ai.server || app) && index && !tier0Notes.length) {
       const withAi = (index.plies ? [...index.plies.entries()] : []).filter(([, slot]) => slot && slot.main).map(([ply]) => ply).sort((a, b) => a - b);
-      const next = withAi.find((x) => x > state.ply) || withAi[withAi.length - 1];
       if (state.ply === 0) {
         placeholder = withAi.length ? `<div class="ai-empty"><span>AI 해설이 있는 수 <b>${withAi.length}</b>개</span>` +
-          `<button id="ai-jump" class="link" data-ply="${next}">첫 해설 보기 →</button></div>` : "";
+          `<button id="ai-first" class="link" data-ply="${withAi[0]}">첫 해설 보기 →</button></div>` : "";
       } else {
-        // KO-2: an analysed move opens with the code's line above, so only the way on is left here
-        const jump = next !== undefined && next !== state.ply
-          ? `<button id="ai-jump" class="link" data-ply="${next}">${next > state.ply ? "다음" : "이전"} AI 해설 보기 →</button>` : "";
-        placeholder = state.plies.get(state.ply)
-          ? (jump ? `<div class="ai-empty ai-jumponly">${jump}</div>` : "")
-          : `<div class="ai-empty"><span>이 수에는 AI 해설이 없습니다.</span>${jump}</div>`;
+        placeholder = `<div class="ai-empty"><span>이 수에는 AI 해설이 없습니다.</span></div>`;
       }
     }
     if (here && here.others.length) {
@@ -2553,12 +2575,13 @@ if (typeof document !== "undefined") {
       `<div class="ai-tier0"><div class="ai-head"><span class="who">진행 참고</span>` +
       `<span class="tag">자동 메모</span></div><p>${esc(text)}</p></div>`
     ).join("");
-    bodyEl.innerHTML = (ai.error ? `<div class="error">${esc(ai.error)}</div>` : "") +
-      (ai.server && !index && !ai.error ? `<div class="hint">해설을 불러오는 중…</div>` : "") +
-      body + placeholder +
-      tier0Html;
-    const jump = bodyEl.querySelector ? bodyEl.querySelector("#ai-jump") : null;
-    if (jump) jump.onclick = () => go(Number(jump.dataset.ply));
+    // UI-7: the card first, always in the same place; a loading line or an error under it
+    bodyEl.innerHTML = body + placeholder + tier0Html +
+      (ai.server && !index && !ai.error ? `<div class="hint">AI 해설을 불러오는 중…</div>` : "") +
+      (ai.error ? `<div class="error">${esc(ai.error)}</div>` : "");
+    const first = bodyEl.querySelector ? bodyEl.querySelector("#ai-first") : null;
+    if (first) first.onclick = () => go(Number(first.dataset.ply));
+    if (p && bodyEl.querySelector) bodyEl.querySelectorAll(".code-one").forEach((box) => bindSegs(box, p));
     bodyEl.querySelectorAll(".ai-one").forEach((box) => {
       const c = ai.shown[Number(box.dataset.k)];
       box.querySelectorAll(".prop").forEach((li) => previewOn(li, propositionFrames(c.propositions[Number(li.dataset.j)])));

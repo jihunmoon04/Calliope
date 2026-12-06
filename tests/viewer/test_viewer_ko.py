@@ -161,3 +161,20 @@ def test_each_move_opens_with_one_line(tmp_path) -> None:
     assert leads["0:13"]["text"] == "백 비숍이 f6의 나이트를 잡았다."  # a bare check claim yields to the board
     assert leads["0:14"]["text"] == "흑 퀸이 f6의 비숍을 잡았다."
     assert leads["1:1"]["text"] == "백 폰이 a8에서 퀸으로 승격하며 체크를 걸었다."
+
+
+def test_every_move_has_the_same_rows(tmp_path) -> None:
+    """UI-7: one evaluation row on every analysed move (the engine's move named, or 「엔진 최선수」,
+    or the reason it was not judged), and the code's card built as the AI card is: its head first,
+    then its sentence list."""
+
+    out = _run(tmp_path)
+    for row in out["rows"]:
+        assert row.count('class="evalline"') == 1, row
+    assert "엔진 최선수" in out["rows"][0] and "최선 <b>2.Nc3</b>" in out["rows"][2]
+    assert out["rows"][-1].count('class="ev"') == 1 and "판정 보류" in out["rows"][-1]
+    for card in (out["codeCard"], out["aiCard"]):
+        head, sentences = card.index('<div class="ai-head">'), card.index('<ol class="ai-sentences">')
+        assert head < sentences, card
+    assert '<span class="tag code">자동 설명</span>' in out["codeCard"]
+    assert 'class="seg claim"' in out["codeCard"]  # its board references kept
