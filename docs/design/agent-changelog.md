@@ -2503,4 +2503,7 @@ rev. 1. It follows the owner's direction of 2026-12-06:
 
 The order is P0 (a local index of the broadcast archive, measured on RG-1's queries), P1 (the
 selection, the packet and the writer), P2 (the route and the viewer's card) and P3 (a blind review).
-Questions Q1–Q6 are for the owner. No code, so no tests. No score row: no harness change.
+The owner answered Q1–Q6 the same day (rev. 2). The run goes in parallel with the AI
+commentary. The first draft writes with no checks or constraints after the answer: what rev. 1's
+string checks would have caught is only recorded, for the blind review. The other answers follow
+the recommendations. No code, so no tests. No score row: no harness change.

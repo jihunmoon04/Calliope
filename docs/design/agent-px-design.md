@@ -1,7 +1,9 @@
 # PX-D: positional commentary from openings, reference games and endgame data
 
-Status: rev. 1 (2026-12-06). This is a design document for a new direction. It is not
-implemented, and not reviewed. The owner names whether it is reviewed before P1 (§10, Q6).
+Status: rev. 2 (2026-12-06). The owner answered Q1–Q6 (§10). The run goes in parallel with the
+AI commentary. The first draft writes with no checks or constraints after the answer. Rev. 1 had
+three string checks and a retry. This is a design document for a new direction. It is not
+implemented. It is reviewed before P2.
 
 ## 0. Where we are
 
@@ -177,21 +179,23 @@ client the harness already uses). No tools. The answer is JSON.
 - `{"ply": n, "text": "...", "cites": ["R2"]}`, with `cites` possibly empty;
 - `{"ply": n, "skip": "reason"}`.
 
-**Light checks by code** (strings only; no claims, no judge):
-- each label in `cites` is one of the position's references;
-- each SAN move in `text` appears in that position's packet: a reference's following moves, the
-  engine's best move, or the move that led to the position;
-- each player name in `text` belongs to a cited reference.
+**No checks after the answer** (the owner, rev. 2: the first draft writes freely). Every answered
+card is stored as written. There is no retry. Only an answer that is not valid JSON, or names a ply
+it was not given, is dropped, because nothing can be stored from it.
 
-A position that fails a check is asked once more in the same conversation. If it fails again, it
-gets no card, and the failure is logged. The owner said there would be no complex evidence system.
-These three checks only catch invented games and moves, which a plain model writes often (the
-baseline study: 49 wrong sentences in 100 with the moves alone).
+**What is still recorded.** Code still records three facts with each card, for P3 to measure.
+None of them holds, changes or drops a card. They are:
+- `cites` labels that are not the position's references;
+- SAN moves in `text` that are not in that position's packet;
+- player names in `text` that belong to no cited reference.
+
+The baseline study is why: a plain model with the moves alone wrote 49 wrong sentences in 100.
+If P3 finds invented games or moves, checks can come back as a later revision.
 
 **Cost** (Haiku 5.5, ≤100k tier): a packet of about 3k tokens a position. Ten positions come to
-about 30k tokens in, written to the cache once, plus about 3k out. That is about $0.01 a game, at
-most $0.02 with one retry. On Sonnet 5.5 it is about 20 times that. These are estimates; P1
-measures them before any repeated run.
+about 30k tokens in, written to the cache once, plus about 3k out. That is about $0.01 a game. On
+Sonnet 5.5 it is about 20 times that. These are estimates; P1 measures them before any repeated
+run.
 
 ## 5. Storage and serving
 
@@ -206,9 +210,12 @@ measures them before any repeated run.
 - **Routes:**
   - `GET /api/games/<id>/positional` returns the stored cards, or `{"state": "none"}`.
   - `POST /api/games/<id>/positional/job` starts a run.
-  - The run sits in the commentary job queue and shares the generator's model choice (UI-4).
-- **When it runs:** after the AI commentary, in the same job, when the user starts the commentary
-  (§10, Q3). It can also be started alone.
+  - The run is a job of its own, one at a time per game, with the model the user chose for the
+    commentary (UI-4).
+- **When it runs:** in parallel with the AI commentary (Q3). It starts when the commentary
+  starts and does not wait for it. It can also be started alone. Its cards appear when it ends.
+  - The two runs share nothing but the stored analysis.
+  - The server's busy state (UI-6) counts both runs.
 
 ## 6. The viewer
 
@@ -242,7 +249,9 @@ as in RG-1:
   - two club games (1800–2200, held out of the index by their headers);
   - one 600–1200 game from the Lichess dump.
 - **Raters:** Codex and Antigravity, each alone. For each card, with its position, they answer:
-  1. Is any sentence about the position wrong (a pawn, a file, a king, a verdict)? Each is named.
+  1. Is any sentence about the position wrong (a pawn, a file, a king, a verdict)? Does any
+     sentence name a game or a move that is not in the packet? Each is named. The code's record
+     (§4) is compared with the raters' findings.
   2. Is each cited reference a fair illustration here: yes, weak or no?
   3. Does the card read as commentary on the user's own continuation, or as a prescription? Yes
      or no.
@@ -270,11 +279,11 @@ Each step adds a change-log entry. The owner's word starts each step.
    Tests: matching and distance on hand-made boards, the material relaxation, one position a
    game, the shared-line filter, and the index round trip on a small PGN.
 2. **P1, the selection, the packet and the writer:**
-   - §2's rules, §4's packet, guide and checks;
+   - §2's rules, §4's packet, guide and the recorded facts;
    - run on the owner's game, with the cost stated first.
 
-   Tests: the selection rules on a synthetic game; the packet holds no later move; each check
-   catches its case; a skipped position.
+   Tests: the selection rules on a synthetic game; the packet holds no later move; the recorded
+   facts on a hand-made answer, with the card kept; an invalid answer; a skipped position.
 3. **P2, serving and the viewer:** §5 and §6, run from the app.
 
    Tests: the route, the identity's invalidation, and the viewer's card, dot and jump
@@ -283,11 +292,13 @@ Each step adds a change-log entry. The owner's word starts each step.
 
 ## 10. Questions for the owner
 
-| # | Question | Recommendation |
+Answered 2026-12-06. Rev. 1's recommendation was taken for each question except Q3 and Q4.
+
+| # | Question | Answer |
 | --- | --- | --- |
-| Q1 | Rating floor of reference games | Both players 2000+. "Master games" calls for strong players. It also shrinks the index and the blunder risk. P0 reports coverage at 1800, 2000 and 2200. |
+| Q1 | Rating floor of reference games | Both players 2000+. P0 reports coverage at 1800, 2000 and 2200. |
 | Q2 | How often a card appears | §2: from the first out-of-book ply, at most one in 8 plies, 10 a game. |
-| Q3 | When it runs | With the AI commentary, in the same job, on the same model. It can also be started alone. It adds about $0.01 a game on Haiku. |
-| Q4 | Keep §4's three string checks? | Keep them. They are cheap, and they stop invented games and moves. Owner point 4 is about not building claims and judging, which they are not. |
+| Q3 | When it runs | In parallel with the AI commentary, on the same model. It can also be started alone (§5). |
+| Q4 | Rev. 1's three string checks after the answer | None for the first draft: no checks or constraints after the answer. The facts are recorded for P3 only (§4). |
 | Q5 | How lenient the material match is | §3.2: one pawn or one minor-piece swap, only when exact matching finds under 5 games. |
-| Q6 | Review this design before P1? | Not before P0, which only measures. A review before P2, the first step the app shows, since it is a new direction. |
+| Q6 | When this design is reviewed | Not before P0, which only measures. Before P2, the first step the app shows. |
