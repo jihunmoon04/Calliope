@@ -2664,3 +2664,21 @@ Tests: `tests/tools/test_positional_writer.py` covers:
 
 21 positional tests pass. No score row: the harness is unchanged.
 
+## 2026-12-06 — PX guide v5: the references' plies in detail, whose turn it is (branch `agent/positional`)
+
+§16's two proposals, at the owner's word:
+- each reference ply written with its piece, squares and capture, and the board after the plies;
+- the relations open with who is to move;
+- guide v5 rules on retelling references and on turns.
+
+The four games again: 29 cards, $0.062. Codex rated them blind: 8.5 wrong sentences in 100, the
+same as v4, none invented. References: 17 yes, 11 weak, 1 no. Two cards read as predictions of
+Black's plan.
+
+The turn errors and most mis-ordered moves are gone. Readings the packet does not settle remain,
+such as a file's occupants, a pawn's cover and counts. Record: PX-D §17.
+
+Tests: the detailed plies (en passant, castling, promotion, capture) and the turn line, in
+`tests/tools/test_positional_writer.py`. 23 positional tests pass. No score row: the harness is
+unchanged.
+

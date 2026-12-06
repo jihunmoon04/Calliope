@@ -666,3 +666,68 @@ move in P3.
   - say who is to move in the relations' header and in the guide's rules on threats.
 - They are left to the owner.
 
+## 17. Guide v5: the references' plies in detail, whose turn it is; the third review (2026-12-06)
+
+The owner asked for both changes §16 proposed.
+
+**The packet** (`packet.line_detailed`, `packet.relations`):
+- **The reference's plies.** Each is written on its own line with the piece that moved, its
+  squares, what it took, castling and promotion: "7...Bxc4 (Black bishop e6→c4, takes the
+  knight)". The board after the plies follows them.
+- **What comes after.** A line says whether the game went on after them, with nothing shown, or
+  ended there.
+- **Whose turn.** The relations open with who is to move: that side moves first, and an attacked
+  piece of the other side can be taken before it moves.
+
+**Guide v5** (`positional_ko_v5.md`) adds to v4:
+- a reference's moves, order and pieces exactly as listed;
+- "물러났다" or "받쳤다" only when the squares agree;
+- nothing after the shown plies;
+- no choice written for the side not to move, and none but escaping for a side in check.
+
+**The run.** The same four games, 29 cards, cost $0.062.
+- One label in the text.
+- 254–717 characters a card; one is over the 600 the guide asks for.
+
+**The third review.** Codex (GPT-6.2-Sol) rated the cards blind in a new session (`p3c-*`,
+`ratings-v5-codex.json`).
+
+| Codex | v3 | v4 | v5 |
+| --- | --- | --- | --- |
+| Sentences | 192 | 199 | 211 |
+| Wrong | 34 | 17 | 18 |
+| Per 100 | 17.7 | 8.5 | 8.5 |
+| Invented | 0 | 0 | 0 |
+| References yes / weak / no | 18 / 11 / 1 | 16 / 12 / 1 | 17 / 11 / 1 |
+| Cards read as a prescription | 3 | 2 | 2 |
+
+**What changed, and what did not.**
+- **The rate stayed at 8.5.** The kinds shifted.
+- **Gone:**
+  - the turn errors of v4 (a rook said to have a choice when the opponent takes it next; a choice
+    while in check);
+  - most mis-ordered moves.
+- **Still there:**
+  - **readings beyond the given squares.** "c3 supports d5" again; a pair of pawns called passed
+    while a pawn on a2 stops them;
+  - **file occupancy:** the d-file called unoccupied with a white rook on d1, as the relations do
+    not list a file's rooks;
+  - **counts:** "the same number of pawns" with two against three;
+  - **a pawn break** onto a square the opponent's pawn holds ("e4-e5" with a black pawn on e5);
+  - **a few judgements Codex weighs as wrong,** such as "15.Nf1로 물러나야 했다" where other moves were
+    possible.
+- **Prescription.** Both flagged cards state what Black will do first, castling and development.
+  They predict; they do not order.
+
+**Reading.**
+- The second packet change kept v4's level and removed one kind of error. It did not lower the
+  count further: with Haiku 5.5, about 8–9 sentences in 100 misread something.
+- The remaining errors are inferences the packet does not settle: a file's occupants, which
+  squares a pawn covers, whether a pawn is passed in a reference, counts.
+- Three ways on, for the owner:
+  1. Keep v5 as it stands; it is within the mark on one rater.
+  2. Add the last facts to the packet: each file's rooks and queens, the passed pawns of each
+     reference's board, and the pawn counts.
+  3. Write with Sonnet 5.5. That is about 20 times the cost, about $0.3 a game, and needs its own
+     review.
+
