@@ -1,0 +1,771 @@
+# PX-D: positional commentary from openings, reference games and endgame data
+
+Status: rev. 2 (2026-12-06). The owner answered Q1–Q6 (§10). The run goes in parallel with the
+AI commentary. The first draft writes with no checks or constraints after the answer. Rev. 1 had
+three string checks and a retry. This is a design document for a new direction. It is not
+implemented. It is reviewed before P2.
+
+## 0. Where we are
+
+The commentary harness (rev. 24) explains decisions: errors, special moves and the evidence for
+them. It says little about the position itself, such as its structure, its plans, or how games
+like it usually go. Two pieces of data now exist that could fill that gap.
+
+- **CX-1** (change log 2026-12-06): opening names (lichess-org/chess-openings, CC0) and tablebase
+  verdicts. Both are served at `GET /api/games/<id>/context` and shown beside the moves.
+- **RG-0 and RG-1**
+  ([`rx-evidence/reference-games-2026-12-06.md`](rx-evidence/reference-games-2026-12-06.md)):
+  the experiments searched the Lichess broadcast archive (about 1.34M games, CC BY-SA 4.0) for
+  positions near the user's.
+  - Club positions (1800–2200) had a close reference in 17 of 20 cases.
+  - Blind raters found the nearest references usable 34–57% of the time. Random references with
+    the same material scored 0–12%.
+  - The 750-rated owner game had fewer close references once its material became unbalanced.
+
+**The owner's direction (2026-12-06):**
+
+1. The aim is to describe the current position, and how master games from similar positions went
+   on ("in other master games it continued like this"). The commentary is not tied to how the
+   user's own game continued.
+2. A reference's fit is judged leniently, not strictly.
+3. Where material has collapsed, the game is decided, and having no positional commentary is
+   natural. The search is not limited to open positions, though.
+4. The data is the commentary's basis. No evidence system like the harness's (claims, frame
+   check, judge) is built around it.
+5. It is a separate harness, not a change to the current one.
+
+## 1. What it writes
+
+A **position card** (「국면 해설」) for selected positions of a game (§2). Each card is 2–4
+Korean sentences, written in this order:
+
+1. **The position now.** Its character, from the data in §4: the structure, the kings, the
+   material, the engine's verdict, and the opening name while the game is in book.
+2. **Similar games.** For example: "In Kramnik – Giri, 2023, from a similar position, White played
+   c4–c5 and then put a knight on d6." The players, the year and the moves come from the cited
+   reference. The sentence is in the past tense, about that game.
+3. **Optionally, what that suggests here**, as a possibility: "The same c5 break is an idea in
+   this position too." It is never a prescription and never a verdict.
+
+It does **not**:
+- name or judge the user's next move, or any later move of the game;
+- grade a move or name a mistake. That is the harness's job.
+- cite a game it was not given, or a move not in its packet.
+
+The game's later moves are left out of the packet entirely (§4), so point 1 of the owner's
+direction holds by construction, not by instruction.
+
+## 2. Which positions
+
+A position is the board after a ply, the one the viewer shows at that ply. The rules, applied by
+code in ply order:
+
+| Rule | Value | Why |
+| --- | --- | --- |
+| The game has left its opening book | after the last ply CX-1 names | Before it, the opening name says what there is to say. The first card comes at the first ply out of book. |
+| Enough material on the board | 8 pieces or more, kings included | Below that, CX-1's tablebase lines speak. |
+| Not decided | the engine's evaluation within ±5.00, no forced mate | Owner point 3. The bound is lenient; RG-1's "open" bound (±2.00 and material within a pawn) is not used. |
+| A reference exists | at least one candidate after §3's filters | Without one, the card would be the position part alone. That is allowed only for the first out-of-book card. |
+| Spacing | at least 8 plies after the previous card | A card at every move would repeat itself. |
+| Per game | at most 10 cards | This bounds the cost and the reading. |
+
+Among the plies that pass, a card goes to the one with the nearest reference in each 8-ply
+window. Ties go to the earlier ply. The selection is code, logged with each candidate's distance,
+and needs no model.
+
+## 3. Reference games
+
+### 3.1 The index
+
+The archive is scanned once into an index; a query does not rescan the PGNs (RG-1's scan took
+10–15 minutes on 14 processes).
+
+- **Source:** the Lichess broadcast archive in the data directory
+  (`~/.local/share/calliope/refgames/`). It is fetched by `tools/refgames/fetch.py`, kept outside
+  the repository and never redistributed.
+- **What is indexed:** every game with a result and no custom start. From each game, plies 12–200.
+  The ply bounds and the per-game filter are as in RG-1.
+- **The rating floor:** both players rated 2000 or more by default (§10, Q1). Each reference's
+  ratings are shown.
+- **The key:** the side to move and the material signature (the count of each piece type per
+  colour), as in RG-0 and RG-1.
+- **The stored record for each position:**
+  - the game's number;
+  - the ply;
+  - the pawn bitboards;
+  - the king squares;
+  - the other pieces' squares by type.
+
+  The headers and moves are stored once a game, apart from the positions.
+- **Size:** about 100M positions unsampled. P0 (§9) measures the size and keeps it within about
+  5 GB. Two ways down, if needed:
+  - sample every second move of each side; one position a game survives sampling;
+  - raise the rating floor.
+- **Storage:** SQLite (standard library), one table per material signature, with an index on a
+  hash of the pawn structure for the first stage of a query. No new dependency. Within a material
+  signature, distances are computed in Python; P0 checks that a query takes at most 5 s.
+- **Identity:** a digest of the archive's file list, the floor and the index format. A stored card
+  records it (§5).
+
+### 3.2 Matching
+
+- **Distance:** as in RG-1.
+  - 2 × each differing pawn square, with central files counting 1.5.
+  - Plus each king's Chebyshev distance, with +3 when a king is on the other wing.
+  - Plus 0.5 × each differing square of the other pieces.
+- **Lenient material** (owner point 2): when the exact signature gives fewer than 5 candidate
+  games, signatures that differ by one pawn are searched too, at +4 to the distance. Another
+  minor piece in place of one (a bishop for a knight) is searched at +3.
+  - Low-rated games reach material that master games rarely do. RG-0 saw this from ply 25 of the
+    owner's game. This relaxation is aimed there.
+  - P0 measures how far it lifts coverage.
+- **One position a game:** each game's nearest position to the query, as in RG-1.
+- **Candidates:** the 12 nearest games.
+
+### 3.3 Filters (lenient)
+
+RG-1's engine gate is dropped: a reference no longer needs a move that is sound in the user's
+position. The writer judges fit (§4), with the code's list of differences at hand. Three filters
+remain, all by code:
+
+1. **The reference side does not blunder in what is shown.** Its moves over the next 10 plies of
+   the reference game are checked with the engine (depth 12). A move losing 200 cp or more drops
+   the game. Antigravity's second reason for "no" in RG-1 was exactly this.
+2. **Not a shared line:** when two candidates have identical moves up to the matched ply, only
+   the higher rated is kept. RG-0's addendum saw such shared theory lines.
+3. **At most 5 references** go to the writer: the nearest after filters 1 and 2.
+
+The engine check costs about 5 references × 5 moves at depth 12 for each card, a few seconds on
+the server's engine. No API cost.
+
+## 4. The writer
+
+One request a position, four at a time, to the model chosen for the game (Haiku 5.5 by default,
+through the Claude API client the harness already uses). Each answer is capped at 4k tokens. No
+tools. The answer is JSON. Rev. 2 had one request a game; in P1 that answer repeated itself up to
+its 16k-token limit (§12).
+
+**The packet** (built by code, one section per selected position):
+
+- **The position:**
+  - its FEN, an ASCII board, the side to move and the move number;
+  - the move that led to it (SAN). Nothing after it is included.
+- **The engine:** the stored analysis's evaluation of the position and its best move (from
+  `result.json`).
+- **The structure, from the fact engine:**
+  - `pawns_v1`: isolated, doubled, passed and backward pawns; islands; file states;
+  - `king_zone_v1`: the pawn shield and the open files near each king;
+  - the material balance.
+- **CX-1:** the opening name if it is the last named one. Within 8 plies of the book's end it is
+  framed as "left the book after…". Tablebase marks never apply here, since cards need 8 or more
+  pieces.
+- **References**, labelled R1–R5. For each:
+  - the players with their titles and ratings, the event, the year and the result;
+  - its FEN and board;
+  - **the differences from the query**, by code: pawns on other squares, pieces on other squares,
+    king squares, castling rights;
+  - the 10 plies that followed, in SAN;
+  - its link (`GameURL`).
+
+  The differences address the main reason RG-1's raters rejected a reference: its plan rested on
+  a placement the query lacks.
+
+**The guide** (`prompts/positional_ko_v1.md`, with the glossary `glossary_ko_v1.json`):
+- §1's order and its three "does not" points;
+- the reference part in the past tense, naming the game;
+- "can" or "is an idea" for anything carried over to this position;
+- cite a reference only when the differences do not break its idea; otherwise leave it out;
+- when no reference fits, write the position part only, or skip the position with a reason.
+
+**The answer:** for each position, one of:
+- `{"ply": n, "text": "...", "cites": ["R2"]}`, with `cites` possibly empty;
+- `{"ply": n, "skip": "reason"}`.
+
+**No checks after the answer** (the owner, rev. 2: the first draft writes freely). Every answered
+card is stored as written. There is no retry. Only an answer that is not valid JSON, or names a ply
+it was not given, is dropped, because nothing can be stored from it.
+
+**What is still recorded.** Code still records three facts with each card, for P3 to measure.
+None of them holds, changes or drops a card. They are:
+- `cites` labels that are not the position's references;
+- SAN moves in `text` that are not in that position's packet;
+- player names in `text` that belong to no cited reference.
+
+The baseline study is why: a plain model with the moves alone wrote 49 wrong sentences in 100.
+If P3 finds invented games or moves, checks can come back as a later revision.
+
+**Cost** (Haiku 5.5, ≤100k tier): a packet of about 3k tokens a position. Ten positions come to
+about 30k tokens in, written to the cache once, plus about 3k out. That is about $0.01 a game. On
+Sonnet 5.5 it is about 20 times that. P1 measured $0.012–0.014 a game, with nine requests and
+45k tokens in and 17k out (§12).
+
+## 5. Storage and serving
+
+- **Storage:** `games/<id>/positional.json`, beside CX-1's `context.json`. It holds:
+  - `version`;
+  - `identity`: the index's identity, the guide's version and the model;
+  - the selection log;
+  - the cards, each with its ply, its text, its references (players, event, year, result, link)
+    and its cites.
+
+  A card is kept while its identity matches.
+- **Routes:**
+  - `GET /api/games/<id>/positional` returns the stored cards, or `{"state": "none"}`.
+  - `POST /api/games/<id>/positional/job` starts a run.
+  - The run is a job of its own, one at a time per game, with the model the user chose for the
+    commentary (UI-4).
+- **When it runs:** in parallel with the AI commentary (Q3). It starts when the commentary
+  starts and does not wait for it. It can also be started alone. Its cards appear when it ends.
+  - The two runs share nothing but the stored analysis.
+  - The server's busy state (UI-6) counts both runs.
+
+## 6. The viewer
+
+- **The card:** 「국면 해설」 sits in the panel after the commentary card and the CX-1 lines,
+  before 「엔진 설명」. It is the same place on every move it appears (UI-7).
+  - Reference names link to their games (opening in a new tab).
+  - The card's footer credits the source: 「참고 대국: Lichess 대회 중계(CC BY-SA 4.0)」.
+- **Moves without a card** show nothing; the rows above them do not move.
+- **The move list** marks plies that have a card with a small dot. 「다음 국면 해설 →」 jumps to
+  the next one.
+- **The reference board.** A button 「참고 국면 보기」 shows the reference position on the
+  board until it is pressed again. This is in P2 only if it fits; otherwise it comes later.
+
+## 7. Package placement
+
+The harness is code under `tools/` and writes only its JSON file. This follows how
+`tools/serve/commentary.py` runs the current harness:
+- `tools/positional/`: the index build, the queries, the selection, the packet, the writer and
+  the checks. `tools/refgames/` stays as the experiment's record.
+
+The server only stores and serves the file (`calliope.server`, like `context.py`). No new
+`src/calliope/` package, so `tests/test_package_boundaries.py` is unchanged.
+
+## 8. Measuring it
+
+Judge v2 does not apply: it needs key causes and evidence handles. The measure is a blind review,
+as in RG-1:
+
+- **Games:**
+  - the owner's latest game;
+  - two club games (1800–2200, held out of the index by their headers);
+  - one 600–1200 game from the Lichess dump.
+- **Raters:** Codex and Antigravity, each alone. For each card, with its position, they answer:
+  1. Is any sentence about the position wrong (a pawn, a file, a king, a verdict)? Does any
+     sentence name a game or a move that is not in the packet? Each is named. The code's record
+     (§4) is compared with the raters' findings.
+  2. Is each cited reference a fair illustration here: yes, weak or no?
+  3. Does the card read as commentary on the user's own continuation, or as a prescription? Yes
+     or no.
+- **Pass mark** for rev. 1:
+  - at most 10 wrong sentences in 100;
+  - at least half the cited references rated yes by at least one rater;
+  - no card judged as a prescription by both raters.
+
+This review costs no API (subscription sessions). The writer's runs are the only API cost (§4).
+
+The current harness is untouched, so a change here has a change-log entry, its tests and "No
+score row" until PX has rows of its own (P3).
+
+## 9. Order
+
+Each step adds a change-log entry. The owner's word starts each step.
+
+1. **P0, the index and retrieval (no API cost):**
+   - `tools/positional/index.py`: build the index (§3.1) and record its size, build time and the
+     share of positions kept;
+   - the query, the lenient material (§3.2) and the filters (§3.3);
+   - measured on RG-1's 41 queries: candidates per query, distances, coverage with and without
+     the lenient material, and query time.
+
+   Tests: matching and distance on hand-made boards, the material relaxation, one position a
+   game, the shared-line filter, and the index round trip on a small PGN.
+2. **P1, the selection, the packet and the writer:**
+   - §2's rules, §4's packet, guide and the recorded facts;
+   - run on the owner's game, with the cost stated first.
+
+   Tests: the selection rules on a synthetic game; the packet holds no later move; the recorded
+   facts on a hand-made answer, with the card kept; an invalid answer; a skipped position.
+3. **P2, serving and the viewer:** §5 and §6, run from the app.
+
+   Tests: the route, the identity's invalidation, and the viewer's card, dot and jump
+   (`tests/viewer`).
+4. **P3, the blind review** (§8), and its record in `rx-evidence/`.
+
+## 10. Questions for the owner
+
+Answered 2026-12-06. Rev. 1's recommendation was taken for each question except Q3 and Q4.
+
+| # | Question | Answer |
+| --- | --- | --- |
+| Q1 | Rating floor of reference games | Both players 2000+. P0 reports coverage at 1800, 2000 and 2200. |
+| Q2 | How often a card appears | §2: from the first out-of-book ply, at most one in 8 plies, 10 a game. |
+| Q3 | When it runs | In parallel with the AI commentary, on the same model. It can also be started alone (§5). |
+| Q4 | Rev. 1's three string checks after the answer | None for the first draft: no checks or constraints after the answer. The facts are recorded for P3 only (§4). |
+| Q5 | How lenient the material match is | §3.2: one pawn or one minor-piece swap, only when exact matching finds under 5 games. |
+| Q6 | When this design is reviewed | Not before P0, which only measures. Before P2, the first step the app shows. |
+
+## 11. P0 measured (2026-12-06)
+
+`tools/positional/index.py`, `filters.py` and `measure.py`; the index and the numbers are kept
+outside the repository (`~/.local/share/calliope/positional/`: `index.sqlite`, `build.json`,
+`measure-p0.json`).
+
+**The index.** The whole broadcast archive (83 monthly files):
+- **Kept:** 658,008 of 1,335,880 games, those with both players rated 1800 or more. The record
+  was also complete: a game whose movetext has an illegal move is left out.
+- **Size:** 25.6M positions and 3.45 GB.
+- **Build:** 9 min 10 s on 14 processes, plus 48 s for the indexes.
+
+The first estimate was about 10 GB unsampled. Two changes brought it to about a third:
+- the other pieces' squares are packed as a byte each, not bitboards;
+- every second move of each side is kept (§3.1).
+
+**The queries.** RG-1's 41 positions, the query games' own records left out. A card needs eight
+or more pieces (§2). That leaves:
+- all 20 club positions;
+- 11 of the owner's 21. The other ten are endgames of seven pieces or fewer.
+
+| Floor | Club: with a game within 20 | Club: median nearest | Owner (≥8 pieces): within 20 | Owner: median nearest | Slowest query |
+| --- | --- | --- | --- | --- | --- |
+| 1800 | 15 of 20 | 17.5 | 5 of 11 | 21 | 3.6 s |
+| 2000 | 14 of 20 | 19.0 | 5 of 11 | 21 | 1.6 s |
+| 2200 | 12 of 20 | 19.5 | 5 of 11 | 21 | 1.3 s |
+| RG-1 (all ratings, every ply) | | 16.5 | | 16 | 10–15 min a scan |
+
+- **Every position had candidates at every floor.** At 2000, each had five references for the
+  writer after filter 1.
+- **The floor costs little.** From 1800 to 2200, two club positions lose their close reference.
+  Q1's 2000 stays.
+- **The gap to RG-1 is mostly the floor.**
+  - 22 of the 27 positions where RG-1's nearest reference was nearer had that reference in a game
+    under 1800 or unrated.
+  - 5 were the sampled plies, with gaps of 1 to 6.
+- **Lenient material (§3.2) was used once.** Ply 74 of the owner's game had 3 games of the exact
+  material. Its nearest lenient reference was 28 against 29 exact. On these queries the whole
+  archive had the exact material almost everywhere. RG-0's lack came from 94k games, not from the
+  material.
+- **Filter 1 dropped 30 of 235 references checked** (13%), with losses of 202 to 908 cp, for
+  example a reference's 5...h6 losing 908. The whole engine pass for 41 queries took about a
+  minute (depth 12).
+- **A fix during P0.** The first version stopped at 12 games found through the pawn stages, and
+  missed nearer games in small materials. A material of at most 300k positions is now read whole.
+  Only six materials are larger, all full-board openings.
+
+**Reading.** The index serves the app's speed (seconds, not minutes) at a small cost in distance.
+Coverage of the positions a card needs:
+- club: 14 of 20 within 20;
+- the owner's game: 5 of 11.
+
+The owner's quiet middlegame (plies 26–74) is where references are far (21–36). Per owner point 2
+and §2, the writer gets them anyway and judges their fit. P1 shows whether it writes anything
+useful from them.
+
+## 12. P1 run (2026-12-06)
+
+`tools/positional/packet.py` (§2 and §4: the selection and the packet), `writer.py` (the requests,
+the cards, the recorded facts, `positional.json`) and the guide
+`tools/positional/prompts/positional_ko_v2.md`. Run on the owner's latest game (Labadi5 733 –
+moorumuru 754, 175 plies). The runs are kept as `run-own-v1.json` and `run-own-v2.json` beside the
+index.
+
+**The selection.**
+- **Nine positions:** plies 7, 15, 23, 36, 50, 59, 73, 81 and 89.
+- **Ply 7** is the first out of book: CX-1 names the opening up to ply 6.
+- **Left out:** plies where White stood more than five pawns down (around ply 30) and the
+  endgame of seven pieces or fewer from ply 91.
+- **References:** filter 1 dropped 0–2 references at a position, and each kept five.
+- **The packet:** 50k characters, about 5k tokens a position.
+
+**The runs**, all on Haiku 5.5:
+
+| Run | Guide | Requests | Cards citing a reference | Cost | Seconds |
+| --- | --- | --- | --- | --- | --- |
+| 1 | v1 (cite only when the differences do not break the idea) | one a game | 2 of 9 | $0.0065 | 45 |
+| 2 | v2 (lenient: always cite the most useful one, name the differences) | one a game | none stored: the answer repeated itself up to 16k tokens | $0.012 | 92 |
+| 3 | v2 | one a position | 9 of 9 | $0.012 | 47 |
+| 4 | v2, labels and missing years forbidden in the text | one a position | 9 of 9 | $0.014 | 51 |
+
+**What the cards are like** (run 4, kept in the game's `positional.json`).
+- **Shape:** about five sentences and 420 characters a card. Each card does three things:
+  - names the position's main features (isolated pawns, passed pawns, half-open files, the
+    kings);
+  - introduces one reference with its players, event or year and the moves that followed;
+  - says what differs and what idea might still apply.
+- **An example, ply 7:** 「2023년 Suleymanli–Mamedyarov 대국(9th Gashimov Memorial)의 비슷한 국면에서
+  흑은 7...Nc6으로 나이트를 먼저 전개했고, 이어서 8.h3 Be6 9.Qb5 O-O-O 10.Qxa5 Nxa5로 퀸 교환이
+  이루어졌습니다.」
+- **Faults that stand, as the owner's rev. 2 asks.** P3 counts them.
+  - **Labels:** a label appears in the text in 2 cards ("R3(Baumann–Vladov)", "대국(R1)"), though
+    the guide forbids it.
+  - **Years:** a year the packet did not give, in 2 cards ("2023년이 아닌 연도 미상", "2022~2023년대").
+    That game's PGN has no date.
+  - **The recorded facts:** one move outside the packet, "Nc3" (a placement read as a move).
+    No unknown label, no uncited player.
+  - **Length:** the cards are longer than §1's 2–4 sentences.
+
+Tests: `tests/tools/test_positional_writer.py` (6):
+- the book's end and the decided bound;
+- the spacing, the nearest in a window and the cap;
+- no later move in the packet;
+- the recorded facts;
+- fenced and bare answers;
+- a written card kept as written, a skip and a broken answer logged, through a scripted client.
+
+With the index's 8 and the package boundaries, 26 passed.
+
+## 13. P2: serving and the viewer (2026-12-06)
+
+**The server.**
+- `GET /api/games/<id>/positional` gives the kept cards and their run's state. The state is one
+  of `none`, `queued`, `running`, `done` or `failed`.
+- `POST` to the same route starts a run alone. It takes an optional `model`; `force` writes the
+  cards again even when the kept ones are current.
+- `start_commentary` starts the cards beside the commentary, on the commentary's model (Q3).
+- `busy()` counts both runs.
+
+**The runner.** `tools/serve/positional.py`, `PositionalJobs`:
+- one worker, a game at a time;
+- each run uses the index, the engine (filter 1) and the model's client: the Claude API, or
+  OpenRouter for other models;
+- a game's cards are current when their index, guide and model match. Current cards are not
+  written again unless forced;
+- with no index, the runner is off and gives a reason.
+
+`tools.serve` gained `--positional-index` and `--no-positional`.
+
+**The viewer.**
+- **The card:** 「국면 해설」 sits after the card and the CX-1 lines. The text is escaped. Only the
+  cited references are listed, each linked when its link is `https`, with the source line.
+- **The move list:** a ◇ marks the moves that have a card.
+- **The bar:** 「다음 국면 해설 →」 goes to the next one.
+- **While a run is queued or running,** the bar says 「국면 해설 작성 중…」 and the route is read
+  again every 4 s.
+- **Not done:** §6's 「참고 국면 보기」 (the reference's board). The stored cards keep each
+  reference's ply but not its position. It comes later.
+
+**Checked** on a server on another port with the owner's game, whose P1 cards are kept:
+- the card at ply 7 under the code card and the opening line;
+- the reference linked, and the ◇ marks;
+- the jump button.
+
+Tests (16):
+- `tests/server/test_positional_route.py` (5): the runner writes once and again when forced or on
+  another model; a failed run; no index; the route without a runner; the cards starting with the
+  commentary on its model, the analysis first, `force`'s type, and `busy`;
+- `tests/viewer/test_viewer_positional.py` (2): the cited references only, escaping, a link that is
+  not `https`, and the plies in order.
+
+With `tests/viewer`, `tests/server`, the launcher, the positional tools and the package boundaries:
+303 passed, 1 skipped.
+
+## 14. Guide v3: positions and ideas over restated data (2026-12-06)
+
+The owner asked, by the prompt alone, for fewer sentences that restate the data ("엔진은 백이 약
+0.7폰 앞선다고 봅니다"). They asked for more on what the position means and on the reference's idea.
+`positional_ko_v3.md` does this:
+- it says that the numbers, counts and castling rights are already on the screen;
+- it asks what is at stake (a target, a file, a piece's square, a king's cover, a passed pawn's
+  road), and what the reference was after, with one or two key moves instead of its ten;
+- it lists sentences to avoid, with examples, and allows the engine's verdict only when it shapes
+  the position, without a number;
+- it forbids labels in the text more firmly (the reader cannot see them), and English chess words;
+- it asks for agreement between `cites` and the text, and at most 600 characters a card.
+
+Three runs on the owner's game cost $0.050 in all; the guide changed between them.
+
+| Run | Change | Cards | Labels in the text | Cut at the limit |
+| --- | --- | --- | --- | --- |
+| 5 | v3 as first written | 9 | in 5 cards | 0 |
+| 6 | labels, `cites` and English words | 8 | none | 1 (ply 50, at 4k tokens) |
+| 7 | 600 characters, one paragraph | 9 | none | 0 |
+
+Run 7 is kept in the game's `positional.json` and as `run-own-v3.json`. Its cards are 350–525
+characters long.
+- **Engine verdicts:** they appear only as "흑이 분명히 편한 국면" at plies 23 and 89, where Black
+  stands well.
+- **The rest reads the position and the reference's plan,** for example ply 59: 「Cheparinov–Adhiban
+  대국에서 흑은 룩을 c3까지 끌어와 c파일 쪽 활동을 살린 뒤, b5와 a5로 퀸사이드 폰을 전진시켜 백의
+  방어 자원을 묶었습니다.」
+- **The recorded facts:** five moves outside the packet, all placements read as moves (Nc3, Bc1,
+  Bf5, Bb2, Qg4).
+
+The guide's identity changed, so the cards are written again the next time the commentary runs.
+
+## 15. P3: the blind review (2026-12-06)
+
+**The cards.** All were written by guide v3 on Haiku 5.5: 29 cards and 192 sentences from four
+games.
+
+| Game | Cards |
+| --- | --- |
+| The owner's (733–754, chess.com) | 9 |
+| Club 1: Chmiel–Krych (2169–1830, August 2026 broadcast, 98 plies) | 7 |
+| Club 2: Puerto Fernandez–Krauchi Romero (1972–2176, 111 plies) | 8 |
+| A Lichess 10-minute game: SrrHaaland–Akaiii04 (1063–1090, 100 plies) | 5 |
+
+- The club games are in the index. The writer now leaves out a game's own record, matched by its
+  players and date.
+- The three new games cost $0.037. The analysis took 2 min 44 s on a server on another port.
+
+**The review.**
+- `tools/positional/review.py packet` shuffled the cards across the games and numbered their
+  sentences. It showed each card with the packet its writer read, its references found again in
+  the index as the card kept them.
+- Codex (GPT-6.2-Sol) and Antigravity each rated every card alone:
+  - each wrong sentence, as `board` or `invented`;
+  - each cited reference as yes, weak or no;
+  - whether the card reads as a prescription.
+- The key, the packet and the ratings are kept beside the index (`p3-*`, `ratings-*.json`).
+  `review.py score` counted them.
+
+| | Codex | Antigravity | Both | Either |
+| --- | --- | --- | --- | --- |
+| Wrong sentences (of 192) | 34 | 27 | 23 | 38 |
+| Per 100 | 17.7 | 14.1 | 12.0 | 19.8 |
+| Of them invented | 0 | 0 | | |
+| Cited references (30): yes / weak / no | 18 / 11 / 1 | 12 / 11 / 7 | 10 yes | 20 yes |
+| Cards read as a prescription | 3 | 3 | 1 (C05) | 5 |
+
+| Game | Sentences | Wrong, Codex | Wrong, Antigravity | Wrong, both |
+| --- | --- | --- | --- | --- |
+| Owner | 56 | 5 | 5 | 4 |
+| Club 1 | 43 | 8 | 6 | 5 |
+| Club 2 | 59 | 16 | 11 | 9 |
+| Amateur | 34 | 5 | 5 | 5 |
+
+**Against the pass mark (§8):**
+
+| Criterion | Result |
+| --- | --- |
+| At most 10 wrong sentences in 100 | fails: 17.7 and 14.1 |
+| Half the cited references rated yes by at least one rater | passes: 20 of 30 |
+| No card read as a prescription by both raters | fails: one card, C05: "백은 킹을 서둘러 끌어와야 합니다" |
+
+**What was wrong.**
+- **No invented games, moves or players.** Every error was a misreading of a board.
+- **Which piece attacks or defends what (the commonest):**
+  - "c3가 d4와 e4를 받친다": it holds d4 only;
+  - "e2 나이트를 지킬 기물이 없다": the queen on g4 holds it;
+  - "b5 폰은 받쳐지지 않는다": the bishop on c4 holds it.
+- **Moves that cannot be played or make no sense:**
+  - Kd2 onto a square the c3 pawn attacks;
+  - "...d5" for a side without a d-pawn;
+  - "Nc6" for a knight already on c6.
+- **A reference's board or moves misdescribed,** such as a g-file called open with pawns on g2
+  and g5.
+- **Terms used loosely** (5–6 of Codex's 34): a half-open file called open, a passed pawn called
+  one that "could become" passed.
+- **The packet gives a board and a FEN, but no relations.** The model computes attacks and
+  defences itself and often gets them wrong. Guide v3, which asks for what is at stake, invites
+  more of this.
+- **The prescription flags:**
+  - one "해야 합니다";
+  - cards that comment on the engine's best move in the position (Rbc8, Kh2), which reads as
+    advice on the player's next move.
+
+**Reading.**
+- **The references are the strong part.** Two thirds of the cited references were judged a fair
+  illustration by at least one rater, and none was invented.
+- **The description of the position is the weak part.** Two changes would address it:
+  1. **Facts in the packet.** The fact engine already computes each square's attackers
+     (`squares_v1`, `king_zone_v1`). The packet would list:
+     - the pieces that are attacked and how often they are defended;
+     - the hanging pieces;
+     - the king's legal squares.
+
+     The guide would say that relations not listed are not stated. This is a packet change; the
+     owner's rev. 2 rule (no checks after the answer) still holds.
+  2. **No next-move advice.**
+     - Leave the engine's best move out of the packet, or forbid commenting on it.
+     - Add "해야" to the sentences to avoid.
+- Either is a new guide or packet revision, and its own run and review. The owner decides.
+
+## 16. Guide v4 and the board's relations; the second review (2026-12-06)
+
+The owner, after P3, asked for two things:
+- the packet strengthened with the relations the model misread;
+- the guide steered from concrete moves towards strategy and piece activity. A sentence such as
+  "if the knight reaches d5 its activity grows" can be true where "the knight should go to d5" may
+  be an impossible move. The master games' own moves stay as the citable moves.
+
+**The packet** (`packet.relations`, computed with python-chess):
+- every piece or pawn under attack, with its attackers and defenders (geometric);
+- the pieces and pawns that nothing defends, and those pinned to their king;
+- each piece's reach (the squares it attacks or can enter);
+- the kings' squares: legal for the side to move, unattacked for the other;
+- a check.
+
+The engine's best move is no longer in the packet. Comments on it read as advice on the next
+move in P3.
+
+**Guide v4** (`positional_ko_v4.md`):
+- the position in terms of strategy and activity;
+- in this position, plans and squares ("if the knight takes d5…"), never a move to play;
+- moves only as the reference games played them;
+- attacks, defences and king squares only as the relations list them;
+- "open" and "half-open" defined;
+- "해야", "필요하다" among the sentences to avoid.
+
+**The run.** The same four games, nine, seven, eight and five cards (29), cost $0.053.
+- No label in the text.
+- Cards are 375–569 characters long.
+- The cards lean on the relations: "c3 나이트는 … 핀되어 있고 b2 폰 하나로만 지켜진다", "백 룩은 g3에서
+  닿는 칸이 1개뿐이라 방어에 묶여 있다".
+- They write plans as conditions: "나이트가 d5를 차지하면 백 기물의 활동성이 한층 커진다".
+- They sometimes repeat the reach counts.
+
+**The second review.**
+- Codex (GPT-6.2-Sol) rated the shuffled cards blind, in a new session (packet `p3b-*`, ratings
+  `ratings-v4-codex.json`).
+- The owner stopped the Antigravity rater, so the marks that count two raters are read on Codex's
+  alone.
+
+| Codex | v3 (§15) | v4 |
+| --- | --- | --- |
+| Sentences | 192 | 199 |
+| Wrong | 34 | 17 |
+| Per 100 | 17.7 | 8.5 |
+| Invented | 0 | 0 |
+| Cited references yes / weak / no | 18 / 11 / 1 | 16 / 12 / 1 |
+| Cards read as a prescription | 3 | 2 |
+
+| Game | v4 sentences | Wrong |
+| --- | --- | --- |
+| Owner | 61 | 6 |
+| Club 1 | 45 | 3 |
+| Club 2 | 53 | 5 |
+| Amateur | 40 | 3 |
+
+**Against §8's marks, on one rater:**
+- **Wrong sentences:** 8.5 in 100, within 10.
+- **References:** 16 of 29 rated yes, more than half.
+- **Prescription:** 2 cards, where the two-rater mark could not be applied:
+  - C14: "무엇이 먼저인지를 따져야 합니다" while in check;
+  - C21: a rook attacked "물러나지 않으면 손해" when the opponent is to move.
+
+**What remains wrong.**
+- **Misread reference games (10 of 17).** These describe the reference games, which the relations
+  do not cover:
+  - a move order ("13...Re8 … 13...Nb6", where 14.Rab1 came between);
+  - a piece's square when a move was played (the bishop still on f6 at 16...Qc5);
+  - a retreat that was an advance (Bd2 from e1);
+  - "c3 supports d5";
+  - a game's end that the ten plies do not show.
+- **Whose turn it is (3).** Advice framed for the side not to move: the rook "must leave" when the
+  opponent takes it next; a choice while in check.
+- **The query's board (4).** A queen said to hold the whole c-file; a king's "way out" that the
+  relations do not give.
+
+**Reading.**
+- The relations halved the wrong sentences.
+- The remaining errors are mostly in retelling the references' ten plies.
+- Two further packet changes, both cheap, would cover the next part:
+  - write each reference's plies with the moving piece's square (for example "16...Qc5 (queen
+    d8→c5)") and the board after them;
+  - say who is to move in the relations' header and in the guide's rules on threats.
+- They are left to the owner.
+
+## 17. Guide v5: the references' plies in detail, whose turn it is; the third review (2026-12-06)
+
+The owner asked for both changes §16 proposed.
+
+**The packet** (`packet.line_detailed`, `packet.relations`):
+- **The reference's plies.** Each is written on its own line with the piece that moved, its
+  squares, what it took, castling and promotion: "7...Bxc4 (Black bishop e6→c4, takes the
+  knight)". The board after the plies follows them.
+- **What comes after.** A line says whether the game went on after them, with nothing shown, or
+  ended there.
+- **Whose turn.** The relations open with who is to move: that side moves first, and an attacked
+  piece of the other side can be taken before it moves.
+
+**Guide v5** (`positional_ko_v5.md`) adds to v4:
+- a reference's moves, order and pieces exactly as listed;
+- "물러났다" or "받쳤다" only when the squares agree;
+- nothing after the shown plies;
+- no choice written for the side not to move, and none but escaping for a side in check.
+
+**The run.** The same four games, 29 cards, cost $0.062.
+- One label in the text.
+- 254–717 characters a card; one is over the 600 the guide asks for.
+
+**The third review.** Codex (GPT-6.2-Sol) rated the cards blind in a new session (`p3c-*`,
+`ratings-v5-codex.json`).
+
+| Codex | v3 | v4 | v5 |
+| --- | --- | --- | --- |
+| Sentences | 192 | 199 | 211 |
+| Wrong | 34 | 17 | 18 |
+| Per 100 | 17.7 | 8.5 | 8.5 |
+| Invented | 0 | 0 | 0 |
+| References yes / weak / no | 18 / 11 / 1 | 16 / 12 / 1 | 17 / 11 / 1 |
+| Cards read as a prescription | 3 | 2 | 2 |
+
+**What changed, and what did not.**
+- **The rate stayed at 8.5.** The kinds shifted.
+- **Gone:**
+  - the turn errors of v4 (a rook said to have a choice when the opponent takes it next; a choice
+    while in check);
+  - most mis-ordered moves.
+- **Still there:**
+  - **readings beyond the given squares.** "c3 supports d5" again; a pair of pawns called passed
+    while a pawn on a2 stops them;
+  - **file occupancy:** the d-file called unoccupied with a white rook on d1, as the relations do
+    not list a file's rooks;
+  - **counts:** "the same number of pawns" with two against three;
+  - **a pawn break** onto a square the opponent's pawn holds ("e4-e5" with a black pawn on e5);
+  - **a few judgements Codex weighs as wrong,** such as "15.Nf1로 물러나야 했다" where other moves were
+    possible.
+- **Prescription.** Both flagged cards state what Black will do first, castling and development.
+  They predict; they do not order.
+
+**Reading.**
+- The second packet change kept v4's level and removed one kind of error. It did not lower the
+  count further: with Haiku 5.5, about 8–9 sentences in 100 misread something.
+- The remaining errors are inferences the packet does not settle: a file's occupants, which
+  squares a pawn covers, whether a pawn is passed in a reference, counts.
+- Three ways on, for the owner:
+  1. Keep v5 as it stands; it is within the mark on one rater.
+  2. Add the last facts to the packet: each file's rooks and queens, the passed pawns of each
+     reference's board, and the pawn counts.
+  3. Write with Sonnet 5.5. That is about 20 times the cost, about $0.3 a game, and needs its own
+     review.
+
+## 18. Sonnet 5.5 as the writer (2026-12-06)
+
+The owner asked for the same four games written with Sonnet 5.5, guide v5 and the same packets.
+
+**The run.**
+- **Cards:** 29, with no label in the text, 372–572 characters each.
+- **Cost:** $0.582, $0.10–0.21 a game (Haiku 5.5: $0.062).
+- **Time:** 64–105 s a game.
+- **Kept as:** the Haiku cards as `p3-v5-haiku-*.json` and the Sonnet cards as
+  `p3-v5-sonnet-*.json`, beside the index.
+
+**The review.** Codex (GPT-6.2-Sol), blind, in a new session (`p3d-*`,
+`ratings-v5-sonnet-codex.json`).
+
+| Codex | Haiku v5 | Sonnet v5 |
+| --- | --- | --- |
+| Sentences | 211 | 189 |
+| Wrong | 18 | 19 |
+| Per 100 | 8.5 | 10.1 |
+| Invented | 0 | 0 |
+| References yes / weak / no | 17 / 11 / 1 | 19 / 11 / 0 |
+| Cards read as a prescription | 2 | 4 |
+
+**Reading.**
+- **Accuracy did not improve.** Sonnet's wrong sentences are the same kinds as Haiku's:
+  - a piece's reach (the g7 bishop "길게 열려" with two squares);
+  - "c3 supports d5", once more;
+  - a reference's position (a knight "not on g1" that is on g1);
+  - counts;
+  - "a pawn ending" with a knight on the board.
+- **The references read a little better:** 19 yes and none rated no.
+- **Predictions:** four cards were flagged for predicting a side's plan ("백은 … 균형을 되찾게
+  된다"), more than Haiku's two.
+- **At nine times the cost, Sonnet buys no accuracy here.** The limit is the inferences the packet
+  does not settle, not the model.
+- **Haiku 5.5 with guide v5 stays the default.** The owner's game's cards were set back to the
+  Haiku ones, which match the server's default model.
+

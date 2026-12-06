@@ -2453,3 +2453,243 @@ their source tags, a cursed verdict and the escaping. The launcher test's stand-
 `tests/viewer`, `tests/server`, `tests/tools/test_serve_start.py` and the package boundaries: 282
 passed, 1 skipped (after the review). The owner's game was checked in the browser (3…Qa5, 46.Kxe5, 64.Kf7). No score
 row: the harness and its prompts are unchanged.
+
+## 2026-12-06 — The reference-game experiment, RG-0 (branch `agent/refgames`)
+
+Step 2 of the positional-data plan. Ten quiet middlegame positions of the owner's game were matched
+against 93,903 Lichess broadcast games (September to November 2026) and 98,984 games of players
+rated 600–1200 (the head of the November dump). The record is
+[`rx-evidence/reference-games-2026-12-06.md`](rx-evidence/reference-games-2026-12-06.md).
+
+The nearest broadcast references' moves, played in the user's positions, were good 6 times in 29
+references, against 1 for random references of the same material (mean loss 21 cp against 233).
+But only the three opening-phase positions had a reference close enough. From ply 25 on, the
+unbalanced material of a 750-rated game left few or no candidates and no move that transferred.
+The amateur games covered such material, but their moves lost 190 cp on average.
+
+The scripts are `tools/refgames/experiment.py` (the scan, the matching and the engine transfer),
+`report.py` (the numbers and a blind packet) and `amateur.py` (rated games from a dump head,
+Python 3.14's `compression.zstd`). They are experiment code, not product code. The data stays
+outside the repository. No tests: experiment code, not run by the app. No score row: no harness
+change.
+
+## 2026-12-06 — RG-1: references from the whole broadcast archive, checked by the engine and rated blind (branch `agent/refgames`)
+
+RG-0 repeated with the owner's corrections:
+- one position a game, eight nearest games kept;
+- a reference stands only when one of its side's next four moves is sound in the user's position;
+- the whole Lichess broadcast archive (82 months, about 1.34M games, `tools/refgames/fetch.py`);
+- 21 positions of the owner's game and 20 held-out club positions (1800–2200), without limiting
+  them to open games.
+
+Club positions had a standing reference in 17 of 20. A blind review of 108 references
+(`score_blind.py`) found standing ones usable 57% (Codex) and 34% (Antigravity) of the time,
+against 12% and 0% for random references of the same material. The record, with the raters'
+reasons and the next filters, is in
+[`rx-evidence/reference-games-2026-12-06.md`](rx-evidence/reference-games-2026-12-06.md).
+
+No tests: experiment code, not run by the app. No score row: no harness change.
+
+## 2026-12-06 — PX-D: a design for positional commentary from reference games (branch `agent/positional`)
+
+After RG-1, the owner asked for a separate harness that comments the user's positions from opening
+names, reference games and endgame data. The design is [`agent-px-design.md`](agent-px-design.md),
+rev. 1. It follows the owner's direction of 2026-12-06:
+- the card describes the position and how similar master games went on, never the user's later
+  moves (they are left out of the packet);
+- a reference's fit is lenient: RG-1's engine gate is dropped, and only a blunder in the reference
+  game itself, or a shared theory line, removes a reference;
+- no positional card where the game is decided or below eight pieces.
+
+The order is P0 (a local index of the broadcast archive, measured on RG-1's queries), P1 (the
+selection, the packet and the writer), P2 (the route and the viewer's card) and P3 (a blind review).
+The owner answered Q1–Q6 the same day (rev. 2). The run goes in parallel with the AI
+commentary. The first draft writes with no checks or constraints after the answer: what rev. 1's
+string checks would have caught is only recorded, for the blind review. The other answers follow
+the recommendations. No code, so no tests. No score row: no harness change.
+
+## 2026-12-06 — PX P0: the reference index and its measurement (branch `agent/positional`)
+
+PX-D §9, step 1:
+- `tools/positional/index.py` builds a local SQLite index of the broadcast archive and queries
+  it: one position a game, RG-1's distance, lenient material, the shared-line filter.
+- `filters.py` is filter 1: the reference side's blunders in the shown plies.
+- `measure.py` measures the index on RG-1's 41 queries.
+
+The index:
+- holds 658,008 games (both players 1800+) and 25.6M positions;
+- is 3.45 GB, built in 10 minutes on 14 processes;
+- answers a query in at most 1.6 s at the 2000 floor.
+
+At that floor, every query position had five references after filter 1. Close references (within
+20) were found for 14 of 20 club positions and 5 of the owner's 11 positions with eight or more
+pieces. The numbers are in [`agent-px-design.md`](agent-px-design.md) §11.
+
+The design's §3.1 and §3.3 hold as written, with two changes:
+- positions are sampled every second move of each side;
+- records with an illegal move are left out.
+
+Tests: `tests/tools/test_positional_index.py` (8): the packing and sampling, the distance, the
+lenient materials, the query's one position a game, the floor, the shared-line filter, held-out
+games, lenient material finding a pawn-down position, filter 1 on a scripted engine, and the illegal
+record left out. No score row: no harness change.
+
+## 2026-12-06 — PX P1: the selection, the packet and the writer (branch `agent/positional`)
+
+PX-D §9, step 2:
+- `tools/positional/packet.py` chooses a game's positions (§2) and builds each one's packet: the
+  board, the move that led to it, the stored evaluation and best move, `pawns_v1`, the kings,
+  the material, the opening, and five references with their differences.
+- `writer.py` sends one request a position, four at a time, to Haiku 5.5. It stores the cards as
+  written in the game's `positional.json`, with the facts rev. 1's checks would have caught,
+  recorded only.
+- The guide is `positional_ko_v2.md`. v1 is kept as the first run's.
+
+The design changed in one point: one request a position, not a game. One request a game repeated
+itself up to its 16k-token limit (PX-D §4, §12).
+
+On the owner's game:
+- nine cards, at plies 7–89, each citing a reference with its players and moves;
+- $0.014, 51 s;
+- four runs in all, about $0.045.
+
+Faults left for P3: labels in two cards, years not given in two, cards longer than asked. The
+record is PX-D §12.
+
+Tests: `tests/tools/test_positional_writer.py` (6). No score row: no harness change.
+
+## 2026-12-06 — PX P2: the positional cards in the app (branch `agent/positional`)
+
+PX-D §9, step 3. The owner asked for P2 before the design's review.
+
+- **The server:**
+  - `GET` and `POST /api/games/<id>/positional`;
+  - the cards start with the AI commentary, on its model;
+  - `busy()` counts their run.
+- **The runner:**
+  - `tools/serve/positional.py` runs `tools.positional.writer`, one game at a time;
+  - it keeps the cards in the game's `positional.json`, and does not write current cards again
+    unless forced;
+  - it is off without the index.
+- **The viewer:**
+  - 「국면 해설」 after the card and its prior data;
+  - ◇ on the moves with a card, and 「다음 국면 해설 →」;
+  - a line while the cards are written.
+
+The reference board (§6) is not done. Checked in the browser on the owner's game. The record is
+PX-D §13.
+
+Tests: `tests/server/test_positional_route.py` (5), `tests/viewer/test_viewer_positional.py` (2).
+In WSL, the viewer, server, launcher and positional tests: 303 passed, 1 skipped. No score row: the
+harness is unchanged.
+
+## 2026-12-06 — PX guide v3: positions and ideas, not restated data (branch `agent/positional`)
+
+The owner asked, by the prompt alone, for less restating of the data (the engine's numbers, counts,
+castling rights). They asked for more on the position's meaning and on the reference games' ideas.
+`tools/positional/prompts/positional_ko_v3.md` is the writer's guide. It:
+- asks what is at stake and what the reference was after;
+- lists the sentences to avoid;
+- forbids labels in the text and English chess words;
+- bounds a card at 600 characters.
+
+On the owner's game, after three runs ($0.050), there are nine cards:
+- 350–525 characters each;
+- no labels in the text;
+- the engine's verdict only where Black clearly stands better.
+
+Record: PX-D §14. Tests: the positional writer and route tests pass unchanged. No score row: the
+harness is unchanged.
+
+## 2026-12-06 — PX P3: the blind review of the positional cards (branch `agent/positional`)
+
+PX-D §9, step 4. The cards: 29 cards, 192 sentences, from four games.
+- The owner's game, two August 2026 club games and a 1000-rated Lichess game.
+- All written by guide v3 on Haiku 5.5. The three new games cost $0.037.
+
+Codex (GPT-6.2-Sol) and Antigravity rated every card blind.
+
+| Criterion | Result |
+| --- | --- |
+| Wrong sentences, per 100 | 17.7 and 14.1 (both raters: 12.0), above the pass mark of 10 |
+| Invented games, moves or players | none |
+| Cited references rated yes by at least one rater | 20 of 30, above the half the mark asks |
+| Cards read as a prescription by both | one: "~해야 합니다" (the mark asks for none) |
+
+The errors are misread boards: which piece attacks or defends what, and moves that cannot be
+played. Proposed next, for the owner:
+- attack and defence facts from the fact engine in the packet;
+- the engine's best move left out, or not commented on.
+
+Record: PX-D §15.
+
+Changes for the review:
+- `tools/positional/review.py`: the packet and the scoring;
+- the writer leaves out a game's own record;
+- filter 1 starts the engine afresh at each position (`ucinewgame`), so its verdict no longer
+  depends on earlier searches.
+
+Tests: the own-record exclusion (`tests/tools/test_positional_writer.py`). No score row: the
+harness is unchanged.
+
+## 2026-12-06 — PX guide v4: the board's relations in the packet, plans over moves (branch `agent/positional`)
+
+The owner's follow-up to P3.
+- **The packet:**
+  - it lists the board's relations, computed by code: attacks and defences, undefended and
+    pinned pieces, each piece's reach, the kings' squares and a check;
+  - it no longer gives the engine's best move.
+- **Guide v4:**
+  - it asks for strategy and activity;
+  - in this position, plans and squares, not moves to play;
+  - moves only as the reference games played them;
+  - relations only as listed.
+
+The same four games: 29 cards, $0.053. Codex rated them blind again. The Antigravity rater was
+stopped at the owner's word.
+
+| Codex | v3 | v4 |
+| --- | --- | --- |
+| Wrong sentences, per 100 | 17.7 | 8.5 (within the mark of 10) |
+| Invented | 0 | 0 |
+| References rated yes | 18 of 30 | 16 of 29 |
+| Cards read as a prescription | 3 | 2 |
+
+Most remaining errors retell the reference games' moves wrongly. Record: PX-D §16.
+
+Tests: `tests/tools/test_positional_writer.py` covers:
+- the relations on two boards;
+- the packet without later moves or the best move;
+- the recorded facts.
+
+21 positional tests pass. No score row: the harness is unchanged.
+
+## 2026-12-06 — PX guide v5: the references' plies in detail, whose turn it is (branch `agent/positional`)
+
+§16's two proposals, at the owner's word:
+- each reference ply written with its piece, squares and capture, and the board after the plies;
+- the relations open with who is to move;
+- guide v5 rules on retelling references and on turns.
+
+The four games again: 29 cards, $0.062. Codex rated them blind: 8.5 wrong sentences in 100, the
+same as v4, none invented. References: 17 yes, 11 weak, 1 no. Two cards read as predictions of
+Black's plan.
+
+The turn errors and most mis-ordered moves are gone. Readings the packet does not settle remain,
+such as a file's occupants, a pawn's cover and counts. Record: PX-D §17.
+
+Tests: the detailed plies (en passant, castling, promotion, capture) and the turn line, in
+`tests/tools/test_positional_writer.py`. 23 positional tests pass. No score row: the harness is
+unchanged.
+
+## 2026-12-06 — PX: Sonnet 5.5 as the writer, reviewed (branch `agent/positional`)
+
+At the owner's request, Sonnet 5.5 wrote the four review games' 29 cards with guide v5, for
+$0.582. Codex rated them blind.
+- Wrong sentences: 10.1 in 100, against Haiku's 8.5. None invented.
+- References: 19 yes, 11 weak, none no.
+- Prescription: four cards read as predicting a plan.
+
+No gain in accuracy at nine times the cost, so Haiku 5.5 stays the default. Record: PX-D §18.
+No code change. No score row.
+

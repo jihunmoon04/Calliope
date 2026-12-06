@@ -34,6 +34,7 @@ from .commentary import (
     resolve_stockfish_path,
     summary_writer,
 )
+from .positional import PositionalJobs
 
 REPO = Path(__file__).resolve().parents[2]
 VIEWER = REPO / "viewer"
@@ -329,6 +330,14 @@ def main(argv: list[str] | None = None) -> int:
         help='"lichess" (the Lichess tablebase API, answers kept under DATA/tablebase), a folder of '
         'Syzygy files, or "off" (env CALLIOPE_TABLEBASE)',
     )
+    parser.add_argument(  # PX-D §5: the positional cards beside the AI commentary
+        "--positional-index",
+        type=Path,
+        default=None,
+        help="the reference games' index (default DATA/positional/index.sqlite; built by "
+        "`python -m tools.positional.index build`); without it, no positional cards",
+    )
+    parser.add_argument("--no-positional", action="store_true", help="no positional cards")
     # the ply cache (CC-D §2.3, §3.2)
     parser.add_argument(
         "--verify-writes",
@@ -483,6 +492,17 @@ def main(argv: list[str] | None = None) -> int:
         close_engines(jobs, slot)
         return 2
     server.about = {"version": code_version(), "pid": os.getpid()}  # UI-6: the launcher's check
+    positional_jobs = PositionalJobs(  # PX-D §5: in parallel with the commentary, on its model
+        args.data.expanduser(), path, commentary_config.model, index=args.positional_index,
+        enabled=commentary_config.enabled and not args.no_positional,
+        reason=commentary_config.reason if not commentary_config.enabled else "국면 해설이 꺼져 있습니다 (--no-positional).",
+    )  # fmt: skip
+    server.positional_jobs = positional_jobs
+    if positional_jobs.enabled:
+        positional_jobs.start_worker()
+        print(f"positional cards: enabled (index: {positional_jobs.index})", file=sys.stderr)
+    else:
+        print(f"positional cards: disabled ({positional_jobs.reason})", file=sys.stderr)
     try:  # CX-1
         server.tablebase = make_tablebase(args.tablebase, args.data.expanduser())
     except (OSError, ValueError) as error:
@@ -520,6 +540,7 @@ def main(argv: list[str] | None = None) -> int:
             open_timer.cancel()
         server.server_close()
         commentary_jobs.stop(timeout=5)
+        positional_jobs.stop(timeout=5)
         close_engines(jobs, slot)
         logging.getLogger(__name__).info("ply cache: %s, kept %s", jobs.cache.counts,
                                          jobs.cache.kept())  # fmt: skip

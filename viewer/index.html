@@ -224,6 +224,13 @@ details.engine-en { margin-top: 10px; font-size: 13px; }
 .data-line + .data-line { margin-top: 6px; }
 .data-line .tag { margin-right: 8px; cursor: help; }
 .data-line.tb-drop .t { font-weight: 600; }
+/* PX-D §6: the positional card, after the move's card and its prior data */
+.px-one { margin-top: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--raised); font-size: 14.5px; line-height: 1.75; }
+.px-one .px-text { margin: 6px 0 0; }
+.px-one .px-refs { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.px-one .px-refs a { color: var(--accent-text); }
+.px-one .px-meta { color: var(--faint); }
+.px-one .px-src { margin-top: 6px; font-size: 12px; color: var(--faint); }
 details.engine-en > summary, details > summary { cursor: pointer; color: var(--muted); }
 details > summary:hover { color: var(--text); }
 details.engine-detail #text { font-size: 14.5px; margin-top: 6px; }
@@ -345,6 +352,7 @@ details.claims li { margin: 2px 0; }
 #moves .mv.unanalysed { color: var(--muted); }
 #moves .mv.pending { color: var(--muted); font-style: italic; }
 #moves .mv.has-ai::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+#moves .mv.has-px::before { content: ""; width: 5px; height: 5px; transform: rotate(45deg); border: 1px solid var(--accent-text); }
 #moves .mv.has-memo::after { content: ""; width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--faint); }
 /* the key moments and the reading aids (UX-2) */
 #keys { padding: 14px 16px; }
@@ -1205,6 +1213,35 @@ function contextHtml(ctx, ply) {
     `<span class="t">${esc(l.text)}</span></div>`).join("")}</div>`;
 }
 
+// -- positional cards (PX-D §6) -------------------------------------------------------------------
+const PX_POLL_MS = 4000;
+const PX_SOURCE = "대국 출처: Lichess 대회 중계 (CC BY-SA 4.0)";
+
+/** The plies that have a positional card, in order. */
+function positionalPlies(px) {
+  const cards = px && Array.isArray(px.cards) ? px.cards : [];
+  return cards.filter((c) => c && Number.isInteger(c.ply) && typeof c.text === "string" && c.text.trim())
+    .map((c) => c.ply).sort((a, b) => a - b);
+}
+
+/** A move's positional card: its text, the reference games it cites (linked), the source; or "". */
+function positionalHtml(px, ply) {
+  const cards = px && Array.isArray(px.cards) ? px.cards : [];
+  const card = cards.find((c) => c && c.ply === ply && typeof c.text === "string" && c.text.trim());
+  if (!card) return "";
+  const cites = Array.isArray(card.cites) ? card.cites : [];
+  const refs = (Array.isArray(card.references) ? card.references : []).filter((r) => r && cites.includes(r.label));
+  const one = (r) => {
+    const meta = [r.event, r.year].filter(Boolean).join(", ");
+    const label = `${esc(r.white || "?")} – ${esc(r.black || "?")}` + (meta ? ` <span class="px-meta">(${esc(meta)})</span>` : "");
+    return /^https:\/\//.test(r.link || "") ? `<a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${label}</a>` : label;
+  };
+  return `<div class="px-one"><span class="tag data" title="참고 대국 색인과 엔진, 폰 구조로 쓴 해설">국면 해설</span>` +
+    `<p class="px-text">${esc(card.text)}</p>` +
+    (refs.length ? `<div class="px-refs">참고 대국: ${refs.map(one).join(" · ")}</div>` : "") +
+    `<div class="px-src">${PX_SOURCE}</div></div>`;
+}
+
 // -- one lead a move (KO-2) -----------------------------------------------------------------------
 // Every analysed move opens with one line: the AI's commentary where it has one, else the code's:
 // the followed-line note, what the engine confirmed (its claims and label), what happened on the
@@ -1527,6 +1564,7 @@ function serverClient(fetchFn) {
     commentary: (id) => get(`api/games/${encodeURIComponent(id)}/commentary`),
     commentaryJob: (id) => get(`api/games/${encodeURIComponent(id)}/commentary/job`),
     context: (id) => get(`api/games/${encodeURIComponent(id)}/context`),  // CX-1
+    positional: (id) => get(`api/games/${encodeURIComponent(id)}/positional`),  // PX-D §5
     startCommentary: (id, model) => postJson(`api/games/${encodeURIComponent(id)}/commentary`, model ? { model } : {}),
     cancelCommentary: (id, runId) => postJson(
       `api/games/${encodeURIComponent(id)}/commentary/cancel`,
@@ -2169,7 +2207,7 @@ const CalliopeViewer = { parsePlacement, applyUci, gamePositions, refFrames, seg
                          sanKo, keyMoments, openingPly, chipLabel, koError, plyKo, errorCounts, importQuery, chesscomGames, importClient,
                          viewDocument, pollInterval, stateText, jobText,
                          PHRASES_KO, josa, segmentKo, plySegmentsKo, codeLead, eventKo, quietKo, stretchKo, enPattern,
-                         evalRow, codeCardHtml, openingKo, contextLines, contextHtml,
+                         evalRow, codeCardHtml, openingKo, contextLines, contextHtml, positionalPlies, positionalHtml,
                          APP_PROTOCOL, VIEWER_VERSION, SIZE_DEBOUNCE_MS };
 if (typeof globalThis !== "undefined") globalThis.CalliopeViewer = CalliopeViewer;
 
@@ -2217,6 +2255,7 @@ if (typeof document !== "undefined") {
     state.ply = Number.isInteger(ply) ? keptPly(doc, ply) : openingPly(doc);
     state.preview = null;
     state.context = null;  // CX-1: the game's prior data, fetched from the server
+    state.positional = null;  // PX-D: the positional cards, fetched from the server
     state.ai = { server: null, index: commentaryIndex({ doc }, doc.game), error: "", pending: false, shown: [],
                  job: null, jobError: "", starting: false, loadedAccepted: 0, loadedRunId: null };
     $("filename").textContent = name || "";
@@ -2571,6 +2610,8 @@ if (typeof document !== "undefined") {
     const withAi = index && index.plies ? [...index.plies.entries()].filter(([, slot]) => slot && slot.main).map(([ply]) => ply).sort((a, b) => a - b) : [];
     const nextAi = withAi.find((x) => x > state.ply);
     if (nextAi !== undefined && state.ply > 0) shown += `<button id="ai-jump" class="link" data-ply="${nextAi}" title="다음 AI 해설로">다음 AI 해설 →</button>`;
+    const nextPx = positionalPlies(state.positional).find((x) => x > state.ply);  // PX-D §6
+    if (nextPx !== undefined) shown += `<button id="px-jump" class="link" data-ply="${nextPx}" title="다음 국면 해설로">다음 국면 해설 →</button>`;
     if (hereMain) shown = `<button id="ai-evidence" aria-pressed="${ai.evidence ? "true" : "false"}">${ai.evidence ? "근거 숨기기" : "근거 보기"}</button>` + shown;
     const more = menu.length
       ? `<details class="ai-more"><summary title="해설 관리" aria-label="해설 관리">⋯</summary><div class="menu">${menu.join("")}` +
@@ -2580,6 +2621,7 @@ if (typeof document !== "undefined") {
     bindPicker(actionsEl);
     el.classList.toggle("evidence", !!ai.evidence);
     if ($("ai-jump")) $("ai-jump").onclick = () => go(Number($("ai-jump").dataset.ply));
+    if ($("px-jump")) $("px-jump").onclick = () => go(Number($("px-jump").dataset.ply));
     if ($("ai-evidence")) $("ai-evidence").onclick = () => { ai.evidence = !ai.evidence; renderAiControls(); };
     let jobLine = ai.server && !app ? commentaryJobText(ai.job) : "";
     if (jobLine && ai.job && ai.job.model && (ai.job.state === "queued" || ai.job.state === "running")) {
@@ -2591,7 +2633,10 @@ if (typeof document !== "undefined") {
     const jobHtml = jobLine
       ? `<div id="ai-job" class="${ai.job.state === "failed" ? "error" : ""}">${esc(jobLine)}</div>`
       : disabledHint;
-    jobEl.innerHTML = jobHtml + (ai.jobError ? `<div class="error">${esc(ai.jobError)}</div>` : "");
+    const px = state.positional;  // PX-D: its run beside the commentary's
+    const pxLine = px && (px.state === "queued" || px.state === "running") ? `<div class="hint">국면 해설 작성 중…</div>`
+      : px && px.state === "failed" ? `<div class="hint">국면 해설을 만들지 못했습니다.</div>` : "";
+    jobEl.innerHTML = jobHtml + pxLine + (ai.jobError ? `<div class="error">${esc(ai.jobError)}</div>` : "");
     if ($("ai-generate")) {
       $("ai-generate").onclick = () => {
         if (!ai.server) return;
@@ -2645,6 +2690,7 @@ if (typeof document !== "undefined") {
       }
     }
     body += contextHtml(state.context, state.ply);  // CX-1: right under the card, before other commentaries
+    body += positionalHtml(state.positional, state.ply);  // PX-D §6: then the positional card
     if (here && here.others.length) {
       body += `<details class="ai-others"><summary>다른 해설 ${here.others.length}개</summary>` +
         here.others.map((o) => one(o.c, o)).join("") + "</details>";
@@ -2742,6 +2788,22 @@ if (typeof document !== "undefined") {
       if (state.doc !== doc || !r.ok || !r.body || r.body.format !== "calliope_context_v1") return;
       state.context = r.body;
       renderAiBody();
+    } catch (_) { /* the moves read as before */ }
+  }
+
+  /** PX-D §5: the game's positional cards; while their run is queued or running, read again. */
+  async function loadPositional(id, doc) {
+    if (!client.positional) return;
+    try {
+      const r = await client.positional(id);
+      if (state.doc !== doc || !r.ok || !r.body || !Array.isArray(r.body.cards)) return;
+      state.positional = r.body;
+      renderAiControls();
+      renderAiBody();
+      markAiMoves();
+      if (r.body.state === "queued" || r.body.state === "running") {
+        setTimeout(() => { if (state.doc === doc) loadPositional(id, doc); }, PX_POLL_MS);
+      }
     } catch (_) { /* the moves read as before */ }
   }
 
@@ -2879,6 +2941,7 @@ if (typeof document !== "undefined") {
       aiJobSeq += 1;
       ai.job = r.body;
       ai.jobError = "";
+      loadPositional(id, state.doc);  // PX-D Q3: started with it
       ai.loadedRunId = (ai.job && ai.job.run_id) || null;
       ai.loadedAccepted = 0;
       renderAiControls();
@@ -2981,12 +3044,14 @@ if (typeof document !== "undefined") {
       (state.ai && state.ai.job && Array.isArray(state.ai.job.tier0_notes) ? state.ai.job.tier0_notes : [])
         .map((n) => n && n.ply)
     );
+    const pxPlies = new Set(positionalPlies(state.positional));
     document.querySelectorAll("#moves .mv").forEach((el) => {
       const ply = Number(el.dataset.ply);
       const slot = index && index.plies ? index.plies.get(ply) : null;
       const ai = !!(slot && slot.main);
       el.classList.toggle("has-ai", ai);
       el.classList.toggle("has-memo", !ai && tier0Plies.has(ply));
+      el.classList.toggle("has-px", pxPlies.has(ply));  // PX-D §6
     });
   }
 
@@ -3468,6 +3533,7 @@ if (typeof document !== "undefined") {
       loadCommentary(id);
       loadCommentaryJob(id);
       loadContext(id, state.doc);
+      loadPositional(id, state.doc);
     } catch (err) {
       if (mine === polling && String(err.message) !== "stopped") {
         $("app").innerHTML = `<section id="job" class="panel"><div class="error">${esc(err.message || err)}</div>` +
