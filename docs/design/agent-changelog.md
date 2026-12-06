@@ -2600,3 +2600,35 @@ On the owner's game, after three runs ($0.050), there are nine cards:
 
 Record: PX-D §14. Tests: the positional writer and route tests pass unchanged. No score row: the
 harness is unchanged.
+
+## 2026-12-06 — PX P3: the blind review of the positional cards (branch `agent/positional`)
+
+PX-D §9, step 4. The cards: 29 cards, 192 sentences, from four games.
+- The owner's game, two August 2026 club games and a 1000-rated Lichess game.
+- All written by guide v3 on Haiku 5.5. The three new games cost $0.037.
+
+Codex (GPT-6.2-Sol) and Antigravity rated every card blind.
+
+| Criterion | Result |
+| --- | --- |
+| Wrong sentences, per 100 | 17.7 and 14.1 (both raters: 12.0), above the pass mark of 10 |
+| Invented games, moves or players | none |
+| Cited references rated yes by at least one rater | 20 of 30, above the half the mark asks |
+| Cards read as a prescription by both | one: "~해야 합니다" (the mark asks for none) |
+
+The errors are misread boards: which piece attacks or defends what, and moves that cannot be
+played. Proposed next, for the owner:
+- attack and defence facts from the fact engine in the packet;
+- the engine's best move left out, or not commented on.
+
+Record: PX-D §15.
+
+Changes for the review:
+- `tools/positional/review.py`: the packet and the scoring;
+- the writer leaves out a game's own record;
+- filter 1 starts the engine afresh at each position (`ucinewgame`), so its verdict no longer
+  depends on earlier searches.
+
+Tests: the own-record exclusion (`tests/tools/test_positional_writer.py`). No score row: the
+harness is unchanged.
+

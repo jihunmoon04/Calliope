@@ -491,3 +491,93 @@ characters long.
   Bf5, Bb2, Qg4).
 
 The guide's identity changed, so the cards are written again the next time the commentary runs.
+
+## 15. P3: the blind review (2026-12-06)
+
+**The cards.** All were written by guide v3 on Haiku 5.5: 29 cards and 192 sentences from four
+games.
+
+| Game | Cards |
+| --- | --- |
+| The owner's (733–754, chess.com) | 9 |
+| Club 1: Chmiel–Krych (2169–1830, August 2026 broadcast, 98 plies) | 7 |
+| Club 2: Puerto Fernandez–Krauchi Romero (1972–2176, 111 plies) | 8 |
+| A Lichess 10-minute game: SrrHaaland–Akaiii04 (1063–1090, 100 plies) | 5 |
+
+- The club games are in the index. The writer now leaves out a game's own record, matched by its
+  players and date.
+- The three new games cost $0.037. The analysis took 2 min 44 s on a server on another port.
+
+**The review.**
+- `tools/positional/review.py packet` shuffled the cards across the games and numbered their
+  sentences. It showed each card with the packet its writer read, its references found again in
+  the index as the card kept them.
+- Codex (GPT-6.2-Sol) and Antigravity each rated every card alone:
+  - each wrong sentence, as `board` or `invented`;
+  - each cited reference as yes, weak or no;
+  - whether the card reads as a prescription.
+- The key, the packet and the ratings are kept beside the index (`p3-*`, `ratings-*.json`).
+  `review.py score` counted them.
+
+| | Codex | Antigravity | Both | Either |
+| --- | --- | --- | --- | --- |
+| Wrong sentences (of 192) | 34 | 27 | 23 | 38 |
+| Per 100 | 17.7 | 14.1 | 12.0 | 19.8 |
+| Of them invented | 0 | 0 | | |
+| Cited references (30): yes / weak / no | 18 / 11 / 1 | 12 / 11 / 7 | 10 yes | 20 yes |
+| Cards read as a prescription | 3 | 3 | 1 (C05) | 5 |
+
+| Game | Sentences | Wrong, Codex | Wrong, Antigravity | Wrong, both |
+| --- | --- | --- | --- | --- |
+| Owner | 56 | 5 | 5 | 4 |
+| Club 1 | 43 | 8 | 6 | 5 |
+| Club 2 | 59 | 16 | 11 | 9 |
+| Amateur | 34 | 5 | 5 | 5 |
+
+**Against the pass mark (§8):**
+
+| Criterion | Result |
+| --- | --- |
+| At most 10 wrong sentences in 100 | fails: 17.7 and 14.1 |
+| Half the cited references rated yes by at least one rater | passes: 20 of 30 |
+| No card read as a prescription by both raters | fails: one card, C05: "백은 킹을 서둘러 끌어와야 합니다" |
+
+**What was wrong.**
+- **No invented games, moves or players.** Every error was a misreading of a board.
+- **Which piece attacks or defends what (the commonest):**
+  - "c3가 d4와 e4를 받친다": it holds d4 only;
+  - "e2 나이트를 지킬 기물이 없다": the queen on g4 holds it;
+  - "b5 폰은 받쳐지지 않는다": the bishop on c4 holds it.
+- **Moves that cannot be played or make no sense:**
+  - Kd2 onto a square the c3 pawn attacks;
+  - "...d5" for a side without a d-pawn;
+  - "Nc6" for a knight already on c6.
+- **A reference's board or moves misdescribed,** such as a g-file called open with pawns on g2
+  and g5.
+- **Terms used loosely** (5–6 of Codex's 34): a half-open file called open, a passed pawn called
+  one that "could become" passed.
+- **The packet gives a board and a FEN, but no relations.** The model computes attacks and
+  defences itself and often gets them wrong. Guide v3, which asks for what is at stake, invites
+  more of this.
+- **The prescription flags:**
+  - one "해야 합니다";
+  - cards that comment on the engine's best move in the position (Rbc8, Kh2), which reads as
+    advice on the player's next move.
+
+**Reading.**
+- **The references are the strong part.** Two thirds of the cited references were judged a fair
+  illustration by at least one rater, and none was invented.
+- **The description of the position is the weak part.** Two changes would address it:
+  1. **Facts in the packet.** The fact engine already computes each square's attackers
+     (`squares_v1`, `king_zone_v1`). The packet would list:
+     - the pieces that are attacked and how often they are defended;
+     - the hanging pieces;
+     - the king's legal squares.
+
+     The guide would say that relations not listed are not stated. This is a packet change; the
+     owner's rev. 2 rule (no checks after the answer) still holds.
+  2. **No next-move advice.**
+     - Leave the engine's best move out of the packet, or forbid commenting on it.
+     - Add "해야" to the sentences to avoid.
+- Either is a new guide or packet revision, and its own run and review. The owner decides.
+
