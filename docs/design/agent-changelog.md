@@ -2453,3 +2453,22 @@ their source tags, a cursed verdict and the escaping. The launcher test's stand-
 `tests/viewer`, `tests/server`, `tests/tools/test_serve_start.py` and the package boundaries: 282
 passed, 1 skipped (after the review). The owner's game was checked in the browser (3…Qa5, 46.Kxe5, 64.Kf7). No score
 row: the harness and its prompts are unchanged.
+
+## 2026-12-06 — The reference-game experiment, RG-0 (branch `agent/refgames`)
+
+Step 2 of the positional-data plan. Ten quiet middlegame positions of the owner's game were matched
+against 93,903 Lichess broadcast games (September to November 2026) and 98,984 games of players
+rated 600–1200 (the head of the November dump). The record is
+[`rx-evidence/reference-games-2026-12-06.md`](rx-evidence/reference-games-2026-12-06.md).
+
+The nearest broadcast references' moves, played in the user's positions, were good 6 times in 29
+references, against 1 for random references of the same material (mean loss 21 cp against 233).
+But only the three opening-phase positions had a reference close enough. From ply 25 on, the
+unbalanced material of a 750-rated game left few or no candidates and no move that transferred.
+The amateur games covered such material, but their moves lost 190 cp on average.
+
+The scripts are `tools/refgames/experiment.py` (the scan, the matching and the engine transfer),
+`report.py` (the numbers and a blind packet) and `amateur.py` (rated games from a dump head,
+Python 3.14's `compression.zstd`). They are experiment code, not product code. The data stays
+outside the repository. No tests: experiment code, not run by the app. No score row: no harness
+change.
