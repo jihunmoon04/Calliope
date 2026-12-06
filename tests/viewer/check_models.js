@@ -32,7 +32,7 @@ async function main() {
   const older = V.commentaryHtml({ propositions: [], agent: { name: "c" }, sentences: [sen("A", "sourced"), sen("B", "interpretation")] }, 0);
   const order = (html) => [...html.matchAll(/<span class="t">([^<]*)<\/span>/g)].map((m) => m[1]);
   console.log(JSON.stringify({ sent, labels, tag: card.includes('<span class="tag model" title="claude-sonnet-5-5">Sonnet 5.5</span>'),
-    marked: { order: order(marked), folded: marked.includes("근거 사실 2개"), numbered: marked.includes('style="counter-set: sent 1"'),
+    marked: { order: order(marked), folded: marked.includes("근거 사실 2개"), numbered: marked.includes('<li class="sent sourced inference" style="counter-set: sent 2">'),
               inference: marked.includes('<li class="sent sourced inference"') },
     allFacts: { order: order(allFacts), folded: allFacts.includes("근거 사실") },
     older: { order: order(older), plain: older.includes('<li class="sent sourced"><span class="t">A</span>') && !older.includes("counter-set") } }));

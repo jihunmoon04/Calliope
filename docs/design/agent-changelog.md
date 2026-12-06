@@ -2270,3 +2270,61 @@ from the listing or per game, the listener from `netstat`), `tests/server/test_w
 names the server and turns busy with a queued game). In WSL, `tests/server`: 199 passed, 1 skipped;
 `tests/viewer`, `tests/tools/test_serve_start.py`, the package boundaries passed.
 
+## 2026-12-06 — One lead a move; the code commentary in Korean (branch `agent/one-card`)
+
+**Why.** In the owner's latest game (175 plies) the AI commented 45 moves, and the other 130 showed
+only the grade badge, the evaluation line and an English engine explanation. The owner asked
+Codex (GPT-6.2-Astra) and Antigravity (Gemini 4 Hydrogen) for the most natural way to join the AI
+commentary and the code commentary so that fewer moves are empty. Both proposed one card per move
+with one lead line and code-written Korean sentences for the quiet moves, with no new model calls.
+A count of the 130 moves found code material for 62: 1 followed-line note, 49 with engine claims
+and 12 captures, castlings or promotions. The other 68 had only an evaluation, 43 of them in runs
+of three or more. The owner approved that direction (2026-12-06) and asked for the code commentary
+in Korean too.
+
+**What (KO-1, the code commentary in Korean).**
+- The viewer reads each segment of `calliope_result_v1` back through `phrases_en_v1`.
+  `PHRASES_KO` pairs every key of `src/calliope/reasoning/render/phrases/en.toml` (one English
+  variant each) with a Korean form. The English is matched against the variant, the slot values are
+  checked (a numbered move, a line without a clause, "the knight on f3", "3 points", a known reason
+  or claim name) and put into the Korean form. A particle written `{slot:을}` follows the value's
+  last sound. The entry with the most fixed words is tried first, because a slot can swallow
+  another variant's words. A segment that does not read back keeps its English.
+- The phrasebook, the reasoning build and the stored documents are unchanged. A Korean phrasebook
+  in the build would change `build_digest`, the analysis cache key, and every stored analysis would
+  have to run again.
+- The engine explanation is folded at the end of the card as 「엔진 설명」, in Korean with its
+  board references, and the English sits under 「영어 원문」.
+
+**What (KO-2, one lead a move).**
+- A move the AI commented opens with the AI card, as before. Any other analysed move opens with one
+  code line under the evaluation, tagged 「자동 설명」, 「구간 요약」 or 「진행 참고」 (`codeLead`). It
+  takes the first of these that applies:
+  1. The followed-line note.
+  2. The engine's claims and label in Korean. A claim that only says "it gives check" yields to
+     the board's account, which names what was taken.
+  3. What happened on the board: a capture (the piece read from the position), castling, a
+     promotion, a check or mate (`eventKo`). The move in words is then not repeated above it.
+  4. A quiet move. Alone, it gets "the engine's move" with its standing, "close to the engine's X"
+     (a loss of at most 20 of 1,000 expected points) or "the engine preferred X". In a run of three
+     or more quiet moves, each move shows one line for the stretch: its moves, how the evaluation
+     moved, and how many moves were the engine's. A move whose loss shows adds the engine's move.
+- The AI panel no longer says 「이 수에는 AI 해설이 없습니다」 on an analysed move; only the link to
+  the next AI commentary stays. The followed-line note moved from the AI panel to the lead.
+- In the owner's game every one of the 130 moves now has a lead: 36 claims, 26 board events, 24
+  quiet moves alone, 43 in stretches and 1 note. All 378 segments of the game read back in Korean.
+- Fixes found on the way:
+  - A global `.seg` rule from UI-1 drew a box around every English segment.
+  - Rev. 24's sentence numbers started at 0, because `counter-set` applies after the increment.
+
+**Tests.** `tests/viewer/test_viewer_ko.py` (with `check_ko.js`) checks four things:
+- The table pairs every key of `en.toml` with its own variant and adds no slot.
+- Every phrase, filled with sample values, reads back without English, and so does every segment of
+  the corpus documents.
+- Particles follow the last sound.
+- Each kind of lead comes out on a synthetic game: the AI's moves, isolated quiet moves, a stretch
+  of three, castling, a claim, a note, a bare check claim, a capture and a promotion with check.
+
+`tests/viewer/test_viewer_models.py` now checks the first shown number. In WSL, `tests/viewer` and
+`tests/server/test_web.py`: 78 passed, 1 skipped. The owner's game was checked in the desktop and
+phone layouts. No score row: a viewer-only change, and the harness and its prompts are unchanged.

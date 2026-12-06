@@ -41,6 +41,18 @@ commentary. Each move's title carries the move in Korean words ("흑 나이트�
 same words are the move list's tooltips. A legend of the symbols and a 「기보 읽는 법」 box sit under
 the grade table (UX-2).
 
+Each analysed move opens with one line (KO-2). A move the AI commented opens with its AI card.
+Any other move opens with a code line, the first that applies:
+1. The followed-line note (「진행 참고」).
+2. The engine's claims in Korean (「자동 설명」).
+3. What happened on the board: a capture, castling, a promotion or a check (「자동 설명」).
+4. For a quiet move, its evaluation against the engine's move (「자동 설명」). In a run of three or
+   more quiet moves, one line tells the whole stretch (「구간 요약」).
+
+The engine's explanation is folded at the end of the card in Korean (「엔진 설명」), with the English
+under it (「영어 원문」). The Korean is read back from `phrases_en_v1` in the page (KO-1,
+`PHRASES_KO`), so the documents and the analysis cache stay as they are.
+
 ## With the analysis server (AS-D, AS2)
 
 ```sh
@@ -111,3 +123,7 @@ checks the following:
 - the moves it plays (castling, en passant, promotion) against python-chess;
 - every analysed ply's position against the document's FENs;
 - the frames of the fork and better-move segments.
+
+`tests/viewer/test_viewer_ko.py` checks that the Korean table pairs every key of
+`phrases/en.toml` and that every phrase and corpus segment reads back in Korean. It also checks the
+particles and each kind of lead on a synthetic game.
