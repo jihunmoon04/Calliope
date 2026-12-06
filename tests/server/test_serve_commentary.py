@@ -759,6 +759,9 @@ def test_serve_config_and_cli_harness_revision(monkeypatch, tmp_path: Path) -> N
         def server_close(self):
             pass
 
+        def analysis_done(self, jid):  # CX-1: wired whether or not the commentary is
+            pass
+
     monkeypatch.setenv("CALLIOPE_STOCKFISH_PATH", sys.executable)
     monkeypatch.setattr(serve_main.EngineSlot, "__init__", lambda self, *a, **kw: None)
     monkeypatch.setattr(serve_main, "Jobs", DummyJobs)

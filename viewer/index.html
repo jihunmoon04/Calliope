@@ -219,6 +219,11 @@ details.engine-en { margin-top: 10px; font-size: 13px; }
 .tag.code { border-color: var(--border-strong); color: var(--text); }
 .evalline .ev.best { color: var(--best); font-weight: 650; }
 #ai .ai-actions button.link { border: 0; background: none; padding: 0 6px; color: var(--accent-text); }
+/* CX-1: prior data under the card, its source named by the tag */
+.data-one { margin-top: 10px; padding: 10px 14px; border-radius: 12px; border: 1px dashed var(--border-strong); font-size: 14px; line-height: 1.7; }
+.data-line + .data-line { margin-top: 6px; }
+.data-line .tag { margin-right: 8px; cursor: help; }
+.data-line.tb-drop .t { font-weight: 600; }
 details.engine-en > summary, details > summary { cursor: pointer; color: var(--muted); }
 details > summary:hover { color: var(--text); }
 details.engine-detail #text { font-size: 14.5px; margin-top: 6px; }
@@ -959,7 +964,8 @@ const PHRASES_KO = {
 };
 const PIECE_SLOTS = ["piece", "victim", "checker", "actor", "defender", "defended"];
 const MOVE_SLOTS = ["move", "best", "second", "reply", "capture"];
-const PARTICLES = { "은": ["은", "는"], "이": ["이", "가"], "을": ["을", "를"], "과": ["과", "와"], "으로": ["으로", "로"] };
+const PARTICLES = { "은": ["은", "는"], "이": ["이", "가"], "을": ["을", "를"], "과": ["과", "와"], "으로": ["으로", "로"],
+                    "이다": ["이다", "다"], "이었": ["이었", "였"] };
 // the last sound of a digit or a SAN letter read aloud in Korean: [has a final consonant, it is ㄹ]
 const DIGIT_SOUND = { 0: [1, 0], 1: [1, 1], 2: [0, 0], 3: [1, 0], 4: [0, 0], 5: [0, 0], 6: [1, 0], 7: [1, 1], 8: [1, 1], 9: [0, 0] };
 const LETTER_SOUND = { K: [1, 0], Q: [1, 0], R: [1, 0], B: [1, 0], N: [0, 0], O: [0, 0] };
@@ -1123,6 +1129,80 @@ function codeCardHtml(p, lead) {
   return `<div class="code-one ${lead.kind}"><div class="ai-head"><span class="tag code">${esc(lead.tag)}</span>` +
     `<span class="tag model">엔진 데이터</span>${note}</div>` +
     `<ol class="ai-sentences"><li class="sent lead"><span class="t segtext">${text}</span></li></ol></div>`;
+}
+
+// -- prior data (CX-1): opening names and tablebase verdicts, their own evidence ---------------
+const OPENING_KO = {
+  "Sicilian Defense": "시실리안 디펜스", "Ruy Lopez": "루이 로페즈", "French Defense": "프렌치 디펜스",
+  "Queen's Gambit Declined": "퀸스 갬빗 거절", "Queen's Gambit Accepted": "퀸스 갬빗 수락", "Queen's Gambit": "퀸스 갬빗",
+  "Italian Game": "이탈리안 게임", "English Opening": "잉글리시 오프닝", "King's Gambit Accepted": "킹스 갬빗 수락",
+  "King's Gambit Declined": "킹스 갬빗 거절", "King's Gambit": "킹스 갬빗", "King's Indian Defense": "킹스 인디언 디펜스",
+  "King's Indian Attack": "킹스 인디언 어택", "Caro-Kann Defense": "카로칸 디펜스", "Nimzo-Indian Defense": "님조 인디언 디펜스",
+  "Queen's Pawn Game": "퀸스 폰 게임", "King's Pawn Game": "킹스 폰 게임", "Semi-Slav Defense": "세미 슬라브 디펜스",
+  "Slav Defense": "슬라브 디펜스", "Dutch Defense": "더치 디펜스", "Benoni Defense": "베노니 디펜스",
+  "Grünfeld Defense": "그륀펠트 디펜스", "Neo-Grünfeld Defense": "네오 그륀펠트 디펜스", "Queen's Indian Defense": "퀸스 인디언 디펜스",
+  "Bogo-Indian Defense": "보고 인디언 디펜스", "Old Indian Defense": "올드 인디언 디펜스", "Indian Defense": "인디언 디펜스",
+  "Alekhine Defense": "알레힌 디펜스", "Scotch Game": "스카치 게임", "Petrov's Defense": "페트로프 디펜스",
+  "Four Knights Game": "포 나이츠 게임", "Three Knights Opening": "스리 나이츠 오프닝", "Zukertort Opening": "주커토트 오프닝",
+  "Scandinavian Defense": "스칸디나비안 디펜스", "Philidor Defense": "필리도르 디펜스", "Réti Opening": "레티 오프닝",
+  "Nimzowitsch Defense": "님조비치 디펜스", "Vienna Game": "비엔나 게임", "Vienna Gambit": "비엔나 갬빗",
+  "Bishop's Opening": "비숍스 오프닝", "Modern Defense": "모던 디펜스", "Pirc Defense": "피르츠 디펜스",
+  "Catalan Opening": "카탈란 오프닝", "Bird Opening": "버드 오프닝", "Tarrasch Defense": "타라시 디펜스",
+  "Polish Opening": "폴리시 오프닝", "Blackmar-Diemer Gambit": "블랙마-디머 갬빗", "Blackmar-Diemer Gambit Accepted": "블랙마-디머 갬빗 수락",
+  "Blackmar-Diemer Gambit Declined": "블랙마-디머 갬빗 거절", "Hungarian Opening": "헝가리안 오프닝",
+  "Grob Opening": "그로브 오프닝", "Nimzo-Larsen Attack": "님조-라르센 어택", "Center Game": "센터 게임",
+  "Latvian Gambit": "라트비안 갬빗", "Ponziani Opening": "폰치아니 오프닝", "Englund Gambit": "엥글룬드 갬빗",
+  "Trompowsky Attack": "트롬포프스키 어택", "Benko Gambit": "벤코 갬빗", "Benko Gambit Accepted": "벤코 갬빗 수락",
+  "London System": "런던 시스템", "Torre Attack": "토레 어택", "Owen Defense": "오언 디펜스", "Rat Defense": "랫 디펜스",
+  "Van Geet Opening": "판헤이트 오프닝", "Pterodactyl Defense": "프테로닥틸 디펜스", "Richter-Veresov Attack": "리히터-베레소프 어택",
+};
+const TB_RESULT = { white_win: "백 필승", black_win: "흑 필승", draw: "무승부",
+                    white_cursed: "50수 규칙상 무승부(백 우세)", black_cursed: "50수 규칙상 무승부(흑 우세)" };
+
+/** An opening's name in Korean where its family is known ("Scandinavian Defense: Main Line" →
+ *  "스칸디나비안 디펜스: Main Line"), else as the table writes it. */
+function openingKo(name) {
+  const [family, ...rest] = String(name).split(":");
+  const ko = OPENING_KO[family];
+  return ko ? ko + (rest.length ? `:${rest.join(":")}` : "") : String(name);
+}
+
+/** The prior-data lines of `ply` (CX-1): [{tag, title, text, drop?}], from `calliope_context_v1`.
+ *  The opening line names the latest named position up to `ply`, through the last named move. */
+function contextLines(ctx, ply) {
+  if (!ctx || !ply) return [];
+  const out = [];
+  // the latest name reached, on every move until the last named one (a move between two named
+  // positions keeps the name it is in)
+  const named = (ctx.openings || []).filter((o) => o.ply <= ply);
+  const last = (ctx.openings || []).reduce((m, o) => Math.max(m, o.ply), 0);
+  const opening = ply <= last && named.length ? named[named.length - 1] : null;
+  if (opening) {
+    out.push({ tag: "오프닝", title: "lichess-org/chess-openings (CC0)", text: `${openingKo(opening.name)} (${opening.eco})` });
+  }
+  const tb = ctx.tablebase || {};
+  const source = tb.source === "syzygy" ? "Syzygy 테이블베이스 (이 PC의 파일)" : "Syzygy 테이블베이스 (Lichess API)";
+  for (const m of (tb.marks || []).filter((x) => x.ply === ply)) {
+    if (m.kind === "entry" && TB_RESULT[m.result]) {
+      out.push({ tag: "테이블베이스", title: source,
+                 text: `남은 기물이 ${m.pieces}개라 테이블베이스로 결과가 정해진다: ${TB_RESULT[m.result]}.` });
+    } else if (m.kind === "drop" && TB_RESULT[m.before] && TB_RESULT[m.after]) {
+      // alternatives, any one of which kept it: "64.Kxh8 또는 64.Kg7을"
+      const keep = (m.keep || []).length ? ` ${josa(m.keep.join(" 또는 "), "을")} 두면 ${josa(TB_RESULT[m.before], "을")} 지킬 수 있었다.` : "";
+      out.push({ tag: "테이블베이스", title: source, drop: true,
+                 text: `이 수 전에는 ${josa(TB_RESULT[m.before], "이었")}지만, 이 수 뒤에는 ${josa(TB_RESULT[m.after], "이다")}.${keep}` });
+    }
+  }
+  return out;
+}
+
+/** The prior-data block under a move's card, or "" (CX-1). */
+function contextHtml(ctx, ply) {
+  const lines = contextLines(ctx, ply);
+  if (!lines.length) return "";
+  return `<div class="data-one">${lines.map((l) =>
+    `<div class="data-line${l.drop ? " tb-drop" : ""}"><span class="tag data" title="${esc(l.title)}">${esc(l.tag)}</span>` +
+    `<span class="t">${esc(l.text)}</span></div>`).join("")}</div>`;
 }
 
 // -- one lead a move (KO-2) -----------------------------------------------------------------------
@@ -1446,6 +1526,7 @@ function serverClient(fetchFn) {
     result: (id) => get(`api/games/${encodeURIComponent(id)}/result`),
     commentary: (id) => get(`api/games/${encodeURIComponent(id)}/commentary`),
     commentaryJob: (id) => get(`api/games/${encodeURIComponent(id)}/commentary/job`),
+    context: (id) => get(`api/games/${encodeURIComponent(id)}/context`),  // CX-1
     startCommentary: (id, model) => postJson(`api/games/${encodeURIComponent(id)}/commentary`, model ? { model } : {}),
     cancelCommentary: (id, runId) => postJson(
       `api/games/${encodeURIComponent(id)}/commentary/cancel`,
@@ -2088,7 +2169,7 @@ const CalliopeViewer = { parsePlacement, applyUci, gamePositions, refFrames, seg
                          sanKo, keyMoments, openingPly, chipLabel, koError, plyKo, errorCounts, importQuery, chesscomGames, importClient,
                          viewDocument, pollInterval, stateText, jobText,
                          PHRASES_KO, josa, segmentKo, plySegmentsKo, codeLead, eventKo, quietKo, stretchKo, enPattern,
-                         evalRow, codeCardHtml,
+                         evalRow, codeCardHtml, openingKo, contextLines, contextHtml,
                          APP_PROTOCOL, VIEWER_VERSION, SIZE_DEBOUNCE_MS };
 if (typeof globalThis !== "undefined") globalThis.CalliopeViewer = CalliopeViewer;
 
@@ -2135,6 +2216,7 @@ if (typeof document !== "undefined") {
     state.plies = new Map(doc.plies.map((p) => [p.ply, p]));
     state.ply = Number.isInteger(ply) ? keptPly(doc, ply) : openingPly(doc);
     state.preview = null;
+    state.context = null;  // CX-1: the game's prior data, fetched from the server
     state.ai = { server: null, index: commentaryIndex({ doc }, doc.game), error: "", pending: false, shown: [],
                  job: null, jobError: "", starting: false, loadedAccepted: 0, loadedRunId: null };
     $("filename").textContent = name || "";
@@ -2562,6 +2644,7 @@ if (typeof document !== "undefined") {
         placeholder = `<div class="ai-empty"><span>이 수에는 AI 해설이 없습니다.</span></div>`;
       }
     }
+    body += contextHtml(state.context, state.ply);  // CX-1: right under the card, before other commentaries
     if (here && here.others.length) {
       body += `<details class="ai-others"><summary>다른 해설 ${here.others.length}개</summary>` +
         here.others.map((o) => one(o.c, o)).join("") + "</details>";
@@ -2575,7 +2658,7 @@ if (typeof document !== "undefined") {
       `<div class="ai-tier0"><div class="ai-head"><span class="who">진행 참고</span>` +
       `<span class="tag">자동 메모</span></div><p>${esc(text)}</p></div>`
     ).join("");
-    // UI-7: the card first, always in the same place; a loading line or an error under it
+    // UI-7: the card first, always in the same place; CX-1's data, then a loading line or an error
     bodyEl.innerHTML = body + placeholder + tier0Html +
       (ai.server && !index && !ai.error ? `<div class="hint">AI 해설을 불러오는 중…</div>` : "") +
       (ai.error ? `<div class="error">${esc(ai.error)}</div>` : "");
@@ -2651,6 +2734,16 @@ if (typeof document !== "undefined") {
   }
 
   const sameRun = (a, b) => !!(a && b && a.run_id && b.run_id && a.run_id === b.run_id);
+
+  /** CX-1: the game's opening names and tablebase verdicts; the first build can take a minute. */
+  async function loadContext(id, doc) {
+    try {
+      const r = await client.context(id);
+      if (state.doc !== doc || !r.ok || !r.body || r.body.format !== "calliope_context_v1") return;
+      state.context = r.body;
+      renderAiBody();
+    } catch (_) { /* the moves read as before */ }
+  }
 
   async function loadCommentaryJob(id) {
     const ai = state.ai;
@@ -3367,12 +3460,14 @@ if (typeof document !== "undefined") {
                                  (ms) => sleep(ms).then(() => { if (mine !== polling) throw new Error("stopped"); }));
       if (mine !== polling || last.state !== "done") return;
       const r = await client.result(id);
+      if (mine !== polling) return;  // another game was opened while this result came
       if (!r.ok) throw new Error((r.body && r.body.error) || `결과를 읽지 못했습니다 (${r.status})`);
       const moveCount = r.body && r.body.game && Array.isArray(r.body.game.moves) ? r.body.game.moves.length : 0;
       load(r.body, gameTitle(last.game), askedPly === undefined ? undefined : Math.max(0, Math.min(moveCount, askedPly)));
       askedPly = undefined;
       loadCommentary(id);
       loadCommentaryJob(id);
+      loadContext(id, state.doc);
     } catch (err) {
       if (mine === polling && String(err.message) !== "stopped") {
         $("app").innerHTML = `<section id="job" class="panel"><div class="error">${esc(err.message || err)}</div>` +

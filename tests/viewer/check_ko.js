@@ -58,4 +58,10 @@ rows.push(V.evalRow(Object.assign({}, game.plies[0], { status: "inconclusive", r
 const lead = V.codeLead(game, 11, new Set(), new Map());
 const codeCard = V.codeCardHtml(game.plies[10], lead);
 const aiCard = V.commentaryHtml({ propositions: [], agent: { name: "c" }, sentences: [{ text: "t", class: "sourced", cites: [] }] }, 0);
-console.log(JSON.stringify({ table, segments, phrases, josa, leads, rows, codeCard, aiCard }));
+// CX-1: the prior-data lines
+const ctx = cases.context;
+const contextOut = {};
+for (const ply of [4, 5, 6, 7, 91, 116, 127, 140, 50]) contextOut[ply] = V.contextLines(ctx, ply).map((l) => [l.tag, l.text]);
+const contextBlock = V.contextHtml(ctx, 127);
+const escaped = V.contextHtml({ openings: [{ ply: 1, eco: "A00", name: "<b>x</b>" }] }, 1);
+console.log(JSON.stringify({ table, segments, phrases, josa, leads, rows, codeCard, aiCard, context: contextOut, contextBlock, escaped }));
