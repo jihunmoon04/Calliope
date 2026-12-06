@@ -89,3 +89,28 @@ owner wants the opening-phase references read.
 
 Data and outputs stay outside the repository, under `~/.local/share/calliope/refgames/`
 (`queries.json`, `found.json`, `found-amateur.json`, `packet.md`, `key.json`). No API cost.
+
+## Addendum: club-level positions (same day)
+
+The owner asked whether stronger players' games would find references more easily. Ten held-out
+positions (plies 30 and 50, no check, no capture) were taken from August 2026 broadcast games with
+both players rated 1800–2200, which the index (September to November) does not hold. They were
+run the same way against the broadcast games.
+
+| | Nearest | Random |
+|---|---|---|
+| Next move legal in the query (of 30) | 15 | 2 |
+| Next move good | 6 | 0 |
+| A plan move good | 11 | 1 |
+| Mean distance | 13.6 | 51.8 |
+
+- **Coverage is much better.** Every position had candidates (116 to 77,047), and 7 of 10 had a
+  nearest reference at distance 17 or less. In the owner's game it was 3 of 10.
+- **Two cautions:**
+  - A transferred move can still be refuted by a tactical difference the distance does not see:
+    nearest references' next moves lost 478, 377, 648 and 1,180 cp in four cases. A reference
+    should be cited only when the engine accepts its move or plan in the user's position.
+  - The nearest three were often three plies of one game (Krause–Morschel three times): keep one
+    position a game.
+- Two queries matched other games exactly at both ply 30 and ply 50 (a shared long line). That
+  suggests a theory or repetition line worth checking before citing.
