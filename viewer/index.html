@@ -1157,7 +1157,7 @@ const OPENING_KO = {
   "Van Geet Opening": "판헤이트 오프닝", "Pterodactyl Defense": "프테로닥틸 디펜스", "Richter-Veresov Attack": "리히터-베레소프 어택",
 };
 const TB_RESULT = { white_win: "백 필승", black_win: "흑 필승", draw: "무승부",
-                    white_cursed: "백 우세지만 50수 규칙상 무승부", black_cursed: "흑 우세지만 50수 규칙상 무승부" };
+                    white_cursed: "50수 규칙상 무승부(백 우세)", black_cursed: "50수 규칙상 무승부(흑 우세)" };
 
 /** An opening's name in Korean where its family is known ("Scandinavian Defense: Main Line" →
  *  "스칸디나비안 디펜스: Main Line"), else as the table writes it. */
@@ -1185,9 +1185,10 @@ function contextLines(ctx, ply) {
   for (const m of (tb.marks || []).filter((x) => x.ply === ply)) {
     if (m.kind === "entry" && TB_RESULT[m.result]) {
       out.push({ tag: "테이블베이스", title: source,
-                 text: `남은 기물이 ${m.pieces}개라 이제 테이블베이스로 결과가 정해진다: ${TB_RESULT[m.result]}.` });
+                 text: `남은 기물이 ${m.pieces}개라 테이블베이스로 결과가 정해진다: ${TB_RESULT[m.result]}.` });
     } else if (m.kind === "drop" && TB_RESULT[m.before] && TB_RESULT[m.after]) {
-      const keep = (m.keep || []).length ? ` ${josa(m.keep.join(", "), "을")} 두면 ${josa(TB_RESULT[m.before], "을")} 지킬 수 있었다.` : "";
+      // alternatives, any one of which kept it: "64.Kxh8 또는 64.Kg7을"
+      const keep = (m.keep || []).length ? ` ${josa(m.keep.join(" 또는 "), "을")} 두면 ${josa(TB_RESULT[m.before], "을")} 지킬 수 있었다.` : "";
       out.push({ tag: "테이블베이스", title: source, drop: true,
                  text: `이 수 전에는 ${josa(TB_RESULT[m.before], "이었")}지만, 이 수 뒤에는 ${josa(TB_RESULT[m.after], "이다")}.${keep}` });
     }
@@ -2643,6 +2644,7 @@ if (typeof document !== "undefined") {
         placeholder = `<div class="ai-empty"><span>이 수에는 AI 해설이 없습니다.</span></div>`;
       }
     }
+    body += contextHtml(state.context, state.ply);  // CX-1: right under the card, before other commentaries
     if (here && here.others.length) {
       body += `<details class="ai-others"><summary>다른 해설 ${here.others.length}개</summary>` +
         here.others.map((o) => one(o.c, o)).join("") + "</details>";
@@ -2657,7 +2659,7 @@ if (typeof document !== "undefined") {
       `<span class="tag">자동 메모</span></div><p>${esc(text)}</p></div>`
     ).join("");
     // UI-7: the card first, always in the same place; CX-1's data, then a loading line or an error
-    bodyEl.innerHTML = body + placeholder + contextHtml(state.context, state.ply) + tier0Html +
+    bodyEl.innerHTML = body + placeholder + tier0Html +
       (ai.server && !index && !ai.error ? `<div class="hint">AI 해설을 불러오는 중…</div>` : "") +
       (ai.error ? `<div class="error">${esc(ai.error)}</div>` : "");
     const first = bodyEl.querySelector ? bodyEl.querySelector("#ai-first") : null;
@@ -3458,6 +3460,7 @@ if (typeof document !== "undefined") {
                                  (ms) => sleep(ms).then(() => { if (mine !== polling) throw new Error("stopped"); }));
       if (mine !== polling || last.state !== "done") return;
       const r = await client.result(id);
+      if (mine !== polling) return;  // another game was opened while this result came
       if (!r.ok) throw new Error((r.body && r.body.error) || `결과를 읽지 못했습니다 (${r.status})`);
       const moveCount = r.body && r.body.game && Array.isArray(r.body.game.moves) ? r.body.game.moves.length : 0;
       load(r.body, gameTitle(last.game), askedPly === undefined ? undefined : Math.max(0, Math.min(moveCount, askedPly)));

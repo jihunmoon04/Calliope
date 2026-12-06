@@ -2405,6 +2405,36 @@ opening table names it up to 3…Qa5 (Scandinavian Defense, Main Line), and Syzy
 - The AI commentary does not read the context yet. Giving it to the writer is a harness change and
   needs a score run.
 
+**Review (2026-12-06).** Codex (GPT-6.2-Sol) found one blocker; Antigravity (Gemini 4 Hydrogen)
+found none. Both confirmed the Lichess perspective and the sign of the suggested moves. Applied:
+- **Blocker (Codex): the local tables ignored the halfmove clock.** WDL assumes a fresh fifty-move
+  count. `SyzygyTablebase.category` now checks a win or loss against `halfmove_clock + |DTZ|`
+  (over 100: a cursed win or blessed loss). Automatic draws (75 moves, a fifth repetition), mate,
+  stalemate and bare material are read from the board before any table, for the position and its
+  alternatives alike.
+- **Drops under the fifty-move rule (both).** A drop compares what a verdict is worth (`EFFECTIVE`:
+  a cursed win and a blessed loss count as draws), so a cursed win becoming a plain draw is no drop.
+  A win becoming cursed still is.
+- **Blocking (both).** A kept context is served before any lock, and builds take a lock per game;
+  the Lichess prober stays serial. Before, one game's build, or its 429 waits, held every request.
+- **Failures (both).** `http.client.HTTPException` (a truncated reply) is caught with `OSError` and
+  `ValueError`. The marks found before a failure are returned with the error, and the context is not
+  kept, so the next request resumes from the kept answers. Only an answer of the API's shape is
+  kept, and it is written atomically.
+- **Invalidation (both).** A stored context records the prober's `identity`: `lichess`, or for
+  local files `syzygy:<count>:<digest of the table names>`. Other tables rebuild it. The answer
+  cache ignores the move number, which changes no verdict.
+- **Openings (Codex).** One name under two codes (1.Nf3 A04, 1...Nf6 A05) is told at each.
+- **Viewer.** The keep moves are joined with 「또는」 (Codex). The cursed verdicts read as nouns, 「50수
+  규칙상 무승부(흑 우세)」 (Antigravity). The entry no longer says 「이제」, since a game can start in an
+  ending (both). The block sits right under the card, before 「다른 해설」 (Antigravity). `openJob`
+  drops a result that arrives after another game was opened (Codex).
+- **Privacy (both).** The default stays the Lichess API, which the owner chose for step 1. The
+  server now says at start that endgame positions of seven pieces or fewer (FEN only) go to
+  `tablebase.lichess.ovh`, and how to keep them local (`--tablebase off` or a Syzygy folder).
+- `VERSION` 2: contexts kept before the review are rebuilt. The owner's game rebuilt the same marks
+  in 95 s.
+
 **Tests.** `tests/server/test_context.py` covers:
 - the table, a transposition, and the Scandinavian names;
 - a drop with the move that kept the draw, a single entry with no probe of a finished position, no
@@ -2412,8 +2442,14 @@ opening table names it up to 3…Qa5 (Scandinavian Defense, Main Line), and Syzy
 - the Lichess prober's kept answers and its wait on 429, a tablebase error told and not kept;
 - the route: 404, built, kept, and built again for another source.
 
-`tests/viewer/test_viewer_ko.py::test_prior_data_reads_as_its_source_says` checks the Korean lines
-and their source tags. The launcher test's stand-in server gained `analysis_done`. In WSL,
-`tests/viewer`, `tests/server`, `tests/tools/test_serve_start.py` and the package boundaries: 277
-passed, 1 skipped. The owner's game was checked in the browser (3…Qa5, 46.Kxe5, 64.Kf7). No score
+After the review, the tests also cover:
+- the two codes under one name, and a drawn category changing (no drop);
+- an error after verified marks, with a truncated reply;
+- the local tables against the halfmove clock and the 75-move rule;
+- a kept context served while the builders are held.
+
+`tests/viewer/test_viewer_ko.py::test_prior_data_reads_as_its_source_says` checks the Korean lines,
+their source tags, a cursed verdict and the escaping. The launcher test's stand-in server gained `analysis_done`. In WSL,
+`tests/viewer`, `tests/server`, `tests/tools/test_serve_start.py` and the package boundaries: 282
+passed, 1 skipped (after the review). The owner's game was checked in the browser (3…Qa5, 46.Kxe5, 64.Kf7). No score
 row: the harness and its prompts are unchanged.

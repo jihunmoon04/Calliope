@@ -487,6 +487,9 @@ def main(argv: list[str] | None = None) -> int:
         server.tablebase = make_tablebase(args.tablebase, args.data.expanduser())
     except (OSError, ValueError) as error:
         print(f"tablebase: off ({error})", file=sys.stderr)
+    if getattr(server.tablebase, "source", None) == "lichess":  # say what leaves the machine
+        print("tablebase: the Lichess API; endgame positions of seven pieces or fewer (FEN only) are "
+              "sent to tablebase.lichess.ovh (--tablebase off or PATH to keep them here)", file=sys.stderr)
     jobs.on_done = server.analysis_done  # UX-4: a game posted with its commentary; CX-1: its context
     if commentary_config.enabled:
         commentary_jobs.start_worker()

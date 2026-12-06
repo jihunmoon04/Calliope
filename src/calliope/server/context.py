@@ -20,7 +20,9 @@ absolute: `white_win`, `white_cursed` (a win the fifty-move rule draws), `draw`,
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
+import os
 import threading
 import time
 import urllib.error
@@ -34,11 +36,14 @@ from pathlib import Path
 import chess
 
 FORMAT = "calliope_context_v1"
-VERSION = 1  # a stored context of another version is built again
+VERSION = 2  # a stored context of another version is built again (2: after the review)
 LIMIT = 7  # pieces at most for a tablebase probe (Syzygy's largest tables)
 LICHESS = "https://tablebase.lichess.ovh/standard"
 USER_AGENT = "Calliope (local chess commentary app)"
 VALUE = {"win": 2, "cursed-win": 1, "draw": 0, "blessed-loss": -1, "loss": -2}  # the side to move's
+# what a verdict is worth under the fifty-move rule: a cursed win and a blessed loss are draws, so
+# only a real win or loss changing is a drop
+EFFECTIVE = {"win": 2, "cursed-win": 0, "draw": 0, "blessed-loss": 0, "loss": -2}
 RESULT = {2: "white_win", 1: "white_cursed", 0: "draw", -1: "black_cursed", -2: "black_win"}
 KEEP = 3
 
@@ -73,9 +78,9 @@ def opening_marks(boards: list[chess.Board]) -> list[dict]:
     table, out, last = openings(), [], None
     for ply, board in enumerate(boards[1:], 1):
         hit = table.get(board.epd())
-        if hit is not None and hit[1] != last:
+        if hit is not None and hit != last:  # one name can cover two codes (1.Nf3 A04, 1...Nf6 A05)
             out.append({"ply": ply, "eco": hit[0], "name": hit[1]})
-            last = hit[1]
+            last = hit
     return out
 
 
@@ -93,12 +98,14 @@ class LichessTablebase:
         self.opener = opener
         self.sleep = sleep
         self.lock = threading.Lock()  # the API asks for one request at a time
-        self.source = "lichess"
+        self.source = self.identity = "lichess"
 
     def _path(self, fen: str) -> Path | None:
         if self.cache_dir is None:
             return None
-        return self.cache_dir / (hashlib.sha256(fen.encode()).hexdigest()[:32] + ".json")
+        parts = fen.split()
+        key = " ".join(parts[:5] + ["1"])  # the move number changes no verdict; the halfmove clock does
+        return self.cache_dir / (hashlib.sha256(key.encode()).hexdigest()[:32] + ".json")
 
     def probe(self, board: chess.Board) -> dict | None:
         fen = board.fen()
@@ -121,14 +128,31 @@ class LichessTablebase:
                         self.sleep(60)
                         continue
                     raise
-        if path is not None:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(body), encoding="utf-8")
+        if path is not None and isinstance(body, dict) and isinstance(body.get("category"), str):
+            path.parent.mkdir(parents=True, exist_ok=True)  # only an answer of the API's shape is kept
+            temporary = path.with_suffix(f".{threading.get_ident()}.tmp")
+            temporary.write_text(json.dumps(body), encoding="utf-8")
+            os.replace(temporary, path)  # whole or absent
         return _usable(body)
 
 
+def _settled(board: chess.Board) -> str | None:
+    """The side to move's result read from the board alone: mate, stalemate, bare material, the
+    75-move rule, a fifth repetition (automatic draws, FIDE 9.6); else None."""
+
+    if board.is_checkmate():
+        return "loss"
+    if (board.is_stalemate() or board.is_insufficient_material() or board.is_seventyfive_moves()
+            or board.is_fivefold_repetition()):  # fmt: skip
+        return "draw"
+    return None
+
+
 class SyzygyTablebase:
-    """Syzygy files on this machine (python-chess); a position without its table has no verdict."""
+    """Syzygy files on this machine (python-chess); a position without its table has no verdict.
+    WDL assumes a fresh fifty-move count, so a win or a loss is checked against the halfmove clock
+    with DTZ: one that needs more plies before a capture or a pawn move than the clock leaves is a
+    cursed win (a blessed loss). DTZ may be off by one ply (python-chess's rounding)."""
 
     WDL = {2: "win", 1: "cursed-win", 0: "draw", -1: "blessed-loss", -2: "loss"}
 
@@ -137,31 +161,43 @@ class SyzygyTablebase:
 
         self.tables = chess.syzygy.open_tablebase(str(path))
         self.source = "syzygy"
+        names = sorted(p.name for p in Path(path).iterdir() if p.suffix in (".rtbw", ".rtbz"))
+        digest = hashlib.sha256("\n".join(names).encode()).hexdigest()[:12]
+        self.identity = f"syzygy:{len(names)}:{digest}"  # other tables: the kept contexts are rebuilt
 
-    def _wdl(self, board: chess.Board) -> int | None:
+    def category(self, board: chess.Board) -> str | None:
+        import chess.syzygy
+
+        settled = _settled(board)
+        if settled is not None:
+            return settled
         try:
-            return self.tables.probe_wdl(board)
+            wdl = self.tables.probe_wdl(board)
         except (KeyError, IndexError, chess.syzygy.MissingTableError):
             return None
+        if wdl in (2, -2):
+            try:
+                dtz = self.tables.probe_dtz(board)
+            except (KeyError, IndexError, chess.syzygy.MissingTableError):
+                return self.WDL[wdl]
+            if board.halfmove_clock + abs(dtz) > 100:  # the fifty-move rule comes first
+                return "cursed-win" if wdl == 2 else "blessed-loss"
+        return self.WDL[wdl]
 
     def probe(self, board: chess.Board) -> dict | None:
-        own = self._wdl(board)
+        own = self.category(board)
         if own is None:
             return None
         moves = []
         for move in board.legal_moves:
             san = board.san(move)
             board.push(move)
-            wdl = 0 if board.is_insufficient_material() else self._wdl(board)
-            if board.is_checkmate():
-                wdl = -2
-            elif board.is_stalemate():
-                wdl = 0
+            category = self.category(board)
             board.pop()
-            if wdl is not None:
-                moves.append({"uci": move.uci(), "san": san, "category": self.WDL[wdl]})
+            if category is not None:
+                moves.append({"uci": move.uci(), "san": san, "category": category})
         moves.sort(key=lambda m: VALUE[m["category"]])  # the best for the mover first
-        return {"category": self.WDL[own], "moves": moves}
+        return {"category": own, "moves": moves}
 
 
 def _usable(body: object) -> dict | None:
@@ -176,13 +212,22 @@ def _absolute(board: chess.Board, category: str) -> int:
     return value if board.turn == chess.WHITE else -value
 
 
+def _effective(board: chess.Board, category: str) -> int:
+    value = EFFECTIVE[category]
+    return value if board.turn == chess.WHITE else -value
+
+
 def _numbered(board: chess.Board, san: str) -> str:
     return f"{board.fullmove_number}.{san}" if board.turn == chess.WHITE else f"{board.fullmove_number}...{san}"
 
 
+PROBE_ERRORS = (OSError, ValueError, http.client.HTTPException)  # the network, a refused answer
+
+
 def tablebase_marks(boards: list[chess.Board], probe: Callable[[chess.Board], dict | None],
-                    limit: int = LIMIT) -> list[dict]:  # fmt: skip
-    """The entry into the tablebase and each ply that made its mover's verdict worse."""
+                    limit: int = LIMIT) -> tuple[list[dict], str | None]:  # fmt: skip
+    """The entry into the tablebase and each ply that made its mover's verdict worse under the
+    fifty-move rule; and the error that stopped the probes (the marks before it are kept)."""
 
     verdicts: dict[int, dict | None] = {}
 
@@ -190,12 +235,11 @@ def tablebase_marks(boards: list[chess.Board], probe: Callable[[chess.Board], di
         if i not in verdicts:
             board = boards[i]
             small = chess.popcount(board.occupied) <= limit and not board.castling_rights
+            settled = _settled(board) if small else None
             if not small:
                 verdicts[i] = None
-            elif board.is_checkmate():  # the side to move has lost; no table is asked
-                verdicts[i] = {"category": "loss", "moves": []}
-            elif board.is_stalemate() or board.is_insufficient_material():
-                verdicts[i] = {"category": "draw", "moves": []}
+            elif settled is not None:  # read from the board; no table is asked
+                verdicts[i] = {"category": settled, "moves": []}
             else:
                 verdicts[i] = probe(board)
         return verdicts[i]
@@ -203,7 +247,11 @@ def tablebase_marks(boards: list[chess.Board], probe: Callable[[chess.Board], di
     out, entered = [], False
     for ply in range(1, len(boards)):
         before, after = boards[ply - 1], boards[ply]
-        now = verdict(ply)
+        try:
+            now = verdict(ply)
+            then = verdict(ply - 1) if now is not None else None
+        except PROBE_ERRORS as error:
+            return out, str(error)[:200] or type(error).__name__
         if now is None:
             continue
         result = _absolute(after, now["category"])
@@ -211,29 +259,28 @@ def tablebase_marks(boards: list[chess.Board], probe: Callable[[chess.Board], di
             entered = True
             out.append({"ply": ply, "kind": "entry", "pieces": chess.popcount(after.occupied),
                         "result": RESULT[result]})  # fmt: skip
-        then = verdict(ply - 1)
         if then is None:
             continue
         sign = 1 if before.turn == chess.WHITE else -1  # the mover's view
-        was, now_value = sign * _absolute(before, then["category"]), sign * result
-        if now_value < was:
+        target = sign * _effective(before, then["category"])
+        if sign * _effective(after, now["category"]) < target:
             keep = [_numbered(before, m["san"]) for m in then["moves"]
-                    if sign * _absolute(after, m["category"]) == was][:KEEP]  # fmt: skip
-            out.append({"ply": ply, "kind": "drop", "before": RESULT[sign * was], "after": RESULT[result],
-                        "keep": keep})  # fmt: skip
-    return out
+                    if sign * _effective(after, m["category"]) == target][:KEEP]  # fmt: skip
+            out.append({"ply": ply, "kind": "drop", "before": RESULT[_absolute(before, then["category"])],
+                        "after": RESULT[result], "keep": keep})  # fmt: skip
+    return out, None
 
 
 def game_context(start_fen: str, ucis: list[str], tablebase=None) -> dict:
     """`calliope_context_v1` of a game; `tablebase` is a prober (`probe`, `source`) or None."""
 
     boards = positions(start_fen, ucis)
-    tb: dict = {"source": getattr(tablebase, "source", None), "limit": LIMIT, "marks": []}
+    tb: dict = {"source": getattr(tablebase, "source", None), "identity": getattr(tablebase, "identity", None),
+                "limit": LIMIT, "marks": []}  # fmt: skip
     if tablebase is not None:
-        try:
-            tb["marks"] = tablebase_marks(boards, tablebase.probe)
-        except (OSError, ValueError) as error:  # the network, a refused answer: told, not stored
-            tb["error"] = str(error)[:200]
+        tb["marks"], error = tablebase_marks(boards, tablebase.probe)
+        if error is not None:  # the marks before it stand; the context is not kept, so it resumes
+            tb["error"] = error
     return {"format": FORMAT, "version": VERSION, "openings": opening_marks(boards), "tablebase": tb}
 
 

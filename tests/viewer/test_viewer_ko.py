@@ -83,7 +83,8 @@ def _run(tmp_path) -> dict:
             "tablebase": {"source": "lichess", "limit": 7, "marks": [
                 {"ply": 91, "kind": "entry", "pieces": 7, "result": "draw"},
                 {"ply": 116, "kind": "drop", "before": "black_win", "after": "draw", "keep": ["58...Qf8", "58...Qe5"]},
-                {"ply": 127, "kind": "drop", "before": "draw", "after": "black_win", "keep": ["64.Kxh8"]}]}},
+                {"ply": 127, "kind": "drop", "before": "draw", "after": "black_win", "keep": ["64.Kxh8"]},
+                {"ply": 140, "kind": "drop", "before": "black_win", "after": "black_cursed", "keep": []}]}},
     }  # fmt: skip
     path = tmp_path / "cases.json"
     path.write_text(json.dumps(cases), encoding="utf-8")
@@ -196,10 +197,12 @@ def test_prior_data_reads_as_its_source_says(tmp_path) -> None:
     assert context["4"] == context["5"] == [["오프닝", "스칸디나비안 디펜스: Mieses-Kotrč Variation (B01)"]]
     assert context["6"] == [["오프닝", "스칸디나비안 디펜스: Main Line (B01)"]]  # the move between keeps the name
     assert context["7"] == []  # past the last named move
-    assert context["91"] == [["테이블베이스", "남은 기물이 7개라 이제 테이블베이스로 결과가 정해진다: 무승부."]]
+    assert context["91"] == [["테이블베이스", "남은 기물이 7개라 테이블베이스로 결과가 정해진다: 무승부."]]
     assert context["116"] == [["테이블베이스", "이 수 전에는 흑 필승이었지만, 이 수 뒤에는 무승부다. "
-                                            "58...Qf8, 58...Qe5를 두면 흑 필승을 지킬 수 있었다."]]  # fmt: skip
+                                            "58...Qf8 또는 58...Qe5를 두면 흑 필승을 지킬 수 있었다."]]  # fmt: skip
     assert context["127"] == [["테이블베이스", "이 수 전에는 무승부였지만, 이 수 뒤에는 흑 필승이다. "
                                             "64.Kxh8을 두면 무승부를 지킬 수 있었다."]]  # fmt: skip
     assert context["50"] == []
+    assert context["140"] == [["테이블베이스", "이 수 전에는 흑 필승이었지만, 이 수 뒤에는 50수 규칙상 무승부(흑 우세)다."]]
+    assert "<b>" not in out["escaped"] and "&lt;b&gt;" in out["escaped"]
     assert 'title="Syzygy 테이블베이스 (Lichess API)"' in out["contextBlock"] and "data-line tb-drop" in out["contextBlock"]

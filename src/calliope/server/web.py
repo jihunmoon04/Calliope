@@ -108,7 +108,8 @@ class Server(ThreadingHTTPServer):
         self._auto_lock = threading.Lock()
         # CX-1: the tablebase prober (`calliope.server.context.make_tablebase`), None for none
         self.tablebase = None
-        self._context_lock = threading.Lock()
+        self._context_locks: dict[str, threading.Lock] = {}  # one build a game; the prober is serial
+        self._context_guard = threading.Lock()
         super().__init__(address, Handler)
 
     # -- a game's context from prior data (CX-1) -----------------------------------------------
@@ -124,17 +125,28 @@ class Server(ThreadingHTTPServer):
         and built again for another version or another tablebase source."""
 
         path = self.jobs.games / jid / "context.json"
-        source = getattr(self.tablebase, "source", None)
-        with self._context_lock:  # one build at a time: the tablebase API takes one request
+        identity = getattr(self.tablebase, "identity", None)
+
+        def stored() -> dict | None:
             raw = read_or_none(path)
-            if raw is not None:
-                try:
-                    stored = json.loads(raw)
-                except ValueError:
-                    stored = None
-                if (isinstance(stored, dict) and stored.get("version") == CONTEXT_VERSION
-                        and stored.get("tablebase", {}).get("source") == source):  # fmt: skip
-                    return stored
+            try:
+                value = json.loads(raw) if raw is not None else None
+            except ValueError:
+                return None
+            if (isinstance(value, dict) and value.get("version") == CONTEXT_VERSION
+                    and (value.get("tablebase") or {}).get("identity") == identity):  # fmt: skip
+                return value
+            return None
+
+        kept = stored()  # a kept context is served at once, whatever another game is building
+        if kept is not None:
+            return kept
+        with self._context_guard:
+            lock = self._context_locks.setdefault(jid, threading.Lock())
+        with lock:
+            kept = stored()  # built by the request this one waited for
+            if kept is not None:
+                return kept
             parsed = parse_game(self.jobs.pgn(jid))
             context = game_context(parsed.game.start_fen, list(parsed.uci), self.tablebase)
             if "error" not in context["tablebase"]:

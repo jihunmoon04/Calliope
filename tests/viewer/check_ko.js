@@ -61,6 +61,7 @@ const aiCard = V.commentaryHtml({ propositions: [], agent: { name: "c" }, senten
 // CX-1: the prior-data lines
 const ctx = cases.context;
 const contextOut = {};
-for (const ply of [4, 5, 6, 7, 91, 116, 127, 50]) contextOut[ply] = V.contextLines(ctx, ply).map((l) => [l.tag, l.text]);
+for (const ply of [4, 5, 6, 7, 91, 116, 127, 140, 50]) contextOut[ply] = V.contextLines(ctx, ply).map((l) => [l.tag, l.text]);
 const contextBlock = V.contextHtml(ctx, 127);
-console.log(JSON.stringify({ table, segments, phrases, josa, leads, rows, codeCard, aiCard, context: contextOut, contextBlock }));
+const escaped = V.contextHtml({ openings: [{ ply: 1, eco: "A00", name: "<b>x</b>" }] }, 1);
+console.log(JSON.stringify({ table, segments, phrases, josa, leads, rows, codeCard, aiCard, context: contextOut, contextBlock, escaped }));
