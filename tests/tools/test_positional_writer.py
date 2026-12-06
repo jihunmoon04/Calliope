@@ -185,3 +185,32 @@ def test_the_relations_are_the_boards():
     assert "Pinned to their own king: none" in pinned
     pinned = relations(chess.Board("4k3/4r3/8/8/8/8/4B3/4K3 w - - 0 1"))
     assert "Pinned to their own king: White Be2" in pinned
+
+
+def test_a_references_plies_name_their_piece_squares_and_captures():
+    from tools.positional.packet import line_detailed
+
+    board = chess.Board("r3k2r/1P6/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1")
+    ucis = ["e5d6", "e8g8", "b7b8q", "a8b8", "e1c1"]
+    for uci in ucis:
+        assert chess.Move.from_uci(uci) in board.legal_moves, uci
+        board.push_uci(uci)
+    start = chess.Board("r3k2r/1P6/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1")
+    text, after = line_detailed(start, ucis)
+    assert text.splitlines() == [
+        "  1.exd6 (White pawn e5→d6, takes the pawn)",  # en passant
+        "  1...O-O (Black castles kingside)",
+        "  2.b8=Q (White pawn b7→b8, promotes to a queen)",
+        "  2...Raxb8 (Black rook a8→b8, takes the queen)",  # the f8 rook could take too
+        "  3.O-O-O (White castles queenside)",
+    ]
+    assert after.fen() == board.fen()
+
+
+def test_the_relations_say_whose_turn_it_is():
+    from tools.positional.packet import relations
+
+    text = relations(chess.Board("6k1/1p3p2/p3p1pp/3q3P/6Q1/5PR1/4N1K1/8 b - - 0 30"))
+    assert text.splitlines()[0].startswith(
+        "Black is to move: Black's next move comes first; a White piece"
+    )

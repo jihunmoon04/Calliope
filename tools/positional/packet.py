@@ -61,6 +61,31 @@ def line_san(board: chess.Board, ucis: list[str]) -> str:
     return " ".join(out)
 
 
+def line_detailed(board: chess.Board, ucis: list[str]) -> tuple[str, chess.Board]:
+    """PX-D §17: a reference's plies one a line, each with the piece that moved, its squares and
+    what it took: "16...Qc5 (Black queen d8→c5)". Also the board after them."""
+
+    out, b = [], board.copy(stack=False)
+    for uci in ucis:
+        move = chess.Move.from_uci(uci)
+        piece = b.piece_at(move.from_square)
+        side = "White" if piece.color == chess.WHITE else "Black"
+        num = f"{b.fullmove_number}." if b.turn == chess.WHITE else f"{b.fullmove_number}..."
+        what = f"{side} {NAMES[piece.piece_type]} {chess.square_name(move.from_square)}→{chess.square_name(move.to_square)}"
+        if b.is_castling(move):
+            what = f"{side} castles {'kingside' if chess.square_file(move.to_square) > 4 else 'queenside'}"
+        taken = b.piece_at(move.to_square) or (b.piece_at(chess.square(chess.square_file(move.to_square),
+                                                                       chess.square_rank(move.from_square)))
+                                               if b.is_en_passant(move) else None)  # fmt: skip
+        if taken is not None and not b.is_castling(move):
+            what += f", takes the {NAMES[taken.piece_type]}"
+        if move.promotion:
+            what += f", promotes to a {NAMES[move.promotion]}"
+        out.append(f"  {num}{b.san(move)} ({what})")
+        b.push(move)
+    return "\n".join(out), b
+
+
 def _book(context: dict | None) -> tuple[int, list[dict]]:
     openings = sorted((context or {}).get("openings") or [], key=lambda o: o["ply"])
     return (openings[-1]["ply"] if openings else 0), openings
@@ -244,7 +269,9 @@ def _year(h: dict) -> str:
 def reference_text(label: str, query: chess.Board, ref: dict) -> str:
     h = ref["headers"]
     board = reference_board(ref)
-    follow = line_san(board, ref["moves"][ref["ply"] : ref["ply"] + SHOWN])
+    shown = ref["moves"][ref["ply"] : ref["ply"] + SHOWN]
+    follow, after = line_detailed(board, shown)
+    more = len(ref["moves"]) > ref["ply"] + len(shown)
     return "\n".join([
         f"### {label}: {_who(h, 'White')} – {_who(h, 'Black')}",
         f"Event: {h.get('Event', '?')}, {_year(h)}. Result: {h.get('Result', '?')}. Distance: {ref['distance']}",
@@ -253,7 +280,12 @@ def reference_text(label: str, query: chess.Board, ref: dict) -> str:
         board_text(board),
         "Differences from the position (here = the user's game, there = this game):",
         differences(query, board),
-        f"What followed in that game: {follow}",
+        f"What followed in that game, move by move ({len(shown)} plies):",
+        follow,
+        (f"Its board after these plies ({'White' if after.turn else 'Black'} to move): FEN {after.fen()}"),
+        board_text(after),
+        ("The game went on after these plies; nothing after them is shown." if more
+         else f"The game ended here ({h.get('Result', '?')})."),
         f"Link: {h.get('GameURL') or h.get('Site', '')}",
     ])  # fmt: skip
 
@@ -323,6 +355,11 @@ def relations(board: chess.Board) -> str:
             )
         if not own:
             loose.append(_tag(board, sq))
+    mover = "White" if board.turn == chess.WHITE else "Black"
+    lines.append(
+        f"{mover} is to move: {mover}'s next move comes first; a {'Black' if board.turn else 'White'} "
+        f"piece that is attacked can be taken before {'Black' if board.turn else 'White'} moves it."
+    )
     lines.append("Pieces and pawns under attack (geometric: pins not taken into account):")
     lines += attacked or ["- none"]
     lines.append(f"Pieces and pawns that nothing defends: {', '.join(loose) or 'none'}")
