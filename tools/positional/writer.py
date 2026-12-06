@@ -33,7 +33,7 @@ from tools.positional.packet import (
 
 FORMAT = "calliope_positional_v1"
 VERSION = 1
-GUIDE = "positional_ko_v3"  # v1: cited a reference in 2 of 9 cards; v2: restated the engine and the counts
+GUIDE = "positional_ko_v4"  # v1: few references; v2: restated data; v3: misread relations (P3); v4: relations given, plans over moves
 GUIDE_PATH = Path(__file__).parent / "prompts" / f"{GUIDE}.md"
 DEFAULT_MODEL = "claude-haiku-5-5"
 MAX_TOKENS = 4_000  # one position's answer; v2's one request a game looped to 16k

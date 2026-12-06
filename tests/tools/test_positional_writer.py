@@ -72,9 +72,16 @@ def test_the_packet_holds_nothing_after_the_position():
     text = position_text(pos)
     later = [p["san"] for p in result["plies"][20:]]
     assert pos.san == "10...Nbd7" and "Nbd2" in later
-    for san in later:
-        assert not re.search(rf"(?<![A-Za-z0-9]){re.escape(san)}(?![A-Za-z0-9])", text), san
+    # the moves as moves (numbered); "Be7" alone is also how the relations name a bishop on e7
+    for p in result["plies"][20:]:
+        n = (p["ply"] + 1) // 2
+        numbered = f"{n}.{p['san']}" if p["ply"] % 2 else f"{n}...{p['san']}"
+        assert numbered not in text, numbered
+    assert (
+        "Nbd2" not in text and "best12" not in text and "best21" not in text
+    )  # §16: no best move either
     assert "Ruy Lopez: Closed" in text and "References: none." in text
+    assert "Pieces and pawns under attack" in text and "White king g1" in text
 
 
 def test_recorded_facts_name_what_is_not_in_the_packet():
@@ -87,9 +94,9 @@ def test_recorded_facts_name_what_is_not_in_the_packet():
         opening=None,
     )
     card = {"text": "Nd2 그리고 Qh5+ 와 O-O-O", "cites": ["R1"]}
-    assert recorded(card, pos) == {
+    assert recorded(card, pos) == {  # §16: the engine's best move is no longer in the packet
         "cites_unknown": ["R1"],
-        "san_not_in_packet": ["O-O-O", "Qh5"],
+        "san_not_in_packet": ["Nd2", "O-O-O", "Qh5"],
         "names_uncited": [],
     }
 
@@ -160,3 +167,21 @@ def test_the_game_itself_is_never_its_own_reference(tmp_path):
     (game / "result.json").write_text(json.dumps(result), encoding="utf-8")
     cands = write(game, Index(tmp_path / "index.sqlite"), dry_run=True)["selection"]["candidates"]
     assert cands and all(c["nearest"] is None for c in cands)
+
+
+def test_the_relations_are_the_boards():
+    from tools.positional.packet import relations
+
+    board = chess.Board("6k1/1p3p2/p3p1pp/3q3P/6Q1/5PR1/4N1K1/8 b - - 0 30")
+    text = relations(board)
+    assert "- White pawn h5: attacked by Qd5, pawn g6; defended by Qg4" in text
+    assert "Pieces and pawns that nothing defends: White Ne2, Black pawn h6" in text
+    assert (
+        "Black pieces' reach (squares each attacks or can enter, own pieces excluded): Qd5 20"
+        in text
+    )
+    assert "Black king g8 can move to (legal): g7, h7, f8, h8" in text
+    pinned = relations(chess.Board("4k3/8/8/8/8/8/4R3/4K3 w - - 0 1"))
+    assert "Pinned to their own king: none" in pinned
+    pinned = relations(chess.Board("4k3/4r3/8/8/8/8/4B3/4K3 w - - 0 1"))
+    assert "Pinned to their own king: White Be2" in pinned

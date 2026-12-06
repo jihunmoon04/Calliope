@@ -268,14 +268,104 @@ def _eval_text(ev: dict | None) -> str:
     return f"{cp / 100:+.2f} from White's view ({side} is better)"
 
 
+LETTER = {
+    chess.PAWN: "",
+    chess.KNIGHT: "N",
+    chess.BISHOP: "B",
+    chess.ROOK: "R",
+    chess.QUEEN: "Q",
+    chess.KING: "K",
+}
+
+
+def _tag(board: chess.Board, square: int) -> str:
+    """ "White Ne2", "Black pawn d5"."""
+
+    piece = board.piece_at(square)
+    side = "White" if piece.color == chess.WHITE else "Black"
+    name = chess.square_name(square)
+    return (
+        f"{side} pawn {name}"
+        if piece.piece_type == chess.PAWN
+        else f"{side} {LETTER[piece.piece_type]}{name}"
+    )
+
+
+def _short(board: chess.Board, squares) -> str:
+    out = []
+    for sq in squares:
+        piece = board.piece_at(sq)
+        name = chess.square_name(sq)
+        out.append(
+            f"pawn {name}"
+            if piece.piece_type == chess.PAWN
+            else f"{LETTER[piece.piece_type]}{name}"
+        )
+    return ", ".join(out) or "nothing"
+
+
+def relations(board: chess.Board) -> str:
+    """PX-D §16: what the board's geometry settles, computed so that the writer need not work it out
+    (P3's wrong sentences were misread attacks and defences): every piece or pawn under attack with
+    its attackers and defenders, the undefended pieces and pawns, the pinned ones, each piece's reach,
+    the kings' squares, and a check."""
+
+    lines = []
+    attacked, loose = [], []
+    for sq, piece in sorted(board.piece_map().items()):
+        if piece.piece_type == chess.KING:
+            continue
+        enemy = list(board.attackers(not piece.color, sq))
+        own = list(board.attackers(piece.color, sq))
+        if enemy:
+            attacked.append(
+                f"- {_tag(board, sq)}: attacked by {_short(board, enemy)}; defended by {_short(board, own)}"
+            )
+        if not own:
+            loose.append(_tag(board, sq))
+    lines.append("Pieces and pawns under attack (geometric: pins not taken into account):")
+    lines += attacked or ["- none"]
+    lines.append(f"Pieces and pawns that nothing defends: {', '.join(loose) or 'none'}")
+    pinned = [_tag(board, sq) for sq, piece in sorted(board.piece_map().items())
+              if piece.piece_type != chess.KING and board.is_pinned(piece.color, sq)]  # fmt: skip
+    lines.append(f"Pinned to their own king: {', '.join(pinned) or 'none'}")
+    for color, name in ((chess.WHITE, "White"), (chess.BLACK, "Black")):
+        reach = []
+        for sq in board.pieces(chess.KNIGHT, color) | board.pieces(chess.BISHOP, color) | \
+                board.pieces(chess.ROOK, color) | board.pieces(chess.QUEEN, color):  # fmt: skip
+            n = chess.popcount(board.attacks_mask(sq) & ~board.occupied_co[color])
+            reach.append((n, f"{LETTER[board.piece_type_at(sq)]}{chess.square_name(sq)} {n}"))
+        reach.sort(key=lambda x: -x[0])
+        lines.append(f"{name} pieces' reach (squares each attacks or can enter, own pieces excluded): "
+                     f"{', '.join(r for _, r in reach) or 'no pieces'}")  # fmt: skip
+    for color, name in ((chess.WHITE, "White"), (chess.BLACK, "Black")):
+        king = board.king(color)
+        if color == board.turn:
+            squares = sorted({m.to_square for m in board.legal_moves if m.from_square == king
+                              and not board.is_castling(m)})  # fmt: skip
+            how = "can move to (legal)"
+        else:
+            squares = [sq for sq in chess.scan_forward(board.attacks_mask(king) & ~board.occupied_co[color])
+                       if not board.is_attacked_by(not color, sq)]  # fmt: skip
+            how = "could step to (not attacked, not own-occupied)"
+        lines.append(
+            f"{name} king {chess.square_name(king)} {how}: {', '.join(chess.square_name(q) for q in squares) or 'nowhere'}"
+        )
+    if board.is_check():
+        checkers = _short(board, board.checkers())
+        lines.append(f"{'White' if board.turn else 'Black'} king is in check from {checkers}.")
+    return "\n".join(lines)
+
+
 def position_text(pos: Position) -> str:
     board = chess.Board(pos.fen)
     parts = [
         f"## Position at ply {pos.ply}",
         f"Reached by {pos.san}. {'White' if board.turn else 'Black'} to move. FEN {pos.fen}",
         board_text(board),
-        f"Engine (depth 12): evaluation {_eval_text(pos.evaluation)}; its best move here: {pos.best or 'unknown'}",
+        f"Engine (depth 12): evaluation {_eval_text(pos.evaluation)}",  # §16: its best move left out
         structure(board),
+        relations(board),
     ]
     if pos.opening:
         o = pos.opening
@@ -292,9 +382,7 @@ def position_text(pos: Position) -> str:
 def packet_moves(pos: Position) -> set[str]:
     """Every SAN move the packet names for this position (for the recorded facts, §4)."""
 
-    moves = {pos.san.split(".")[-1].lstrip(".")}
-    if pos.best:
-        moves.add(pos.best)
+    moves = {pos.san.split(".")[-1].lstrip(".")}  # §16: the engine's best move is not in the packet
     for ref in pos.references:
         board = reference_board(ref)
         for uci in ref["moves"][ref["ply"] : ref["ply"] + SHOWN]:
