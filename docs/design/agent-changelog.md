@@ -2160,3 +2160,76 @@ the shortcut files and the icon); `tests/server/test_web.py` (the manifest and i
 other icon and manifest paths are 404). Edge was found by the Windows `.venv` on the owner's machine;
 the shortcut script was parse-checked but not run (it writes to the Desktop and Start menu).
 
+## 2026-12-05 — Harness rev. 24: sentences marked as facts or inferences (branch `agent/rev24`)
+
+**Why.** The owner wants the commentary to lead with its deciding reasoning and fold the plain facts
+(2026-12-05). The sentences' classes could not say which is which. A causal sentence ("○ 때문에 △를
+잃는다") is `sourced` by the guide's rule, like a bare fact. On the demo game 71 of Haiku's 78
+sentences and 59 of Sonnet's 64 were `sourced`. The tier-2 messages ask for the deciding cause
+first ("결정적 원인을 먼저 쓰고"), but tier 1 — 21 of a game's 24 commented moves — has no such
+instruction.
+
+**What.**
+- **Sentence kind.** A sourced sentence may carry `kind`:
+  - `fact`: what one source states — the board, a score, a line, a rank, a capture.
+  - `inference`: cited facts tied into a why or a because.
+  - The server checks the value (S1), keeps it on sourced sentences and drops it on an
+    interpretation (`calliope.agent.sentences.SENTENCE_KINDS`, the submit schema, the stored
+    record).
+  - It is not a check of the reasoning. The existing checks of numbers and sources are unchanged.
+- **Harness rev. 24.** Rev. 23 with:
+  - `harness_guide_v7`: the kinds, with examples, and "the deciding inference first".
+  - `harness_tier1_v6`: each move's first sentence is the inference that decides it.
+  - `harness_v9`: the writer and submit steps ask for the deciding cause as an inference; the
+    submit format and the tier-1 task name `kind`.
+  - `kind` in the codes-only submit schema (`KINDS = (24,)`).
+  - The default stays rev. 23 until rev. 24 is measured.
+- **Viewer.** A commentary whose sentences carry kinds shows its inferences and interpretations
+  first, then the facts folded under 「근거 사실 N개」. Each sentence keeps its number. A record of
+  facts only shows them; an older record is drawn as before. An inference is not dimmed as a
+  restatement of the verdict.
+
+**Tests.** `tests/agent/test_rev22_speed.py` (rev. 24's tables, prompts and schemas),
+`tests/agent/test_commentary.py` (S1 on a kind, the kind kept on sourced sentences only),
+`tests/viewer/test_viewer_models.py` (the order and the fold).
+
+**Score rows.** `rev24-kinds-claude-1`, `-2` and the controls `rev23-control-kinds-1`, `-2`, all at
+7b2e2b5 on Haiku 5.5 (Claude API), each pair run at the same time. The API was slow that hour
+(706–1,392 s a game for both revisions alike).
+
+| | rev. 24 (two runs) | rev. 23 controls (two runs) |
+|---|---|---|
+| tier-2 wrong sentences (M1b, per 100) | 4.35, 2.27 (3 of 90) | 8.89, 11.36 (9 of 89) |
+| tier-2 M2b | 0.667, 1.0 | 0.833, 0.667 |
+| tier-2 score | 4.17, 4.67 | 4.33, 3.83 |
+| tier-1 M1b | 0.0, 5.88 | 0.0, 5.88 |
+| cost, whole run | $0.177, $0.187 | $0.167, $0.177 |
+
+No regression. Fewer wrong tier-2 sentences (3 of 90 against 9 of 89; Fisher's two-sided p = 0.08,
+so not shown to be better). Earlier rev. 23 runs had 6 of 89. Cost is the same.
+
+**The marks.** The two rev. 24 runs' 84 accepted commentaries had 284 sentences:
+- 165 facts, 100 inferences, 19 interpretations; no sourced sentence went without a kind.
+- 83 of the 84 open with an inference, and every inference cites two sources or more.
+- Read by hand: 8 facts carry a causal word ("~지만", "~면서"), and most of them set two facts side
+  by side. 20 inferences have no causal word but tie a move to its consequence ("~여서", "~면 … 열린다").
+- The sentence-by-sentence table went to the owner for review.
+
+Two judging sessions of `rev24-kinds-claude-1` part 1 failed the audit: they listed or wrote outside
+the judging folder (their own scratchpad). Their files were set aside under `discarded-part01` and
+`discarded-part01b`, and a third fresh session passed.
+
+## 2026-12-06 — Rev. 24 is the default (branch `agent/rev24`)
+
+The owner reviewed rev. 24's marks and its score rows (2026-12-06) and asked for it as the default.
+The web app (`tools.serve`, `DEFAULT_HARNESS_REVISION`) and `python -m tools.rx score` now run rev.
+24; `--harness-revision 23` keeps the previous one. The rows behind it are `rev24-kinds-claude-1`,
+`-2` against `rev23-control-kinds-1`, `-2` (above).
+
+**Tests (2026-12-06).** In WSL: `tests/agent` (without `test_digest.py`), 988 passed. The rest of
+`tests` (without zstd), 1,406 passed and 38 skipped. The failures:
+- `tests/tools/test_calibrate_curve.py`: 2 failed and 2 errors, which fail the same way without these
+  changes.
+- `tests/facts/search/test_uci_adapter.py::test_no_readyok_and_no_bestmove_after_stop_raise`: failed
+  once under the full run's load; it passed three times alone and on `main`.
+

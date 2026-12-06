@@ -120,7 +120,7 @@ from .lines import (
 from .messages_ko import korean, violations_ko
 from .projection import identity, project
 from .remarks import proposition_part
-from .sentences import MoveNumberError, read_move
+from .sentences import SENTENCE_KINDS, MoveNumberError, read_move
 
 DEFAULT_FAMILIES = ("status", "material", "pieces")
 EXPLORE_FAMILIES = ("status", "pieces", "exchange")
@@ -1230,6 +1230,8 @@ class Session:
             if sentence.get("states"):
                 entry["states"] = list(sentence["states"])
                 entry["states_items"] = items
+            if sentence["class"] == "sourced" and sentence.get("kind") in SENTENCE_KINDS:
+                entry["kind"] = sentence["kind"]  # rev. 24: fact or inference (an interpretation has none)
             stored.append(entry)
         notes = _notes(sentences, cited, served)
         digest = self.reasoning_digest()

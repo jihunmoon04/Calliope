@@ -142,6 +142,6 @@ def test_the_shortcut_installer_points_at_the_launcher_and_the_icon() -> None:
 
     cmd = (ROOT / "install-calliope-shortcut.cmd").read_text(encoding="utf-8")
     ps1 = (ROOT / "tools" / "serve" / "shortcut.ps1").read_text(encoding="utf-8")
-    assert "tools\serve\shortcut.ps1" in cmd and cmd.isascii() and ps1.isascii()
-    assert "start-calliope.cmd" in ps1 and "viewer\icons\calliope.ico" in ps1 and "WindowStyle = 7" in ps1
+    assert r"tools\serve\shortcut.ps1" in cmd and cmd.isascii() and ps1.isascii()
+    assert "start-calliope.cmd" in ps1 and r"viewer\icons\calliope.ico" in ps1 and "WindowStyle = 7" in ps1
     assert (ROOT / "viewer" / "icons" / "calliope.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"

@@ -553,6 +553,12 @@ button.link:hover { background: none; text-decoration: underline; text-underline
 #ai .ai-more .menu .model-pick button { flex: 1; align-items: center; }
 #ai .ai-actions .model-pick.panel button { min-height: 26px; padding: 2px 8px; }
 .tag.model { border-color: var(--border-strong); color: var(--muted); }
+/* rev. 24: inferences first, the facts folded */
+.ai-facts { margin: 4px 0 2px; }
+.ai-facts > summary { font-size: 12.5px; font-weight: 650; padding: 4px 0; }
+.ai-facts .ai-sentences { margin-top: 4px; }
+.ai-facts .ai-sentences li { color: color-mix(in srgb, var(--text) 80%, transparent); font-size: 13.5px; }
+.ai-sentences .sent.inference::before { background: linear-gradient(180deg, var(--accent-2), var(--accent)); color: var(--accent-ink); }
 @media (max-width: 860px) {
   /* one column: the explanation right under the board, the move list and the rest after it */
   header { padding: 0 12px; gap: 8px; }
@@ -1338,12 +1344,29 @@ function commentaryHtml(c, k, other) {
     `<span class="who">${agent}</span>${when ? `<span class="hint">${when}</span>` : ""}` +
     (c.agent && c.agent.model ? `<span class="tag model" title="${esc(c.agent.model)}">${esc(modelLabel(c.agent.model))}</span>` : "") +
     (tag ? `<span class="tag other">${judged ? tag : esc(tag)}</span>` : "") + "</div>";
-  const sentences = c.sentences.map((s, i) => {
+  // rev. 24: a record whose sourced sentences say fact or inference shows its inferences and
+  // interpretations first and folds the facts; an older record reads as it always did
+  const marked = c.sentences.some((s) => s.kind === "fact" || s.kind === "inference");
+  const one = (s, i) => {
     const tags = (s.class === "interpretation" ? `<span class="tag interp">해석</span>` : "") +
       (s.by_agent ? `<span class="tag agent">에이전트 탐색</span>` : "");
     const chips = s.cites.map((id) => `<span class="chip" data-p="${esc(id)}" title="${esc(id)}">${esc(chipLabel(id))}</span>`).join("");
-    return `<li class="sent ${s.class}">${tags}<span class="t">${esc(s.text)}</span> ${chips}</li>`;
-  }).join("");
+    const kind = marked && (s.kind === "fact" || s.kind === "inference") ? ` ${s.kind}` : "";
+    const at = marked ? ` style="counter-set: sent ${i}"` : "";
+    return `<li class="sent ${s.class}${kind}"${at}>${tags}<span class="t">${esc(s.text)}</span> ${chips}</li>`;
+  };
+  let body;
+  if (marked) {
+    const indexed = c.sentences.map((s, i) => [s, i]);
+    const facts = indexed.filter(([s]) => s.class === "sourced" && s.kind === "fact");
+    const lead = indexed.filter(([s]) => !(s.class === "sourced" && s.kind === "fact"));
+    const list = (xs, cls) => `<ol class="ai-sentences${cls}">${xs.map(([s, i]) => one(s, i)).join("")}</ol>`;
+    body = lead.length && facts.length
+      ? list(lead, "") + `<details class="ai-facts"><summary>근거 사실 ${facts.length}개</summary>${list(facts, " facts")}</details>`
+      : list(indexed, "");
+  } else {
+    body = `<ol class="ai-sentences">${c.sentences.map((s, i) => one(s, i)).join("")}</ol>`;
+  }
   const props = c.propositions.map((p, j) => {
     const by = cites.get(p.id);
     return `<li class="prop" data-p="${esc(p.id)}" data-j="${j}"><code title="${esc(p.id)}">${esc(chipLabel(p.id))}</code> ${propositionLine(p)}` +
@@ -1351,7 +1374,7 @@ function commentaryHtml(c, k, other) {
   }).join("");
   const subject = judged && c.display && c.display.subject
     ? `<div class="ai-subject" data-k="${k}">판에 보기: ${displayMove(c.display.subject, null)}</div>` : "";
-  return `<div class="ai-one" data-k="${k}">${head}${subject}<ol class="ai-sentences">${sentences}</ol>` +
+  return `<div class="ai-one" data-k="${k}">${head}${subject}${body}` +
     `<details class="ai-props"><summary>확인된 명제 ${c.propositions.length}개</summary><ul>${props}</ul></details></div>`;
 }
 
@@ -2060,7 +2083,7 @@ if (typeof document !== "undefined") {
           li.title = frames.length > 1 ? `누르면 판에 고정, ◀ ▶로 근거 ${frames.length}장면 (Esc로 해제)` : "누르면 판에 고정 (Esc로 해제)";
         }
         // the first sentence that states the engine's verdict repeats the card's head (owner, 2026-12-04)
-        if (i === 0 && cited.some((x) => x.kind === "judgement")) {
+        if (i === 0 && cited.some((x) => x.kind === "judgement") && !li.classList.contains("inference")) {  // rev. 24: an inference leads
           li.classList.add("echo");
           li.title = "카드 머리의 엔진 판정과 같은 내용입니다. " + (li.title || "");
         }

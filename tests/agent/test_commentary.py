@@ -223,6 +223,9 @@ def test_s1_and_s2() -> None:
     assert rules(check_sentences("ko", [ok[0] | {"cites": []}], allowed)) == ["S2"]
     assert rules(check_sentences("ko", [ok[0] | {"cites": ["p9"]}], allowed)) == ["S2"]
     assert rules(check_sentences("ko", [ok[0] | {"cites": [{"id": "p1"}]}], allowed)) == ["S2"]
+    # rev. 24: a sourced sentence may say it is a fact or an inference; nothing else
+    assert check_sentences("ko", [ok[0] | {"kind": "inference"}], allowed) == []
+    assert rules(check_sentences("ko", [ok[0] | {"kind": "guess"}], allowed)) == ["S1"]
     interpretation = {
         "text": "18.Ne3였다면 좋았을 것이다.",
         "class": "interpretation",
@@ -284,6 +287,19 @@ def test_an_accepted_commentary_is_stored_with_its_sources(s, tmp_path) -> None:
     assert stored["agent_build"]["tools"] == "agent_tools_v11"
     files = list((tmp_path / "commentary").rglob("*.json"))
     assert len(files) == 1 and not list((tmp_path / "commentary").rglob("*.tmp"))
+
+
+def test_a_sentence_kind_is_kept_on_sourced_sentences_only(s) -> None:
+    """Rev. 24: `kind` (fact or inference) is stored on a sourced sentence; an interpretation's is
+    dropped (an interpretation is the commentator's judgement, neither)."""
+
+    submission = _submission(s)
+    for sentence, kind in zip(submission["sentences"], ("fact", "fact", "inference", "inference"), strict=True):
+        sentence["kind"] = kind
+    answer = s.submit_commentary(G1, ply=3, agent={"name": "t"}, **submission)
+    assert answer["accepted"], answer
+    [stored] = s.commentary(G1, 3)["commentaries"]
+    assert [x.get("kind") for x in stored["sentences"]] == ["fact", "fact", "inference", None]
 
 
 def test_a_refused_commentary_names_every_violation_and_stores_nothing(s, tmp_path) -> None:
