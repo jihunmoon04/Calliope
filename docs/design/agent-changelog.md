@@ -2219,3 +2219,10 @@ Two judging sessions of `rev24-kinds-claude-1` part 1 failed the audit: they lis
 the judging folder (their own scratchpad). Their files were set aside under `discarded-part01` and
 `discarded-part01b`, and a third fresh session passed.
 
+## 2026-12-06 — Rev. 24 is the default (branch `agent/rev24`)
+
+The owner reviewed rev. 24's marks and its score rows (2026-12-06) and asked for it as the default.
+The web app (`tools.serve`, `DEFAULT_HARNESS_REVISION`) and `python -m tools.rx score` now run rev.
+24; `--harness-revision 23` keeps the previous one. The rows behind it are `rev24-kinds-claude-1`,
+`-2` against `rev23-control-kinds-1`, `-2` (above).
+

@@ -51,7 +51,7 @@ def test_run_then_finish(tmp_path, monkeypatch):
     assert rx_score.main(["run", "--name", "t1"]) == 0
     pending = json.loads((tmp_path / "score" / "t1.json").read_text())
     assert pending["runs"] == ["R1", "R2"] and pending["judging"] == "abcd1234"
-    assert pending["variant"]["harness_revision"] == 23
+    assert pending["variant"]["harness_revision"] == 24
     # the owner (2026-12-05): score runs go to the Claude API
     assert pending["variant"]["model"] == "claude-haiku-5-5"
 
