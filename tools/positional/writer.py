@@ -33,12 +33,13 @@ from tools.positional.packet import (
     candidates,
     packet_moves,
     position_text,
+    ref_label,
     select_all,
 )
 
 FORMAT = "calliope_positional_v1"
 VERSION = 1
-GUIDE = "positional_ko_v6"  # v1: few references; v2: restated data; v3: misread relations; v4: relations given; v5: reference plies detailed, turns; v6: every position, one or two sentences
+GUIDE = "positional_ko_v8"  # v1: few references; v2: restated data; v3: misread relations; v4: relations given; v5: reference plies detailed, turns; v6: every position, one or two sentences; v7: the references' ideas first, the position in broad terms, labels per position; v8: the position from the computed summary, one reference move
 GUIDE_PATH = Path(__file__).parent / "prompts" / f"{GUIDE}.md"
 DEFAULT_MODEL = "claude-haiku-5-5"
 MAX_TOKENS = 8_000  # one batch's answer; v2's one request a game looped to 16k
@@ -85,12 +86,28 @@ def _surname(name: str) -> str:
     return name.split(",")[0].strip()
 
 
+def own_cites(cites: list, pos: Position) -> list[str]:
+    """The cited labels that name this position's references, as stored ("R2"): the packet's
+    "P15-R2" (§22), or a bare "R2". Another position's label is not one of them."""
+
+    out = []
+    for c in cites:
+        if not isinstance(c, str):
+            continue
+        for i in range(1, len(pos.references) + 1):
+            if c.strip() in (ref_label(pos.ply, i), f"R{i}") and f"R{i}" not in out:
+                out.append(f"R{i}")
+    return out
+
+
 def recorded(card: dict, pos: Position) -> dict:
     """§4: what rev. 1's checks would have caught, recorded only."""
 
     text = card.get("text") or ""
-    labels = {f"R{i}" for i in range(1, len(pos.references) + 1)}
-    cites = [c for c in card.get("cites") or [] if isinstance(c, str)]
+    cites = own_cites(card.get("cites") or [], pos)
+    unknown = [c for c in card.get("cites") or [] if isinstance(c, str)
+               and c.strip() not in {ref_label(pos.ply, i) for i in range(1, len(pos.references) + 1)}
+               and c.strip() not in {f"R{i}" for i in range(1, len(pos.references) + 1)}]  # fmt: skip
     moves = packet_moves(pos)
     named = [m.group(0).rstrip("+#") for m in SAN.finditer(text)]
     uncited = []
@@ -99,7 +116,7 @@ def recorded(card: dict, pos: Position) -> dict:
             surname = _surname(ref["headers"].get(side, ""))
             if len(surname) >= 3 and surname in text and f"R{i}" not in cites:
                 uncited.append(surname)
-    return {"cites_unknown": [c for c in cites if c not in labels],
+    return {"cites_unknown": unknown,
             "san_not_in_packet": sorted({m for m in named if m not in {x.rstrip("+#") for x in moves}}),
             "names_uncited": sorted(set(uncited))}  # fmt: skip
 
@@ -232,7 +249,7 @@ def write(game_dir: Path, ix: Index, *, engine=None, model: str = DEFAULT_MODEL,
         elif not isinstance(text, str) or not isinstance(cites, list | None):  # §21: one bad item, not the run
             invalid.append({"ply": pos.ply, "reason": "item: text not a string or cites not a list"})
         else:
-            cites = [c for c in cites or [] if isinstance(c, str)]
+            cites = own_cites(cites or [], pos)  # stored as "R2" (§22)
             cards.append({"ply": pos.ply, "text": text, "cites": cites,
                           "references": [_reference_out(f"R{i}", r) for i, r in enumerate(pos.references, 1)],
                           "recorded": recorded(item, pos)})  # fmt: skip

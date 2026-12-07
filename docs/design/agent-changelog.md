@@ -2779,3 +2779,38 @@ without a context; en passant and pins; concurrent starts; a failed run keeping 
 run; the queue bound and stop; engines closed on stop; the sentence split). No score row: the
 harness is unchanged.
 
+## 2026-12-07 — PX: guide v7, labels per position, engine games left out (branch `agent/px-v7`)
+
+The owner asked whether vaguer cards, led by a similar game's idea, would read better.
+
+| Part | Change |
+| --- | --- |
+| Guide v7 | a fitting reference's idea first, the position in broad terms, square facts only as the packet states them |
+| Labels | `P76-R1` per position in the packet; a card keeps only its own position's |
+| Index | TCEC games (engines) left out of the query and new builds |
+| Review | a usefulness rating; older cards' references found again |
+
+Blind review, v6 and v7 mixed on the same two games (Codex): wrong sentences 14.2 → 13.2 in 100;
+games from other positions 6 → 0; references yes 15 of 36 → 30 of 60; prescriptions 4 → 1. Board
+errors stayed at 26 (castling, material, references' moves in words). Record: PX-D §22.
+
+Tests: labels and own cites, engine games, the review's split and score (4 new). No score row: the
+harness is unchanged.
+
+## 2026-12-07 — PX: guide v8, the position's facts as a computed summary (branch `agent/px-v8`)
+
+The owner saw that most errors were in the cards' own reading of the position.
+
+| Part | Change |
+| --- | --- |
+| Packet | a summary: castling from the game's moves, the material balance in words, passed pawns, queens; a reference's checks spelled out |
+| Guide v8 | those facts only as summarised; no sweeping verdicts; one reference move as written; 「~다」 endings, Korean only |
+
+Blind review, v7 and v8 mixed on the same two games (Codex, one session): wrong sentences 17.0 →
+6.8 in 100, under the mark of 10; reference sentences 18 → 4 wrong. Prescriptions stayed at five
+cards and references at about a third rated yes. The same v7 cards were rated 13.2 in §22's
+session: the rater varies between sessions. Record: PX-D §23.
+
+Tests: the summary (castling, material, passed pawns) and a reference's checks (2 new). No score
+row: the harness is unchanged.
+

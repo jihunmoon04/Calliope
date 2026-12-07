@@ -956,3 +956,120 @@ number is that position's failure, not the run's.
 
 Tests: 43 positional tests pass (15 new), and the server and viewer suites (312 passed, 1 skipped).
 
+## 22. Guide v7: the references' ideas first, the position in broad terms (2026-12-07)
+
+The owner (2026-12-07) asked whether the cards would improve if told to stay vaguer: rather than
+claims about the current game, a similar game's idea ("in a similar position of another game, the
+idea was …"). §20's errors pointed the same way: 28 of v6's 35 wrong sentences were claims about
+the current position, 6 named other positions' games, 1 misdescribed a reference.
+
+**The changes** (branch `agent/px-v7`):
+- **Guide v7** (`positional_ko_v7.md`):
+  - with a fitting reference, the card's centre is its idea: the game, one move it played and the
+    plan in it; the position's character only as much as shows why the idea fits;
+  - without one, one sentence on the position's character;
+  - square-level facts only as the packet states them: pawn kinds and files from the structure,
+    attacks and pins from the relations, castling from the rights and the king's square;
+  - players' names in Roman letters as given.
+- **Labels per position:** the packet labels a position's references `P76-R1` … (`ref_label`); a
+  card keeps only its own position's (`own_cites`), stored as `R1`, so the viewer is unchanged.
+- **Engine games:** all the archive's games between engines are TCEC broadcasts (8,331; every game
+  with a versioned name is one). The query leaves them out and a new build does not take them
+  (`engine_game`). A wider rule (computer, engine, bot, AI) caught human players named Ai and Bot.
+- **The review:** a fourth rating, `useful` (yes, some, no); references of older cards found again
+  with the old search or, when every search now drops them, by the players' names.
+
+**The review:** v6 and v7 on the same two games, 184 cards mixed blind, one Codex rater
+(`p3f-key.json`, `ratings-v6v7-codex.json`). v7 cost $0.071 for the 92 cards.
+
+| Codex, same session | v6 | v7 |
+| --- | --- | --- |
+| Sentences | 226 | 212 |
+| Wrong in 100 | 14.2 | 13.2 |
+| Board / invented | 26 / 6 | 26 / 2 |
+| Cards citing a game | 30 | 60 |
+| References yes / weak / no | 15 / 16 / 5 | 30 / 28 / 2 |
+| Cards read as prescriptions | 4 | 1 |
+| Useful yes / some / no | 89 / 2 / 1 | 84 / 7 / 1 |
+
+**What changed:**
+- **Other positions' games are gone.** v7's two `invented` are moves said to be in a reference
+  that are not in its shown plies.
+- **The references fit better:** twice as many cited, half rated yes (§8's mark), two rated no.
+- **One prescription** against four.
+
+**What did not:**
+- **Board errors stayed at 26.** The model still states what the packet does not settle:
+  - castling: "not castled yet" for a side that has castled (five cards). The packet gives the
+    rights and the king's square, not whether the side castled;
+  - material: counts and who is ahead (four cards);
+  - a reference's moves told wrongly: a check that was not, a move number, a pawn that did not
+    advance (six cards);
+  - pawn geometry: what a pawn attacks, whether a pawn is passed.
+- **The usefulness rating does not tell the versions apart:** the rater gave `yes` to 173 of 184
+  cards.
+
+Not passed: 13.2 wrong in 100 (mark 10), one prescription (mark 0); the references' mark is met.
+
+**Reading.** Vaguer instructions removed the errors that came from the batches and improved the
+references, but the model's statements about the position did not become fewer or more careful.
+The remaining errors are facts the packet leaves to inference: whether a side castled, the
+material balance, the reference's moves in words. They can be given as data.
+
+## 23. Guide v8: the position's facts as a computed summary (2026-12-07)
+
+The owner (2026-12-07), reading §22's cases on their boards, saw that the errors were mostly in
+the cards' own reading of the position, less in the cited games. Counted by sentence, v7 erred
+about as often in both (12.9 and 13.3 in 100), but its own readings were two and a half times as
+many. Several were misreadings of facts already in the packet: the material in points, the
+castling rights with the king's square.
+
+**The changes** (branch `agent/px-v8`):
+- **A summary** at the head of each position (`packet.summary`), in sentences the writer can repeat:
+  - each side's castling, from the game's own moves ("White has castled kingside (9.O-O); its king
+    is on g1"), else whether it still can;
+  - the material balance in words ("Black is ahead in material by 1 point (28 against 29): White
+    has 1 knight more; Black has 4 pawns more");
+  - the passed pawns, and which queens remain.
+- **A reference's checks** spelled out in its plies (", check", ", checkmate"): v7 read checks into
+  quiet moves.
+- **Guide v8:** castling, material and passed pawns only as the summary states them; no sweeping
+  verdicts on the whole board ("development complete", "about to promote", "the centre is
+  locked"); from a reference one move, copied as listed, and nothing about what followed it or
+  how often; endings in 「~다」; no words of other languages.
+
+**The review:** v7 and v8 on the same two games, 184 cards mixed blind, one Codex session
+(`p3g-key.json`, `ratings-v7v8-codex.json`). v8 cost $0.073. The rater's brief named only the `v7`
+folder as off limits; it also said to work from the packet alone.
+
+| Codex, same session | v7 | v8 |
+| --- | --- | --- |
+| Sentences | 212 | 234 |
+| Wrong in 100 | 17.0 | 6.8 |
+| Board / invented | 33 / 3 | 15 / 1 |
+| Wrong in 100: reference sentences | 29.0 (18 of 62) | 6.8 (4 of 59) |
+| Wrong in 100: the card's own reading | 12.0 (18 of 150) | 6.9 (12 of 175) |
+| References yes / weak / no | 17 / 37 / 6 | 18 / 29 / 9 |
+| Cards read as prescriptions | 5 | 5 |
+| Useful yes / some / no | 78 / 14 / 0 | 79 / 12 / 1 |
+
+**The rater varies between sessions:** the same 92 v7 cards had 13.2 wrong in 100 in §22's session
+and 17.0 here; their references were rated yes 30 times there and 17 here. Comparisons hold within
+a session, not across them.
+
+**What changed:**
+- Wrong sentences fell by more than half, below §8's mark of 10 for the first time.
+- The references' sentences went from 18 wrong to 4: one move, as written, with checks marked.
+
+**What remains:**
+- **Castling, three cards:** "neither king has moved" or "Black's king is still on e8, so both
+  sides have yet to place their kings" though the summary says White castled.
+- **Material, four cards:** "Black is a pawn up" where the summary says four pawns more; "no
+  pieces have been exchanged" just after a rook exchange.
+- **Prescriptions, five cards:** "White must decide where the knight goes", "Black's rook has to
+  answer the attack", "White has to find balance through activity": the guide's ban on 「~해야」
+  is not kept.
+- **References:** 18 of 56 rated yes, under §8's half.
+
+Not passed: the references' mark and the prescriptions'. The wrong sentences' mark is met.
+
