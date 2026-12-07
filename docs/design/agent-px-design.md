@@ -1073,3 +1073,60 @@ a session, not across them.
 
 Not passed: the references' mark and the prescriptions'. The wrong sentences' mark is met.
 
+## 25. Guide v10: the large view only (2026-12-07)
+
+The owner (2026-12-07), reading v9's cards ("Black's f6 knight attacks White's g4 pawn, which the h3
+pawn defends"; "the knight is not defended"): the card is meant for the long-term strategy and the
+flow seen in similar games (a knight heading for a wing, a plan not yet possible), and the facts
+added since v4 had drawn it into the move commentary's kind of sentence. Their direction: take out
+every piece of data and instruction that leads to square-level facts, and write from the position,
+the strategy and the long term. Counted by words, the drift was there: cards naming an attack,
+defence or pin went 46 (v7), 57 (v8), 67 (v9) of 92; cards naming a plan, structure or wing 34, 45,
+25. §24's v9 was not merged.
+
+**The changes** (branch `agent/px-v10`, from v8):
+- **The position, in the large** (`packet.large`, in Korean): the phase; where each king castled,
+  and kings on opposite wings; the material and the engine in words; the pawns by wing and the
+  majorities; the structure's features by file (isolated, doubled, backward, passed); open and
+  half-open files; locked pawns. Not sent any more: the relations (§16), the summary (§23), the
+  structure's square lists.
+- **The references, as flows** (`packet.reference_large`, `plan_ko`): the differences (for the
+  fit), the shown moves as one line, and their flow computed by side: where the moves went by
+  wing, each piece's route, the pawn advances and breaks, the captures, checks, castling, and the
+  material before and after. Not sent any more: the ply-by-ply detail (§17) and the boards.
+- **Guide v10:** the large view and the references' plans, a flow over several moves allowed as
+  computed (v8's one-move rule lifted, with the owner's agreement); no square-level attack or
+  defence, no next-move talk, no prescriptions.
+- **The review** rates each card's level: strategic, mixed or tactical; "useful" means a plan or
+  the position's character.
+- §24's bug (the per-side counts shadowed since v8) is fixed here too.
+
+**The review:** v8 and v10 on the same two games, 183 cards mixed blind, one Codex session, with the
+new rubric (`p3i-key.json`, `ratings-v8v10-codex.json`). v10 cost $0.050 (v8 $0.073).
+
+| Codex, same session | v8 | v10 |
+| --- | --- | --- |
+| Sentences | 234 | 211 |
+| Wrong in 100 | 7.3 | 13.7 |
+| Board / invented | 16 / 1 | 24 / 5 |
+| Level strategic / mixed / tactical | 32 / 27 / 33 | 79 / 11 / 1 |
+| Useful yes / some / no | 41 / 20 / 31 | 74 / 16 / 1 |
+| References yes / weak / no | 31 / 22 / 3 | 38 / 40 / 6 |
+| Cards read as prescriptions | 3 | 2 |
+
+**What changed:** the kind of card, as the owner asked: tactical cards from 33 to 1, strategic
+from 32 to 79, useful by the new measure from 41 to 74.
+
+**What got worse:** wrong sentences nearly doubled.
+- **The references' flows retold out of order, 9:** "after castling, the queen went to e2" where
+  Qe2 came first. The flow gives each piece's route but not when, so the writer invents the order
+  between pieces.
+- **Games from another position, 4 invented:** names from a neighbouring position's references in
+  the batch, as before §22's labels; and one card with moves not in its excerpt.
+- **The guide's placeholder copied:** two cards wrote 「○○–○○ 대국」 for the players' names.
+- **Board, 10:** castling once ("both kings still in the centre"), counts three times (passed
+  pawns, pawns more), and four square-level sentences the guide forbids ("the knight on b4 eyes
+  the c-pawn").
+
+The marks: wrong sentences under 10 (not met); references half yes (38 of 84, not met); no
+prescriptions (not met, 2).

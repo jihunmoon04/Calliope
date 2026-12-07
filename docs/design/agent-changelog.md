@@ -2814,3 +2814,20 @@ session: the rater varies between sessions. Record: PX-D §23.
 Tests: the summary (castling, material, passed pawns) and a reference's checks (2 new). No score
 row: the harness is unchanged.
 
+## 2026-12-07 — PX: guide v10, the large view only (branch `agent/px-v10`)
+
+The owner: the card is for long-term strategy and the flow of similar games; the square-level facts
+added since v4 drew it into the move commentary's kind of sentence. v9 (§24) was not merged.
+
+| Part | Change |
+| --- | --- |
+| Packet | the position in the large, in Korean (phase, kings, material and engine in words, pawns by wing, structure by file, files); the references as computed flows (routes, breaks, captures, checks, material); relations, summary and ply-by-ply detail no longer sent |
+| Guide v10 | the large view and the references' plans; flows over several moves as computed; no square-level facts, next moves or prescriptions |
+| Review | each card's level (strategic, mixed, tactical); "useful" as a plan or the position's character |
+
+Blind review, v8 and v10 mixed (Codex, one session): strategic cards 32 → 79 and tactical 33 → 1,
+useful 41 → 74; wrong sentences 7.3 → 13.7 in 100, mostly the references' flows retold out of order
+and games taken from a neighbouring position. Record: PX-D §25.
+
+Tests: the large view, a reference's flow, a pawn break, the review's level (4 new, 2 changed). No
+score row: the harness is unchanged.
