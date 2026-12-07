@@ -392,10 +392,10 @@ def test_a_references_flow_names_routes_breaks_checks_and_material():
     board = chess.Board("r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5")
     text = plan_ko(board, ["e1g1", "d7d6", "d2d3", "c8g4", "c3a4", "c5b6", "a4b6", "a7b6", "c2c3", "b6b5"])
     assert "- 백이 5.O-O로 킹사이드 캐슬링." in text
-    assert "- 백 기물의 이동: 나이트 c3→a4→b6." in text
-    assert "- 흑 기물의 이동: 비숍 c8→g4; 비숍 c5→b6." in text
+    assert "- 백 기물의 이동: 나이트 c3→a4(7.Na4)→b6(8.Nxb6)." in text  # §26: each step with its move
+    assert "- 흑 기물의 이동: 비숍 c8→g4(6...Bg4); 비숍 c5→b6(7...Bb6)." in text
     assert "- 흑 폰의 전진: 5...d6(중앙), 8...axb6(퀸사이드), 9...b5(퀸사이드)." in text  # no pawn met: no break
-    assert "- 백이 잡은 것: 비숍." in text and "- 흑이 잡은 것: 나이트." in text
+    assert "- 백이 잡은 것: 비숍(8.Nxb6)." in text and "- 흑이 잡은 것: 나이트(8...axb6)." in text
     assert "- 기물 점수: 균형 → 균형." in text
 
 
@@ -404,5 +404,5 @@ def test_a_pawn_that_meets_a_pawn_is_a_break():
 
     text = plan_ko(chess.Board("4k3/8/8/3p4/8/8/2P5/4K3 w - - 0 30"), ["c2c4", "d5c4"])
     assert "30.c4(퀸사이드, 폰 브레이크)" in text and "30...dxc4(퀸사이드, 폰 브레이크)" in text
-    assert "- 흑이 잡은 것: 폰." in text and "- 기물 점수: 균형 → 흑 1점 앞섬." in text
+    assert "- 흑이 잡은 것: 폰(30...dxc4)." in text and "- 기물 점수: 균형 → 흑 1점 앞섬." in text
 

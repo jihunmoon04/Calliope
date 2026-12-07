@@ -740,7 +740,7 @@ def plan_ko(board: chess.Board, ucis: list[str]) -> str:
         if b.is_en_passant(move):
             taken = chess.Piece(chess.PAWN, not color)
         if taken and not b.is_castling(move):
-            took[color].append(KO[taken.piece_type])
+            took[color].append(f"{KO[taken.piece_type]}({san})")
             ident.pop(move.to_square, None)
         if b.is_castling(move):
             wing = "킹사이드" if chess.square_file(move.to_square) > 4 else "퀸사이드"
@@ -758,11 +758,11 @@ def plan_ko(board: chess.Board, ucis: list[str]) -> str:
         else:
             pid = ident.get(move.from_square, move.from_square)
             r = routes.setdefault(pid, [color, piece.piece_type, [chess.square_name(move.from_square)]])
-            r[2].append(chess.square_name(move.to_square))
+            r[2].append(f"{chess.square_name(move.to_square)}({san})")  # §26: when, so the order is not guessed
         ident[move.to_square] = ident.pop(move.from_square, move.from_square)
         b.push(move)
     end = {c: sum(VALUE[t] * len(b.pieces(t, c)) for t in VALUE) for c in chess.COLORS}
-    lines = [f"그 대국에서 이어진 {len(ucis)}수의 흐름 (코드가 계산한 것):"]
+    lines = [f"그 대국에서 이어진 {len(ucis)}수의 흐름 (코드가 계산한 것, 괄호 안은 그 수):"]
     for color in chess.COLORS:
         side, n = KO_SIDE[color], sum(wing_count[color].values())
         if not n:
