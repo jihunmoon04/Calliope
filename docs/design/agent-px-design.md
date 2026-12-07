@@ -1073,3 +1073,61 @@ a session, not across them.
 
 Not passed: the references' mark and the prescriptions'. The wrong sentences' mark is met.
 
+## 24. Guide v9: the summary in Korean, the pieces lost and the last plies (2026-12-07)
+
+The owner (2026-12-07) asked for the fixes that could be made at once to §23's remainders.
+
+**The changes** (branch `agent/px-v9`):
+- **The summary in Korean** (`packet.summary`): the writer copies its sentences rather than
+  translating them ("백은 9.O-O로 킹사이드 캐슬링을 했다. 백 킹은 g1에 있다.").
+- **New lines in it:**
+  - the pieces each side has lost so far ("지금까지 백은 룩 1개와 폰 2개를 잃었다.");
+  - the last two plies, each with the piece, its squares and what it took;
+  - a trade on one square ("직전 두 수로 룩끼리 교환됐다.").
+- **The structure's king lines** no longer carry the castling rights: "castling: none" beside a
+  castled king was a likely source of "White has not castled".
+- **A bug from v8:** the summary's material function had the name of the structure's per-side
+  counts and replaced them, so since v8 the packet had no per-side piece list. The counts are back
+  (`_counts`).
+- **Guide v9:**
+  - castling, material, losses, passed pawns and queens only as the summary states them, with
+    §23's misreadings as examples;
+  - the prescriptions listed (「~해야」, 「~필요」, 「~중요하」, 「~하는 것이 좋다」…) and
+    rewritten by example as statements of the board or of the reference game.
+
+**The review:** v8 and v9 on the same two games, 184 cards mixed blind, one Codex session
+(`p3h-key.json`, `ratings-v8v9-codex.json`). v9 cost $0.073, the same as v8. The packet shown to the
+rater was rebuilt by v9's code for both versions: the facts are the same, their wording differs.
+
+| Codex, same session | v8 | v9 |
+| --- | --- | --- |
+| Sentences | 234 | 224 |
+| Wrong in 100 | 6.8 | 6.7 |
+| Board / invented | 15 / 1 | 14 / 1 |
+| Castling, material, passed pawns misread | 9 | 3 |
+| Cards read as prescriptions | 2 | 2 |
+| 「해야」, 「필요」, 「중요하」 in the cards | 6 | 1 |
+| References yes / weak / no | 24 / 26 / 6 | 25 / 24 / 13 |
+| Useful yes / some / no | 81 / 11 / 0 | 81 / 9 / 2 |
+
+**What changed:**
+- The misreadings v9 aimed at fell from 9 to 3, none of them castling: two piece counts ("each
+  side has a knight" with Black's knights gone; "a pawn ending" with a white knight left) and one
+  last ply read with the capturer reversed.
+- Prescription words fell from six to one. The rater read two cards of each version as
+  prescriptions; v9's are "Black has to finish developing" (the one word left) and a reference's
+  knight capture read as a hint.
+
+**What did not:**
+- The wrong sentences in all stayed at 6.7 in 100. Other errors rose:
+  - board geometry, 7: a pin's line, a king behind its pawn, a rook's reach, a king "returning";
+  - references' moves retold wrongly, 4;
+  - one game taken from the neighbouring position's references in the batch (ply 64 retold ply
+    71's game), which §22's labels had made rare.
+  One run cannot tell whether this rise is v9's or the run's.
+- References rated no rose from 6 to 13; the guide's reference rules are unchanged.
+- Two v9 cards let the packet's wording into the text ("as the summary and the relations state",
+  "with no reference, only the character"); the rater did not mark them.
+
+The marks: wrong sentences under 10 (met, as v8); references half yes (not met); no prescriptions
+(not met).

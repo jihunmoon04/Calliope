@@ -2814,3 +2814,18 @@ session: the rater varies between sessions. Record: PX-D §23.
 Tests: the summary (castling, material, passed pawns) and a reference's checks (2 new). No score
 row: the harness is unchanged.
 
+## 2026-12-07 — PX: guide v9, the summary in Korean with the pieces lost and the last plies (branch `agent/px-v9`)
+
+The owner asked for the fixes that could be made at once to v8's remainders.
+
+| Part | Change |
+| --- | --- |
+| Packet | the summary in Korean; the pieces each side has lost; the last two plies and a trade; no castling rights in the king lines; the per-side counts back (shadowed since v8) |
+| Guide v9 | those facts only as summarised, with v8's misreadings as examples; prescriptions listed and rewritten as statements |
+
+Blind review, v8 and v9 mixed on the same two games (Codex, one session): wrong sentences 6.8 →
+6.7 in 100. The misreadings aimed at fell from 9 to 3 and prescription words from six to one, but
+geometry and reference errors rose, and references rated no went from 6 to 13. Record: PX-D §24.
+
+Tests: the Korean summary, the pieces lost, the last plies and a trade, the per-side counts
+(3 new, 1 changed). No score row: the harness is unchanged.
