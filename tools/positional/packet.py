@@ -26,6 +26,14 @@ SHOWN = 10  # plies of a reference shown after its position
 VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
 NAMES = {chess.PAWN: "pawn", chess.KNIGHT: "knight", chess.BISHOP: "bishop", chess.ROOK: "rook",
          chess.QUEEN: "queen", chess.KING: "king"}  # fmt: skip
+# §24: the summary in Korean, so the writer copies it rather than translates it
+KO = {chess.PAWN: "폰", chess.KNIGHT: "나이트", chess.BISHOP: "비숍", chess.ROOK: "룩", chess.QUEEN: "퀸",
+      chess.KING: "킹"}  # fmt: skip
+KO_OBJ = {chess.PAWN: "폰을", chess.KNIGHT: "나이트를", chess.BISHOP: "비숍을", chess.ROOK: "룩을",
+          chess.QUEEN: "퀸을", chess.KING: "킹을"}  # fmt: skip
+KO_TO = {chess.KNIGHT: "나이트로", chess.BISHOP: "비숍으로", chess.ROOK: "룩으로", chess.QUEEN: "퀸으로"}
+KO_SIDE = {chess.WHITE: "백", chess.BLACK: "흑"}
+START = {chess.PAWN: 8, chess.KNIGHT: 2, chess.BISHOP: 2, chess.ROOK: 2, chess.QUEEN: 1}
 
 
 @dataclass
@@ -40,6 +48,7 @@ class Position:
     dropped: list[dict] = field(default_factory=list)  # filter 1's drops
     first: bool = False  # the first out-of-book card
     castled: dict = field(default_factory=dict)  # §23: {"White": "7.O-O", …}, from the game's own moves
+    recent: list = field(default_factory=list)  # §24: the last two plies, (fen_before, san)
 
 
 def numbered(board_before: chess.Board, san: str) -> str:
@@ -133,7 +142,8 @@ def candidates(result: dict, context: dict | None) -> list[Position]:
             opening = {"eco": last["eco"], "name": last["name"], "ply": last["ply"],
                        "in_book": n - book_end <= BOOK_NEAR}  # fmt: skip
         out.append(Position(ply=n, fen=p["fen_after"], san=numbered(chess.Board(p["fen_before"]), p["san"]),
-                            evaluation=ev, best=best.get("san"), opening=opening, castled=dict(castled)))  # fmt: skip
+                            evaluation=ev, best=best.get("san"), opening=opening, castled=dict(castled),
+                            recent=[(q["fen_before"], q["san"]) for q in plies[max(0, i - 1) : i + 1]]))  # fmt: skip
     return out
 
 
@@ -262,7 +272,7 @@ def _squares(bb: int) -> str:
     return ", ".join(chess.square_name(s) for s in chess.scan_forward(bb)) or "-"
 
 
-def _material(board: chess.Board) -> str:
+def _counts(board: chess.Board) -> str:
     parts = []
     for color, name in ((chess.WHITE, "White"), (chess.BLACK, "Black")):
         pieces = []
@@ -310,14 +320,10 @@ def structure(board: chess.Board) -> str:
         own = [
             s for s in shield if board.piece_type_at(s) == chess.PAWN and board.color_at(s) == color
         ]
-        rights = []
-        if board.has_kingside_castling_rights(color):
-            rights.append("O-O")
-        if board.has_queenside_castling_rights(color):
-            rights.append("O-O-O")
+        # §24: castling only in the summary ("castling: none" beside a castled king was misread)
         lines.append(f"{name} king: {chess.square_name(king)}; pawns in front of it: "
-                     f"{', '.join(chess.square_name(s) for s in own) or 'none'}; castling: {' and '.join(rights) or 'none'}")  # fmt: skip
-    lines.append(f"Material: {_material(board)}")
+                     f"{', '.join(chess.square_name(s) for s in own) or 'none'}")  # fmt: skip
+    lines.append(f"Material: {_counts(board)}")
     return "\n".join(lines)
 
 
@@ -517,19 +523,29 @@ def ref_label(ply: int, i: int) -> str:
     return f"P{ply}-R{i}"
 
 
-def _castling(board: chess.Board, color: chess.Color, name: str, castled: dict) -> str:
+def _castling(board: chess.Board, color: chess.Color, castled: dict) -> str:
+    side, name = KO_SIDE[color], "White" if color == chess.WHITE else "Black"
     king = chess.square_name(board.king(color))
     if castled.get(name):
-        side = "queenside" if castled[name].rstrip("+#").endswith("O-O-O") else "kingside"
-        return f"{name} has castled {side} ({castled[name]}); its king is on {king}"
+        wing = "퀸사이드" if castled[name].rstrip("+#").endswith("O-O-O") else "킹사이드"
+        return f"{side}은 {castled[name]}로 {wing} 캐슬링을 했다. {side} 킹은 {king}에 있다."
     home = chess.E1 if color == chess.WHITE else chess.E8
-    rights = [s for s, has in (("kingside", board.has_kingside_castling_rights(color)),
-                               ("queenside", board.has_queenside_castling_rights(color))) if has]  # fmt: skip
+    rights = [s for s, has in (("킹사이드", board.has_kingside_castling_rights(color)),
+                               ("퀸사이드", board.has_queenside_castling_rights(color))) if has]  # fmt: skip
     if rights:
-        return f"{name} has not castled; its king is on {king} and can still castle {' and '.join(rights)}"
+        return f"{side}은 아직 캐슬링하지 않았다. {side} 킹은 {king}에 있고, {'와 '.join(rights)}로 캐슬링할 수 있다."
     if board.king(color) == home:
-        return f"{name} has not castled; its king is on {king} and can no longer castle"
-    return f"{name} has not castled; its king has moved to {king} and can no longer castle"
+        return f"{side}은 캐슬링하지 않았다. {side} 킹은 {king}에 있고, 더는 캐슬링할 수 없다."
+    return f"{side}은 캐슬링하지 않았다. {side} 킹은 움직여서 지금 {king}에 있고, 더는 캐슬링할 수 없다."
+
+
+def _listed(items: list[str], last: str) -> str:
+    """"룩 1개와 폰 2개" and a particle after the last (every item ends in 개)."""
+
+    return "와 ".join(items) + last
+
+
+ORDER = (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.PAWN)
 
 
 def _material(board: chess.Board) -> str:
@@ -537,17 +553,56 @@ def _material(board: chess.Board) -> str:
 
     points = {c: sum(VALUE[t] * len(board.pieces(t, c)) for t in VALUE) for c in chess.COLORS}
     extra = {chess.WHITE: [], chess.BLACK: []}
-    for t in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.PAWN):
+    for t in ORDER:
         d = len(board.pieces(t, chess.WHITE)) - len(board.pieces(t, chess.BLACK))
         if d:
-            who = chess.WHITE if d > 0 else chess.BLACK
-            extra[who].append(f"{abs(d)} {NAMES[t]}{'s' if abs(d) > 1 else ''}")
+            extra[chess.WHITE if d > 0 else chess.BLACK].append(f"{KO[t]} {abs(d)}개")
     diff = points[chess.WHITE] - points[chess.BLACK]
-    head = ("Material is level" if diff == 0 else
-            f"{'White' if diff > 0 else 'Black'} is ahead in material by {abs(diff)} point{'s' if abs(diff) > 1 else ''}")
-    more = "; ".join(f"{'White' if c == chess.WHITE else 'Black'} has {' and '.join(extra[c])} more"
-                     for c in chess.COLORS if extra[c])  # fmt: skip
-    return f"{head} ({points[chess.WHITE]} against {points[chess.BLACK]})" + (f": {more}" if more else ": the same pieces")
+    head = f"기물 점수는 백 {points[chess.WHITE]}점, 흑 {points[chess.BLACK]}점이다. " + (
+        "점수는 같다." if diff == 0 else f"{KO_SIDE[chess.WHITE if diff > 0 else chess.BLACK]}이 {abs(diff)}점 앞선다.")
+    more = [f"{KO_SIDE[c]}은 {_listed(extra[c], '가')} 더 많" for c in chess.COLORS if extra[c]]
+    return head + " " + ("고, ".join(more) + "다." if more else "양쪽 기물 구성이 같다.")
+
+
+def _lost(board: chess.Board) -> str:
+    """§24: what each side has lost so far ("no pieces exchanged" was said after a rook exchange)."""
+
+    out = []
+    for c in chess.COLORS:
+        gone = [f"{KO[t]} {START[t] - len(board.pieces(t, c))}개" for t in ORDER
+                if START[t] > len(board.pieces(t, c))]  # fmt: skip
+        out.append(f"{KO_SIDE[c]}은 {_listed(gone, '를')} 잃었다." if gone else f"{KO_SIDE[c]}은 잃은 기물이 없다.")
+    return "지금까지 " + " ".join(out)
+
+
+def _ply_ko(fen_before: str, san: str) -> tuple[str, chess.Square | None, int | None]:
+    """One ply in Korean: the piece, its squares and what it took; also where and what it took."""
+
+    b = chess.Board(fen_before)
+    move = b.parse_san(san)
+    piece = b.piece_at(move.from_square)
+    side = KO_SIDE[piece.color]
+    if b.is_castling(move):
+        return f"{numbered(b, san)}: {side} 캐슬링", None, None
+    taken = b.piece_at(move.to_square)
+    if b.is_en_passant(move):
+        taken = chess.Piece(chess.PAWN, not piece.color)
+    text = (f"{numbered(b, san)}: {side} {KO[piece.piece_type]} "
+            f"{chess.square_name(move.from_square)}→{chess.square_name(move.to_square)}")  # fmt: skip
+    text += f", {KO_SIDE[taken.color]} {KO_OBJ[taken.piece_type]} 잡았다" if taken else ", 잡은 기물 없음"
+    if move.promotion:
+        text += f", {KO_TO[move.promotion]} 승격"
+    return text, move.to_square, (taken.piece_type if taken else None)
+
+
+def _recent(pos: Position) -> list[str]:
+    plies = [_ply_ko(f, s) for f, s in pos.recent]
+    lines = [f"- 직전 수 {t}" for t, _, _ in plies]
+    if len(plies) == 2 and plies[0][2] and plies[1][2] and plies[0][1] == plies[1][1]:
+        a, b = plies[0][2], plies[1][2]
+        lines.append(f"- 직전 두 수로 {KO[a]}끼리 교환됐다." if a == b
+                     else f"- 직전 두 수로 {chess.square_name(plies[1][1])}에서 기물을 주고받았다.")  # fmt: skip
+    return lines
 
 
 def summary(pos: Position, board: chess.Board) -> str:
@@ -555,14 +610,18 @@ def summary(pos: Position, board: chess.Board) -> str:
 
     facts = PawnsFamily().compute(SimpleNamespace(board=board))
     passed = {c: [p.square for p in facts.pawns if p.color == c and p.passed] for c in ("white", "black")}
-    queens = [n for c, n in ((chess.WHITE, "White"), (chess.BLACK, "Black")) if board.pieces(chess.QUEEN, c)]
+    queens = [c for c in chess.COLORS if board.pieces(chess.QUEEN, c)]
+    queen_text = ("양쪽 퀸이 모두 남아 있다." if len(queens) == 2 else
+                  f"{KO_SIDE[queens[0]]} 퀸만 남아 있다." if queens else "양쪽 퀸이 모두 없다.")  # fmt: skip
     lines = [
-        "Summary (computed; state these as they are, and nothing about castling, material or passed pawns beyond them):",
-        f"- {_castling(board, chess.WHITE, 'White', pos.castled)}.",
-        f"- {_castling(board, chess.BLACK, 'Black', pos.castled)}.",
-        f"- {_material(board)}.",
-        f"- Passed pawns: White {', '.join(passed['white']) or 'none'}; Black {', '.join(passed['black']) or 'none'}.",
-        f"- Queens on the board: {', '.join(queens) if queens else 'none'}.",
+        "요약 (코드가 계산한 사실. 캐슬링, 기물, 잡힌 기물, 통과 폰, 퀸에 대해서는 이 문장을 그대로 옮기고, 이 밖의 말은 하지 않는다):",
+        f"- {_castling(board, chess.WHITE, pos.castled)}",
+        f"- {_castling(board, chess.BLACK, pos.castled)}",
+        f"- {_material(board)}",
+        f"- {_lost(board)}",
+        *_recent(pos),
+        f"- 통과 폰: 백 {', '.join(passed['white']) or '없음'}, 흑 {', '.join(passed['black']) or '없음'}.",
+        f"- {queen_text}",
     ]
     return "\n".join(lines)
 

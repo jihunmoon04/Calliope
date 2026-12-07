@@ -338,22 +338,59 @@ def test_references_are_labelled_by_position_and_a_neighbours_label_is_not_cited
 
 
 def test_the_summary_states_castling_material_and_passed_pawns():
-    """§23: what v7 misread, computed: castling from the game's moves, the material in words."""
+    """§23-§24: what v7 misread, computed and in Korean: castling from the game's moves, the material."""
 
     from tools.positional.packet import summary
 
     cands = candidates(_result(), CONTEXT)
     pos = next(c for c in cands if c.ply >= 16)
     text = summary(pos, chess.Board(pos.fen))
-    assert "- White has castled kingside (5.O-O); its king is on g1." in text
-    assert "- Black has castled kingside (8...O-O); its king is on g8." in text
-    assert "Material is level (39 against 39): the same pieces." in text
+    assert "- 백은 5.O-O로 킹사이드 캐슬링을 했다. 백 킹은 g1에 있다." in text
+    assert "- 흑은 8...O-O로 킹사이드 캐슬링을 했다. 흑 킹은 g8에 있다." in text
+    assert "- 기물 점수는 백 39점, 흑 39점이다. 점수는 같다. 양쪽 기물 구성이 같다." in text
+    assert "- 지금까지 백은 잃은 기물이 없다. 흑은 잃은 기물이 없다." in text
     board = chess.Board("4k3/3p4/8/8/8/8/PP6/4K2N w - - 0 1")
     pos = Position(ply=40, fen=board.fen(), san="40.Kf1", evaluation=None, best=None, opening=None)
     text = summary(pos, board)
-    assert "- White has not castled; its king is on e1 and can no longer castle." in text
-    assert "White is ahead in material by 4 points (5 against 1): White has 1 knight and 1 pawn more." in text
-    assert "Passed pawns: White a2, b2; Black d7." in text
+    assert "- 백은 캐슬링하지 않았다. 백 킹은 e1에 있고, 더는 캐슬링할 수 없다." in text
+    assert "- 기물 점수는 백 5점, 흑 1점이다. 백이 4점 앞선다. 백은 나이트 1개와 폰 1개가 더 많다." in text
+    assert "흑은 퀸 1개와 룩 2개와 비숍 2개와 나이트 2개와 폰 7개를 잃었다." in text
+    assert "- 통과 폰: 백 a2, b2, 흑 d7." in text and "- 양쪽 퀸이 모두 없다." in text
+    board = chess.Board("1N4k1/5p2/p3p2p/1p4pP/6R1/5PK1/2r5/8 b - - 5 36")
+    pos = Position(ply=71, fen=board.fen(), san="36.Nb8", evaluation=None, best=None, opening=None)
+    assert "흑이 1점 앞선다. 백은 나이트 1개가 더 많고, 흑은 폰 4개가 더 많다." in summary(pos, board)
+
+
+def test_the_summary_names_the_last_two_plies_and_an_exchange():
+    """§24: "no pieces exchanged" was said just after a rook exchange."""
+
+    from tools.positional.packet import summary
+
+    first = chess.Board("r2r2k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 30")
+    second = first.copy()
+    second.push_san("Rxd8+")
+    after = second.copy()
+    after.push_san("Rxd8")
+    pos = Position(ply=60, fen=after.fen(), san="30...Rxd8", evaluation=None, best=None, opening=None,
+                   recent=[(first.fen(), "Rxd8+"), (second.fen(), "Rxd8")])  # fmt: skip
+    text = summary(pos, after)
+    assert "- 직전 수 30.Rxd8+: 백 룩 d1→d8, 흑 룩을 잡았다" in text
+    assert "- 직전 수 30...Rxd8: 흑 룩 a8→d8, 백 룩을 잡았다" in text
+    assert "- 직전 두 수로 룩끼리 교환됐다." in text
+    assert "- 지금까지 백은 퀸 1개와 룩 2개와 비숍 2개와 나이트 2개와 폰 5개를 잃었다." in text
+    quiet = Position(ply=59, fen=second.fen(), san="30.Rxd8+", evaluation=None, best=None, opening=None,
+                     recent=[(first.fen(), "Rxd8+")])  # fmt: skip
+    assert "교환됐다" not in summary(quiet, second)
+
+
+def test_the_structure_lists_each_sides_pieces():
+    """§24: since v8 the summary's material had the counts' name and replaced them."""
+
+    from tools.positional.packet import structure
+
+    text = structure(chess.Board("4k3/3p4/8/8/8/8/PP6/4K2N w - - 0 1"))
+    assert "Material: White: 1 knight, 2 pawns (5 points); Black: 1 pawn (1 points)" in text
+    assert "castling" not in text
 
 
 def test_a_references_checks_are_spelled_out():
