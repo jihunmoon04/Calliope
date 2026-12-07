@@ -382,6 +382,21 @@ def test_the_large_view_names_wings_files_and_kings():
     assert "- 폰이 더 많은 날개: 흑은 퀸사이드에 1개." in text
     assert "- 백의 폰: 고립 폰 d파일." in text and "- 흑의 폰: 고립·이중·후진·통과 폰 없음." in text  # c7 is beside d5
     assert "- 열린 파일: e. 반열린 파일: 백 쪽 c, 흑 쪽 없음." in text and "- 서로 막힌 폰: d파일." in text
+    assert "- 폰 배치: 양쪽 폰의 파일 배치가 달라 대칭 구조가 아니다 (흑에만 폰이 있는 파일: c)." in text
+
+
+def test_the_large_view_says_when_the_pawns_are_symmetric():
+    """§28: equal counts by wing were read as symmetry; the packet now says which it is."""
+
+    from tools.positional.packet import large
+
+    pos = Position(ply=8, fen=chess.STARTING_FEN, san="4...Nf6", evaluation={"cp": 20}, best=None, opening=None)
+    text = large(pos, chess.Board())
+    assert "- 폰 배치: 양쪽 폰이 같은 파일에 같은 수로 있다(대칭 구조)." in text and "폰이 더 많은 날개" not in text
+    board = chess.Board("rnbqkbnr/pp2pppp/2p5/8/3P4/8/PPP2PPP/RNBQKBNR w KQkq - 0 4")  # same wing counts, other files
+    text = large(pos, board)
+    assert "- 폰 배치: 양쪽 폰의 파일 배치가 달라 대칭 구조가 아니다 (백에만 폰이 있는 파일: d; 흑에만 폰이 있는 파일: e)." in text
+    assert "어느 날개에서도 폰 수가 같다" not in text
 
 
 def test_a_references_flow_names_routes_breaks_checks_and_material():

@@ -2847,3 +2847,18 @@ Blind review, v10 and v12 mixed (Codex, one session): wrong sentences 18.0 → 1
 pawns on every wing" read as a symmetric structure (16 sentences). Record: PX-D §27.
 
 Tests: unchanged (51 pass). No score row: the harness is unchanged.
+
+## 2026-12-07 — PX: guide v12 merged; guide v13, the pawns' symmetry computed (branch `agent/px-v13`)
+
+Merged to main as 9f90186: guides v10 and v12 (PX-D §25, §27). Then v13:
+
+| Part | Change |
+| --- | --- |
+| Packet | whether the pawns are symmetric (same files, same numbers) and which files differ; the "equal pawns by wing" line removed |
+| Guide v13 | the symmetry among the computed facts |
+
+Blind review, v12 and v13 mixed (Codex, one session): wrong sentences 15.8 → 15.1 in 100; the
+symmetry errors 14 → 0, invented 2 → 0. The references' retellings (about 22) are now the largest
+cause, then material read as pieces (4). Record: PX-D §28.
+
+Tests: the symmetry, both ways (1 new, 1 changed). No score row: the harness is unchanged.
