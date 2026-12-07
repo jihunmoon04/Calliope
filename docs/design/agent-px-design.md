@@ -1130,3 +1130,48 @@ from 32 to 79, useful by the new measure from 41 to 74.
 
 The marks: wrong sentences under 10 (not met); references half yes (38 of 84, not met); no
 prescriptions (not met, 2).
+
+## 26. Guide v11: the flows timed, a freer guide (2026-12-07)
+
+The owner (2026-12-07): fix §25's errors without constraining the model; let the cards follow the
+game's flow naturally, in the large.
+
+**The changes** (branch `agent/px-v11`, from v10):
+- **The flows timed:** each step of a piece's route and each capture carries its move
+  ("나이트 c3→a4(7.Na4)→b6(8.Nxb6)"), for §25's retellings out of order.
+- **Three positions a request** instead of six, for §25's games taken from a neighbour.
+- **Guide v11:** what to write rather than what not to; the cards telling the game's flow from one
+  position to the next; the references' plans over several moves in their order.
+  - A first draft without form rules doubled the cards' length (124 → 191 characters, 36 over 200),
+    and brought labels into the text (5), references without names (34, copying an example that
+    said 「참고 대국」 for the names) and prescription words (15). It was not reviewed.
+  - The reviewed draft keeps the form: two sentences within 200 characters, players by surname,
+    no prescription words. The content is left open.
+
+**The review:** v10 and v11 on the same two games, 183 cards mixed blind, one Codex session
+(`p3j-key.json`, `ratings-v10v11-codex.json`). v11 cost $0.057.
+
+| Codex, same session | v10 | v11 |
+| --- | --- | --- |
+| Sentences | 211 | 253 |
+| Wrong in 100 | 11.8 | 23.3 |
+| Board / invented | 22 / 3 | 57 / 2 |
+| Level strategic / mixed / tactical | 76 / 13 / 2 | 74 / 18 / 0 |
+| Useful yes / some / no | 72 / 13 / 6 | 89 / 1 / 2 |
+| References yes / weak / no | 38 / 40 / 6 | 43 / 43 / 2 |
+| Cards read as prescriptions | 2 | 3 |
+
+The same v10 cards had 13.7 in §25's session.
+
+**What happened:** freer cards made more claims, and more of them were wrong.
+- **Readings of the board the packet does not give, about 25:** a bishop "aiming at d4" from f5, a
+  knight "eyeing c3" from b4, "symmetric pawns" where the wings' counts are equal but the files are
+  not, "can make passed pawns" of pawns already passed, a queen exchange not yet complete.
+- **The references retold, about 20:** captures named wrongly (a rook taken for a pawn), a sequence
+  told in another order despite the timed flows, a second reference mixed into a card.
+- Useful rose (72 → 89 yes) and prescriptions stayed rare; the level stayed strategic.
+
+**Reading:** the rules v10 had were holding accuracy, not only form. The timed flows and the smaller
+batches did not show their effect beside the guide's change; they are untested on their own.
+
+The marks: none met (wrong 23.3; references 43 of 88 yes; prescriptions 3).

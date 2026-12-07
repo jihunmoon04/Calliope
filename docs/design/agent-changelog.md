@@ -2831,3 +2831,20 @@ and games taken from a neighbouring position. Record: PX-D §25.
 
 Tests: the large view, a reference's flow, a pawn break, the review's level (4 new, 2 changed). No
 score row: the harness is unchanged.
+
+## 2026-12-07 — PX: guide v11, the flows timed and a freer guide (branch `agent/px-v11`)
+
+The owner asked to fix v10's errors without constraining the model, in the large.
+
+| Part | Change |
+| --- | --- |
+| Packet | a reference's flow gives each step and capture with its move |
+| Writer | three positions a request instead of six |
+| Guide v11 | what to write rather than what not to; the game's flow from position to position; form kept (two sentences, players by surname, no prescription words) |
+
+Blind review, v10 and v11 mixed (Codex, one session): wrong sentences 11.8 → 23.3 in 100; the freer
+cards read the board beyond the packet and retold the references wrongly more often. Useful rose
+(72 → 89 yes). Not to be merged as it is. Record: PX-D §26.
+
+Tests: a flow's steps and captures with their moves (2 changed). No score row: the harness is
+unchanged.
