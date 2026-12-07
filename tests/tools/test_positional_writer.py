@@ -406,18 +406,40 @@ def test_a_references_flow_names_routes_breaks_checks_and_material():
 
     board = chess.Board("r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5")
     text = plan_ko(board, ["e1g1", "d7d6", "d2d3", "c8g4", "c3a4", "c5b6", "a4b6", "a7b6", "c2c3", "b6b5"])
-    assert "- 백이 5.O-O로 킹사이드 캐슬링." in text
-    assert "- 백 기물의 이동: 나이트 c3→a4→b6." in text
-    assert "- 흑 기물의 이동: 비숍 c8→g4; 비숍 c5→b6." in text
-    assert "- 흑 폰의 전진: 5...d6(중앙), 8...axb6(퀸사이드), 9...b5(퀸사이드)." in text  # no pawn met: no break
-    assert "- 백이 잡은 것: 비숍." in text and "- 흑이 잡은 것: 나이트." in text
-    assert "- 기물 점수: 균형 → 균형." in text
+    assert "- 백 기물의 이동(처음 움직인 차례대로): 킹사이드 캐슬링; 나이트 c3→a4→b6." in text  # §29: castling in its turn
+    assert "- 흑 기물의 이동(처음 움직인 차례대로): 비숍 c8→g4; 비숍 c5→b6." in text
+    assert ("- 흑 폰의 전진: 5...d6(중앙), 8...axb6(퀸사이드), 9...b5(퀸사이드). "
+            "모두 상대 폰과 닿지 않은 전진이다(폰 브레이크가 아니다).") in text  # fmt: skip
+    assert "- 백이 잡은 것: b6의 비숍(나이트로)." in text and "- 흑이 잡은 것: b6의 나이트(폰으로)." in text
+    assert "- 기물 점수(폰 포함): 균형 → 균형." in text
 
 
 def test_a_pawn_that_meets_a_pawn_is_a_break():
     from tools.positional.packet import plan_ko
 
     text = plan_ko(chess.Board("4k3/8/8/3p4/8/8/2P5/4K3 w - - 0 30"), ["c2c4", "d5c4"])
-    assert "30.c4(퀸사이드, 폰 브레이크)" in text and "30...dxc4(퀸사이드, 폰 브레이크)" in text
-    assert "- 흑이 잡은 것: 폰." in text and "- 기물 점수: 균형 → 흑 1점 앞섬." in text
+    assert "- 백 폰의 전진: 30.c4(퀸사이드, 폰 브레이크)." in text and "30...dxc4(퀸사이드, 폰 브레이크)." in text
+    assert "폰 브레이크가 아니다" not in text
+    assert "- 흑이 잡은 것: c4의 폰(폰으로)." in text and "- 기물 점수(폰 포함): 균형 → 흑 1점 앞섬." in text
+
+
+def test_a_rooks_and_a_queens_straight_steps_are_named_by_file_or_rank():
+    """§29: v13 told a2→e2 as 「2파일」 and d8→d5 as 「d파일로 돌렸다」."""
+
+    from tools.positional.packet import plan_ko
+
+    text = plan_ko(chess.Board("3r2k1/8/8/8/8/8/q7/4K3 b - - 0 40"), ["a2e2", "e1e2", "d8d2"])
+    assert "퀸 a2→e2(2랭크 안에서)" in text and "룩 d8→d2(d파일 안에서)" in text and "킹 e1→e2." in text
+
+
+def test_the_material_says_the_points_the_pieces_and_the_pawns_apart():
+    """§29: 「기물은 흑이 2점 앞선다」 counted the pawns and was read as the pieces."""
+
+    from tools.positional.packet import _material_ko
+
+    # White: knight against Black's bishop, Black two pawns more
+    board = chess.Board("4kb2/pppp4/8/8/8/8/PP6/4KN2 w - - 0 30")
+    assert _material_ko(board) == ("기물 점수(폰 포함)는 흑이 2점 앞선다. 폰을 뺀 기물 점수는 같다(백은 나이트 1개, "
+                                   "흑은 비숍 1개가 더 많다). 폰은 흑이 2개 더 많다.")  # fmt: skip
+    assert _material_ko(chess.Board()) == "기물 점수(폰 포함)는 균형이다. 폰을 뺀 기물 점수는 같다(구성도 같다). 폰 수는 같다."
 
