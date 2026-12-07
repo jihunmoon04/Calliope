@@ -667,6 +667,20 @@ def _eval_ko(ev: dict | None) -> str:
     return f"{side}이 낫다" if abs(cp) < 300 else f"{side}이 크게 앞선다"
 
 
+def _symmetry_ko(board: chess.Board) -> str:
+    """§28: whether the pawns stand on the same files in the same numbers (v12 read "equal pawns on
+    every wing" as a symmetric structure), and if not, which files differ."""
+
+    per = {c: [sum(1 for sq in board.pieces(chess.PAWN, c) if chess.square_file(sq) == f) for f in range(8)]
+           for c in chess.COLORS}  # fmt: skip
+    if per[chess.WHITE] == per[chess.BLACK]:
+        return "양쪽 폰이 같은 파일에 같은 수로 있다(대칭 구조)."
+    only = {c: [chess.FILE_NAMES[f] for f in range(8) if per[c][f] and not per[not c][f]] for c in chess.COLORS}
+    parts = [f"{KO_SIDE[c]}에만 폰이 있는 파일: {', '.join(only[c])}" for c in chess.COLORS if only[c]]
+    head = "양쪽 폰의 파일 배치가 달라 대칭 구조가 아니다"
+    return head + (f" ({'; '.join(parts)})." if parts else " (같은 파일에 놓인 폰의 수가 다르다).")
+
+
 def large(pos: Position, board: chess.Board) -> str:
     """The position in the large, in Korean: the phase, the kings, the material, the engine in words,
     the pawns by wing and the structure's features by file."""
@@ -689,7 +703,9 @@ def large(pos: Position, board: chess.Board) -> str:
             more[who].append(f"{name}에 {abs(n[chess.WHITE] - n[chess.BLACK])}개")
     lines.append(f"- 날개별 폰: {', '.join(counts)}.")
     said = [f"{KO_SIDE[c]}은 {', '.join(more[c])}" for c in chess.COLORS if more[c]]
-    lines.append(f"- 폰이 더 많은 날개: {'; '.join(said)}." if said else "- 어느 날개에서도 폰 수가 같다.")
+    if said:
+        lines.append(f"- 폰이 더 많은 날개: {'; '.join(said)}.")
+    lines.append(f"- 폰 배치: {_symmetry_ko(board)}")
     for color, key in ((chess.WHITE, "white"), (chess.BLACK, "black")):
         own = [p for p in facts.pawns if p.color == key]
         feats = []
