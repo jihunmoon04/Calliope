@@ -159,29 +159,58 @@ def select_all(cands: list[Position]) -> list[Position]:
     return list(cands)
 
 
-def assign(
-    positions: list[Position], found: dict[int, list[dict]], engine=None, cache: dict | None = None
-) -> None:
-    """§19: each position's references from its nearest games, in ply order. A game given to a
-    position within `RECENT` plies before is passed over, so neighbouring cards do not cite the same
-    game; filter 1's verdicts are kept by (game, ply), as neighbours share their nearest games."""
+class Cancelled(Exception):
+    """A run stopped from outside (the server shutting down)."""
+
+
+def _verdicts(engines: list, refs: list[dict], cache: dict) -> None:
+    """Filter 1 on the references not yet judged, shared out over the engines, into `cache`."""
 
     from tools.positional.filters import blunder
 
+    todo = [r for r in refs if (r["game"], r["ply"]) not in cache]
+    if not todo:
+        return
+    if len(engines) == 1 or len(todo) == 1:
+        for r in todo:
+            cache[(r["game"], r["ply"])] = blunder(engines[0], r)
+        return
+    from concurrent.futures import ThreadPoolExecutor
+
+    shares = [todo[i :: len(engines)] for i in range(len(engines))]
+
+    def run(pair):
+        engine, share = pair
+        return [((r["game"], r["ply"]), blunder(engine, r)) for r in share]
+
+    with ThreadPoolExecutor(max_workers=len(engines)) as pool:
+        for part in pool.map(run, zip(engines, shares, strict=False)):
+            cache.update(part)
+
+
+def assign(positions: list[Position], found: dict[int, list[dict]], engine=None, cache: dict | None = None,
+           cancel=None) -> None:  # fmt: skip
+    """§19: each position's references from its nearest games, in ply order. A game given to a
+    position within `RECENT` plies before is passed over, so neighbouring cards do not cite the same
+    game; filter 1's verdicts are kept by (game, ply). `engine` is one engine or a list: one pass in
+    ply order, each position's candidates judged at once over the engines (§21: two halves of the
+    game kept two repeat maps)."""
+
+    engines = engine if isinstance(engine, list) else ([engine] if engine is not None else [])
     cache = {} if cache is None else cache
     recent: dict[int, int] = {}
     for pos in positions:
-        for ref in found.get(pos.ply, []):
-            if len(pos.references) >= WRITER_REFS:
-                break
-            last = recent.get(ref["game"])
-            if last is not None and pos.ply - last < RECENT:
-                continue
-            key = (ref["game"], ref["ply"])
-            if engine is not None and key not in cache:
-                cache[key] = blunder(engine, ref)
-            b = cache.get(key) if engine is not None else None
-            (pos.dropped if b else pos.references).append({**ref, **({"blunder": b} if b else {})})
+        if cancel is not None and cancel.is_set():
+            raise Cancelled
+        open_ = [r for r in found.get(pos.ply, [])
+                 if recent.get(r["game"]) is None or pos.ply - recent[r["game"]] >= RECENT]  # fmt: skip
+        while open_ and len(pos.references) < WRITER_REFS:
+            take, open_ = open_[: WRITER_REFS - len(pos.references)], open_[WRITER_REFS - len(pos.references) :]
+            if engines:
+                _verdicts(engines, take, cache)
+            for ref in take:
+                b = cache.get((ref["game"], ref["ply"])) if engines else None
+                (pos.dropped if b else pos.references).append({**ref, **({"blunder": b} if b else {})})
         for ref in pos.references:
             recent[ref["game"]] = pos.ply
 
@@ -377,6 +406,36 @@ def _short(board: chess.Board, squares) -> str:
     return ", ".join(out) or "nothing"
 
 
+def _en_passant(board: chess.Board) -> dict[int, set[int]]:
+    """The pawn that can be taken en passant, and the pawns that can take it (legally)."""
+
+    out: dict[int, set[int]] = {}
+    for move in board.legal_moves:
+        if board.is_en_passant(move):
+            victim = move.to_square + (-8 if board.turn == chess.WHITE else 8)
+            out.setdefault(victim, set()).add(move.from_square)
+    return out
+
+
+def _attackers(board: chess.Board, attackers, target: int, defenders, passant: dict) -> str:
+    """The attackers, each marked when it cannot take: pinned off the line, a king on a defended
+    piece, or en passant (§21)."""
+
+    out = []
+    for a in attackers:
+        piece = board.piece_at(a)
+        name = "pawn " + chess.square_name(a) if piece.piece_type == chess.PAWN else \
+            f"{LETTER[piece.piece_type]}{chess.square_name(a)}"  # fmt: skip
+        if a in passant.get(target, set()):
+            name += " (en passant)"
+        elif piece.piece_type == chess.KING and defenders:
+            name += " (cannot take: defended)"
+        elif board.is_pinned(piece.color, a) and not board.pin(piece.color, a) & chess.BB_SQUARES[target]:
+            name += " (pinned: cannot take)"
+        out.append(name)
+    return ", ".join(out) or "nothing"
+
+
 def relations(board: chess.Board) -> str:
     """PX-D §16: what the board's geometry settles, computed so that the writer need not work it out
     (P3's wrong sentences were misread attacks and defences): every piece or pawn under attack with
@@ -385,15 +444,15 @@ def relations(board: chess.Board) -> str:
 
     lines = []
     attacked, loose = [], []
+    passant = _en_passant(board)
     for sq, piece in sorted(board.piece_map().items()):
         if piece.piece_type == chess.KING:
             continue
-        enemy = list(board.attackers(not piece.color, sq))
+        enemy = sorted(set(board.attackers(not piece.color, sq)) | passant.get(sq, set()))
         own = list(board.attackers(piece.color, sq))
         if enemy:
-            attacked.append(
-                f"- {_tag(board, sq)}: attacked by {_short(board, enemy)}; defended by {_short(board, own)}"
-            )
+            attacked.append(f"- {_tag(board, sq)}: attacked by {_attackers(board, enemy, sq, own, passant)}; "
+                            f"defended by {_short(board, own)}")  # fmt: skip
         if not own:
             loose.append(_tag(board, sq))
     mover = "White" if board.turn == chess.WHITE else "Black"
@@ -401,7 +460,7 @@ def relations(board: chess.Board) -> str:
         f"{mover} is to move: {mover}'s next move comes first; a {'Black' if board.turn else 'White'} "
         f"piece that is attacked can be taken before {'Black' if board.turn else 'White'} moves it."
     )
-    lines.append("Pieces and pawns under attack (geometric: pins not taken into account):")
+    lines.append("Pieces and pawns under attack (an attacker that cannot take is marked):")
     lines += attacked or ["- none"]
     lines.append(f"Pieces and pawns that nothing defends: {', '.join(loose) or 'none'}")
     pinned = [_tag(board, sq) for sq, piece in sorted(board.piece_map().items())
@@ -411,8 +470,11 @@ def relations(board: chess.Board) -> str:
         reach = []
         for sq in board.pieces(chess.KNIGHT, color) | board.pieces(chess.BISHOP, color) | \
                 board.pieces(chess.ROOK, color) | board.pieces(chess.QUEEN, color):  # fmt: skip
-            n = chess.popcount(board.attacks_mask(sq) & ~board.occupied_co[color])
-            reach.append((n, f"{LETTER[board.piece_type_at(sq)]}{chess.square_name(sq)} {n}"))
+            pinned_ = board.is_pinned(color, sq)
+            # a pinned piece moves only along its pin (§21)
+            n = chess.popcount(board.attacks_mask(sq) & ~board.occupied_co[color] & int(board.pin(color, sq)))
+            label = f"{LETTER[board.piece_type_at(sq)]}{chess.square_name(sq)} {n}{' (pinned)' if pinned_ else ''}"
+            reach.append((n, label))
         reach.sort(key=lambda x: -x[0])
         lines.append(f"{name} pieces' reach (squares each attacks or can enter, own pieces excluded): "
                      f"{', '.join(r for _, r in reach) or 'no pieces'}")  # fmt: skip

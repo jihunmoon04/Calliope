@@ -6,6 +6,7 @@ import json
 import threading
 from pathlib import Path
 
+import pytest
 from helpers import RATED, slot
 from test_jobs import accept, stub
 from test_web import call
@@ -56,10 +57,97 @@ def test_positional_jobs_write_once_and_again_when_forced(tmp_path: Path) -> Non
     status = pjobs.status("g1")
     assert status["state"] == "done" and status["cards"][0]["ply"] == 3 and status["model"] == "claude-haiku-5-5"
     assert pjobs.start("g1")[0]["state"] == "done" and not pjobs.queue  # current: not written again
-    assert pjobs.start("g1", "claude-sonnet-5-5")[0]["state"] == "queued"  # another model
+    with pytest.raises(ValueError):  # §21: only the server's model
+        pjobs.start("g1", "claude-sonnet-5-5")
+    assert pjobs.start("g1", force=True)[0]["state"] == "queued"
     pjobs.run_next()
-    assert pjobs.start("g1", "claude-sonnet-5-5", force=True)[0]["state"] == "queued"
-    assert writer.calls == [("g1", "claude-haiku-5-5"), ("g1", "claude-sonnet-5-5")]
+    assert writer.calls == [("g1", "claude-haiku-5-5"), ("g1", "claude-haiku-5-5")]
+
+
+def test_two_starts_at_once_queue_one_run(tmp_path: Path) -> None:
+    pjobs = PositionalJobs(tmp_path, None, "claude-haiku-5-5", writer=_Writer())
+    (tmp_path / "games" / "g1").mkdir(parents=True)
+    gate = threading.Barrier(8)
+
+    def start():
+        gate.wait()
+        pjobs.start("g1")
+
+    threads = [threading.Thread(target=start) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert pjobs.queue == ["g1"]
+
+
+def test_a_run_whose_every_request_failed_keeps_the_earlier_cards(tmp_path: Path) -> None:
+    answers = [_cards("claude-haiku-5-5"), {"state": "failed", "cards": [],
+                                            "invalid": [{"ply": 3, "reason": "request: 529 overloaded"}]}]  # fmt: skip
+    pjobs = PositionalJobs(tmp_path, None, "claude-haiku-5-5", writer=lambda game_dir, model: answers.pop(0))
+    (tmp_path / "games" / "g1").mkdir(parents=True)
+    pjobs.start("g1")
+    pjobs.run_next()
+    pjobs.start("g1", force=True)
+    pjobs.run_next()
+    status = pjobs.status("g1")
+    assert status["state"] == "failed" and "529" in status["error"]
+    assert status["cards"] and status["cards"][0]["ply"] == 3  # the first run's cards, kept
+
+
+def test_a_partial_run_is_kept_but_written_again(tmp_path: Path) -> None:
+    partial = _cards("claude-haiku-5-5") | {"state": "partial"}
+    writer = _Writer()
+    pjobs = PositionalJobs(tmp_path, None, "claude-haiku-5-5", writer=lambda d, m: (writer(d, m), partial)[1])
+    (tmp_path / "games" / "g1").mkdir(parents=True)
+    pjobs.start("g1")
+    pjobs.run_next()
+    assert pjobs.status("g1")["cards"]
+    assert pjobs.start("g1")[0]["state"] == "queued"  # not current: some batches failed
+
+
+def test_the_queue_is_bounded_and_stop_fails_the_waiting(tmp_path: Path) -> None:
+    from tools.serve.positional import MAX_QUEUE
+
+    pjobs = PositionalJobs(tmp_path, None, "claude-haiku-5-5", writer=_Writer())
+    for i in range(MAX_QUEUE):
+        pjobs.start(f"g{i}")
+    with pytest.raises(RuntimeError):
+        pjobs.start("one-more")
+    assert pjobs.stop(timeout=0.1)
+    assert pjobs.cancel.is_set() and not pjobs.queue
+    assert pjobs.status("g0")["state"] == "failed"
+
+
+def test_stop_closes_the_engines_of_a_run_that_lingers(tmp_path: Path) -> None:
+    class Engine:
+        def __init__(self, broken=False):
+            self.broken, self.closed = broken, False
+
+        def quit(self):
+            if self.broken:
+                raise OSError("gone")
+            self.closed = True
+
+        def close(self):
+            self.closed = True
+
+    started, release = threading.Event(), threading.Event()
+
+    def slow(game_dir, model):
+        started.set()
+        release.wait(timeout=5)
+        return _cards(model)
+
+    pjobs = PositionalJobs(tmp_path, None, "claude-haiku-5-5", writer=slow)
+    engines = [Engine(broken=True), Engine()]
+    pjobs._engines = list(engines)
+    pjobs.start_worker()
+    pjobs.start("g1")
+    assert started.wait(timeout=5)
+    assert not pjobs.stop(timeout=0.1)  # the run lingers
+    assert all(e.closed for e in engines)  # one engine's failure does not keep the other open
+    release.set()
 
 
 def test_a_failed_run_is_told_and_leaves_no_cards(tmp_path: Path) -> None:
@@ -98,7 +186,7 @@ def test_the_route_serves_kept_cards_without_a_runner(tmp_path: Path) -> None:
         server.server_close()
 
 
-def test_the_cards_start_with_the_commentary_on_its_model(tmp_path: Path) -> None:
+def test_the_cards_start_with_the_commentary_on_the_servers_model(tmp_path: Path) -> None:
     release = threading.Event()
 
     def runner(pgn, data_dir, stockfish, config, *, ply_range, cancel_event, on_update):
@@ -120,11 +208,14 @@ def test_the_cards_start_with_the_commentary_on_its_model(tmp_path: Path) -> Non
         code, _, _ = call(port, "POST", f"/api/games/{jid}/commentary", b'{"model": "claude-sonnet-5-5"}', JSON)
         assert code == 202
         body = json.loads(call(port, "GET", f"/api/games/{jid}/positional")[2])
-        assert body["state"] == "queued" and body["model"] == "claude-sonnet-5-5"
+        # §21: a game's Sonnet commentary does not make its cards on Sonnet
+        assert body["state"] == "queued" and body["model"] == "claude-haiku-5-5"
         assert server.busy()
         pjobs.run_next()
         body = json.loads(call(port, "GET", f"/api/games/{jid}/positional")[2])
-        assert body["state"] == "done" and body["cards"] and writer.calls == [(jid, "claude-sonnet-5-5")]
+        assert body["state"] == "done" and body["cards"] and writer.calls == [(jid, "claude-haiku-5-5")]
+        code, _, body = call(port, "POST", f"/api/games/{jid}/positional", b'{"model": "claude-sonnet-5-5"}', JSON)
+        assert code == 400
         code, _, body = call(port, "POST", f"/api/games/{jid}/positional", b'{"force": true}', JSON)
         assert code == 202 and json.loads(body)["state"] == "queued"
     finally:

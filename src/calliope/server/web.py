@@ -182,13 +182,18 @@ class Server(ThreadingHTTPServer):
             return HTTPStatus.NOT_FOUND, {"error": "no such game"}
         if status["state"] != "done" or self.jobs.result(jid) is None:
             return HTTPStatus.CONFLICT, {"error": "분석이 완료된 대국만 국면 해설을 만들 수 있습니다."}
+        if not self.jobs.matches_current(jid):  # PX-D §21: as the commentary
+            return HTTPStatus.CONFLICT, {"error": "이 대국의 분석은 현재 엔진 또는 빌드 기준과 다릅니다. "
+                                                  "대국을 다시 분석한 뒤 국면 해설을 만드세요."}  # fmt: skip
         pjobs = self.positional_jobs
         if pjobs is None or not pjobs.capabilities().get("available"):
             reason = pjobs.capabilities().get("reason") if pjobs is not None else None
             return HTTPStatus.SERVICE_UNAVAILABLE, {"error": reason or "국면 해설 생성기가 활성화되지 않았습니다."}
         try:
             answer, active = pjobs.start(jid, model, force=force)
-        except (RuntimeError, ValueError) as error:
+        except ValueError as error:  # a model this server does not write the cards with (§21)
+            return HTTPStatus.BAD_REQUEST, {"error": str(error)}
+        except RuntimeError as error:  # unavailable, or the queue full
             return HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(error)}
         return (HTTPStatus.OK if active or answer.get("state") == "done" else HTTPStatus.ACCEPTED), answer
 
@@ -243,9 +248,10 @@ class Server(ThreadingHTTPServer):
             return HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(error)}
         except ValueError as error:  # a model this server does not offer
             return HTTPStatus.BAD_REQUEST, {"error": str(error)}
-        # PX-D Q3: the positional cards in parallel, on the commentary's model
+        # PX-D Q3: the positional cards in parallel; on the server's model, not one picked for this
+        # game's commentary (§18: Sonnet no better, about 20 times the cost; §21)
         if self.positional_jobs is not None and self.positional_jobs.capabilities().get("available"):
-            code, _ = self.start_positional(jid, cstatus.get("model") or model)
+            code, _ = self.start_positional(jid)
             if code not in (HTTPStatus.OK, HTTPStatus.ACCEPTED):
                 log.info("positional cards of %s not started (%s)", jid, int(code))
         return (HTTPStatus.OK if active else HTTPStatus.ACCEPTED), cstatus

@@ -85,7 +85,7 @@ def already_running(url: str, timeout: float = 1.0) -> bool:
 
 
 # UI-6: the code a server runs, so the launcher can tell an older running server from this one
-VERSION_TREES = ("src/calliope", "tools/serve", "tools/rx", "tools/mcp")
+VERSION_TREES = ("src/calliope", "tools/serve", "tools/rx", "tools/mcp", "tools/positional")
 
 
 def code_version(root: Path = REPO) -> str:
@@ -492,7 +492,7 @@ def main(argv: list[str] | None = None) -> int:
         close_engines(jobs, slot)
         return 2
     server.about = {"version": code_version(), "pid": os.getpid()}  # UI-6: the launcher's check
-    positional_jobs = PositionalJobs(  # PX-D §5: in parallel with the commentary, on its model
+    positional_jobs = PositionalJobs(  # PX-D §5: in parallel with the commentary, on its default model
         args.data.expanduser(), path, commentary_config.model, index=args.positional_index,
         enabled=commentary_config.enabled and not args.no_positional,
         reason=commentary_config.reason if not commentary_config.enabled else "국면 해설이 꺼져 있습니다 (--no-positional).",

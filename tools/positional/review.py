@@ -26,8 +26,22 @@ PASS_WRONG = 10.0  # §8: at most this many wrong sentences in 100
 PASS_YES = 0.5  # §8: at least half the cited references rated yes by at least one rater
 
 
+GLUE = re.compile(r"(?:^|[\s(])(?:\d+\.+|[A-Z]\.)$|(?:[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?[!?]+$")
+
+
 def sentences(text: str) -> list[str]:
-    return [s.strip() for s in SENTENCE.split(text.strip()) if s.strip()]
+    """As the viewer's `pxSentences` (§21): not split after a move number, an initial or a move's
+    ! and ?."""
+
+    out: list[str] = []
+    for part in (s.strip() for s in SENTENCE.split(text.strip())):
+        if not part:
+            continue
+        if out and GLUE.search(out[-1]):
+            out[-1] += " " + part
+        else:
+            out.append(part)
+    return out
 
 
 def packet(game_dirs: list[Path], index: Path, seed: int = 7) -> tuple[str, dict]:

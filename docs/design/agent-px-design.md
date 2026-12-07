@@ -893,3 +893,66 @@ items; Antigravity found three blockers and nine should-fix items. Their finding
 
 No fixes are made yet; the owner chooses.
 
+## 21. The code reviews' fixes (2026-12-07)
+
+The owner took §20's first proposal: fix the code before the next guide. The fixes, by the
+reviews' findings:
+
+**Runs and cost** (`tools/serve/positional.py`, `writer.py`, `web.py`):
+- A run whose every request failed is `failed`: nothing is written, the earlier cards stay, and the
+  job says why. A run with some failed batches is `partial`: its cards are kept and it is not
+  current, so the next start writes the game again. `no_positions` counts as current.
+- The cards are written on the server's model only. A POST naming another model is refused (400);
+  a game's Sonnet commentary no longer writes its cards on Sonnet (§18). Without cache marks: each
+  batch is sent once. At most 150 positions a game (`MAX_POSITIONS`) and 20 games waiting
+  (`MAX_QUEUE`).
+- Two starts at once queue one run: the check and the queueing under one lock.
+- The analysis must match the current engine and build, as for the commentary.
+- Stopping the server cancels the run's requests (the client's cancel event) and its reference
+  search; the waiting jobs are failed; engines are started one at a time and kept, and each is
+  closed even when another fails to close, by the stop if the run lingers.
+- The players' names, ratings and the game's date are no longer sent.
+- `tools/positional` is part of the code version the launcher compares.
+
+**The references** (`index.py`, `packet.py`, `filters.py`):
+- The search widens until the games left after the exclusions and filter 2 reach the caller's `k`
+  (20), not until 12 games are read; the lenient stage likewise counts the games left. At one
+  distance the higher rated comes first, so filter 2 keeps it whatever `k` is.
+- A game whose moves begin with the user's own line, up to the plies a reference shows, is left
+  out, whatever its record says.
+- One pass in ply order over the whole game: each position's candidates are judged at once over
+  the two engines, with one repeat map and one verdict cache (the halves of §19 kept two).
+- Filter 1 replays a reference with its game's moves, so the engine sees a repetition; it stops at
+  the first blunder.
+- The index is built into a separate file and put in place when whole; its identity carries the
+  build's time (an index built before has none, and keeps its identity).
+- The position's opening names are made from the game when `context.json` is not written yet, so
+  no card is written on a book move.
+
+**The packet's relations:**
+- an attacker that cannot take is marked: pinned off the line, a king on a defended piece;
+- a pawn that can be taken en passant is listed with the pawn that can take it;
+- a pinned piece's reach counts only the squares on its pin, marked "(pinned)".
+
+**Answers:** an item whose text is not a string, whose `cites` is not a list or whose `ply` is not a
+number is that position's failure, not the run's.
+
+**The viewer:**
+- one poll a game for the cards; a failed connection or a server error is read again, later each
+  time; the page is drawn again only when the answer changed (open menus stay open);
+- 「해설 새로고침」 reads the cards again;
+- a card's sentences are not split after a move number ("12."), an initial ("M.") or a move's ! or
+  ?; `review.sentences` splits the same way;
+- UI-8: a move that stops being a key moment loses the title; the start page no longer names the
+  removed panel; a finished run's notice that matters (no plies, the cost limit) stays under the bar.
+
+**Not done:**
+- OpenRouter has no output bound for the cards (its client takes none);
+- an attacker behind another on the same line (a battery) is not listed;
+- cancelling the commentary does not cancel the cards;
+- tests of the viewer's polling against a game switch; the polling was checked by reading.
+
+**Measured** on the owner's game, a dry run with the index and two engines, no API: 176 s on an idle machine (under a profiler); main took 4.9 min in a measurement on the same day. Times on this PC vary several-fold with load (two runs of the fixed code took 10–13 min under load). The reference search takes 2.5 s for 76 positions; filter 1 the rest (358 verdicts).
+
+Tests: 43 positional tests pass (15 new), and the server and viewer suites (312 passed, 1 skipped).
+

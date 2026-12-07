@@ -150,3 +150,70 @@ def test_a_record_with_an_illegal_move_is_left_out(tmp_path):
         tmp_path, _pgn("A", "B", 2400, 2300, RUY + " 12. Ke5"), _pgn("C", "D", 2400, 2300, QGD)
     )
     assert ix.meta["games"] == 1
+
+
+def test_of_two_games_on_one_line_the_higher_rated_is_kept_even_for_one(tmp_path):
+    """§21: at one distance the higher rated comes first, so k=1 cannot keep the lower rated."""
+
+    ix = _index(tmp_path, _pgn("C", "D", 1900, 1950, RUY, date="2025.02.01"), _pgn("A", "B", 2400, 2300, RUY))
+    found = ix.query(_board(RUY, 20).fen(), floor=1800, k=1)
+    assert [r["headers"]["White"] for r in found["references"]] == ["A"]
+
+
+def test_the_widening_counts_the_games_left_after_the_filters(tmp_path, monkeypatch):
+    """§21: twelve copies of one line are one reference; the search widens to one colour's pawns."""
+
+    from tools.positional import index
+
+    monkeypatch.setattr(index, "SCAN_LIMIT", 0)  # the large materials' path: through the pawns
+    copies = [_pgn(f"P{i}", f"Q{i}", 2100 + i, 2300 + i, RUY, date=f"2025.03.{i + 1:02d}") for i in range(12)]
+    other = RUY.replace("9. h3 Nb8 10. d4 Nbd7", "9. h3 h6 10. d4 Nb8")  # Black's pawns differ
+    ix = _index(tmp_path, *copies, _pgn("G", "H", 2200, 2200, other))
+    found = ix.query(_board(RUY, 20).fen(), floor=1800, k=3)
+    whites = [r["headers"]["White"] for r in found["references"]]
+    assert whites[0] == "P11" and "G" in whites  # the highest rated copy, then the widened search
+    assert "same_black_pawns" in found["stages"]["exact"] or "same_white_pawns" in found["stages"]["exact"]
+
+
+def test_a_game_on_the_users_own_line_is_left_out(tmp_path):
+    """§21: a game whose moves begin with the user's line up to what a reference shows."""
+
+    import io
+
+    def ucis(pgn: str) -> tuple[str, ...]:
+        return tuple(m.uci() for m in chess.pgn.read_game(io.StringIO(pgn)).mainline_moves())
+
+    a, c = RUY + " 12. a3", RUY + " 12. Bc2"
+    ix = _index(tmp_path, _pgn("A", "B", 2400, 2300, a), _pgn("C", "D", 2200, 2200, c, date="2025.02.01"))
+    q = _board(RUY, 20).fen()
+    assert [r["headers"]["White"] for r in ix.query(q, floor=1800)["references"]] == ["A"]  # one line
+    found = ix.query(q, floor=1800, prefix=ucis(a)[:30])
+    assert [r["headers"]["White"] for r in found["references"]] == ["C"]  # A is the user's game
+
+
+def test_a_build_names_itself_and_leaves_no_partial_file(tmp_path):
+    ix = _index(tmp_path, _pgn("A", "B", 2400, 2300, RUY))
+    assert ix.meta["built"] and ix.identity().endswith(ix.meta["built"])
+    ix.close()
+    assert not (tmp_path / "index.sqlite.building").exists()
+
+
+def test_the_blunder_filter_keeps_the_games_history_and_stops_at_the_first_blunder(tmp_path):
+    from tools.positional.filters import blunder
+
+    class Recording(_Engine):
+        def __init__(self, bad):
+            super().__init__(bad)
+            self.stacks = []
+
+        def analyse(self, board, limit, **kw):
+            self.stacks.append(len(board.move_stack))
+            return super().analyse(board, limit, **kw)
+
+    line = RUY + " 12. a3 c5 13. d5 c4 14. Nf1 Nc5"
+    ix = _index(tmp_path, _pgn("A", "B", 2400, 2300, line))
+    ref = ix.query(_board(RUY, 16).fen(), floor=1800)["references"][0]
+    engine = Recording({_board(line, 17).fen(): 500})
+    assert blunder(engine, ref)["at"] == 0
+    assert engine.stacks == [16, 17]  # the moves that led there (repetitions), and two searches only
+

@@ -2756,3 +2756,26 @@ with UI-8.
 Record: PX-D §20. No fixes yet. No test change: the review tool's change is in an offline tool. No
 score row: the harness is unchanged.
 
+## 2026-12-07 — PX: the code reviews' fixes (branch `agent/px-fixes`)
+
+The owner asked for §20's code findings to be fixed before the next guide.
+
+| Part | Change |
+| --- | --- |
+| Runs | every request failed: `failed`, the earlier cards kept; some failed: `partial`, written again next time |
+| Cost | the server's model only (400 otherwise); no Sonnet cards from a Sonnet commentary; no cache marks; 150 positions and 20 waiting games at most |
+| Jobs | one lock for the check and the queueing; the analysis version checked; stop cancels requests and search, closes every engine |
+| Privacy | no names, ratings or date in the requests |
+| References | widening and the lenient stage count the games left after the filters; the higher rated first at one distance; the user's own line left out by its moves; one pass with shared engines; filter 1 with the game's history |
+| Index | built into a separate file; identity with the build time |
+| Packet | the book found without `context.json`; attackers that cannot take marked; en passant; pinned reach |
+| Viewer | one poll a game with retries, drawn only on change; refresh reads the cards; the sentence split; UI-8's title and words |
+
+Record: PX-D §21. Dry run on the owner's game: 176 s on an idle machine (under a profiler); main took 4.9 min in a measurement on the same day. Times on this PC vary several-fold with load (two runs of the fixed code took 10–13 min under load). The reference search takes 2.5 s for 76 positions; filter 1 the rest (358 verdicts).
+
+Tests: 15 new (the index's widening and order, the own line, the build; filter 1's history; one
+pass over two engines; malformed items and a failed run; the packet without names and the book
+without a context; en passant and pins; concurrent starts; a failed run keeping cards; a partial
+run; the queue bound and stop; engines closed on stop; the sentence split). No score row: the
+harness is unchanged.
+
