@@ -2879,3 +2879,17 @@ between a reference's moves (about 11) is now the largest cause. Record: PX-D §
 
 Tests: the material said apart, a straight step by file or rank (2 new); the flow's routes, captures
 and breaks (2 changed). No score row: the harness is unchanged.
+
+## 2026-12-08 — PX: guide v14 merged; guide v15, the references' changes told together and twelve frames after the opening (branch `agent/px-v15`)
+
+Merged to main as 8a94d38: the packet reworded (PX-D §29). Then:
+
+| Part | Change |
+| --- | --- |
+| Guide v15 | a reference's changes told as one scene, with five examples, in place of the rule against telling the order; twelve frames with examples for the positions after the opening, a different one from the card before |
+
+Blind review, v14 and v15 mixed (Codex, one session): wrong sentences 10.2 → 12.1 in 100; the order
+errors stayed (about 8 → 11); the opening cards still read alike; cards naming one player only 10 →
+32. Not to be merged. Record: PX-D §30.
+
+Tests: unchanged (54 pass). No score row: the harness is unchanged.
