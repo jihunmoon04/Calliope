@@ -1176,3 +1176,43 @@ games from another position 5 → 2; move notation in cards 19 → 3.
 - **Material and castling, 4:** "ahead in pieces" for one pawn, "still to castle" after castling.
 
 The marks: none met (wrong 15.8 in this session; references 51 of 89 yes; prescriptions 2).
+
+## 28. Guide v13: the pawns' symmetry computed (2026-12-07)
+
+§27's largest cause was the packet's own line 「어느 날개에서도 폰 수가 같다」 (equal pawns by
+wing), read as a symmetric structure. The owner (2026-12-07) merged v12 and asked to go on.
+
+**The change** (branch `agent/px-v13`, from main after v12): the packet says whether the pawns stand
+on the same files in the same numbers 「양쪽 폰이 같은 파일에 같은 수로 있다(대칭 구조)」, and if not,
+which files only one side has 「양쪽 폰의 파일 배치가 달라 대칭 구조가 아니다 (백에만 폰이 있는 파일: d;
+흑에만 폰이 있는 파일: e)」. The equal-counts line is gone. Guide v13 names the symmetry among the
+computed facts; nothing else changes.
+
+**The review:** v12 and v13 on the same two games, 184 cards mixed blind, one Codex session
+(`p3l-key.json`, `ratings-v12v13-codex.json`). v13 cost $0.064.
+
+| Codex, same session | v12 | v13 |
+| --- | --- | --- |
+| Sentences | 265 | 258 |
+| Wrong in 100 | 15.8 | 15.1 |
+| Board / invented | 40 / 2 | 39 / 0 |
+| Level strategic / mixed / tactical | 89 / 3 / 0 | 86 / 6 / 0 |
+| Useful yes / some / no | 83 / 9 / 0 | 87 / 5 / 0 |
+| References yes / weak / no | 44 / 42 / 3 | 45 / 37 / 1 |
+| Cards read as prescriptions | 3 | 3 |
+
+The same v12 cards had 15.8 in §27's session too.
+
+**What changed:** the symmetry errors went from 14 to none, and no game was invented.
+
+**What remains** (v13's 39):
+- **The references retold, about 22:** an order implied between moves ("castled, then the knight
+  went back"), a route's start read as a move ("the rook went to the d-file" for a rook already on
+  d8), an advance called a pawn break, "the second file" for the second rank, a result beyond the
+  shown moves. Without moves the writer still paraphrases the routes, and the paraphrase errs.
+- **Material, 4:** "ahead in pieces and pawns" where only the pawns differ: the packet's
+  「기물은 흑이 2점 앞선다」 uses 기물 for the material with pawns, read as the pieces.
+- **The board, about 10:** where a side's pawns are ("Black's pawns are on the kingside" with a
+  queenside passer), a blocked pawn's blocker, a file called open.
+
+The marks: none met (wrong 15.1; references 45 of 83 yes; prescriptions 3).
