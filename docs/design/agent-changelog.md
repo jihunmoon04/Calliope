@@ -2779,3 +2779,21 @@ without a context; en passant and pins; concurrent starts; a failed run keeping 
 run; the queue bound and stop; engines closed on stop; the sentence split). No score row: the
 harness is unchanged.
 
+## 2026-12-07 — PX: guide v7, labels per position, engine games left out (branch `agent/px-v7`)
+
+The owner asked whether vaguer cards, led by a similar game's idea, would read better.
+
+| Part | Change |
+| --- | --- |
+| Guide v7 | a fitting reference's idea first, the position in broad terms, square facts only as the packet states them |
+| Labels | `P76-R1` per position in the packet; a card keeps only its own position's |
+| Index | TCEC games (engines) left out of the query and new builds |
+| Review | a usefulness rating; older cards' references found again |
+
+Blind review, v6 and v7 mixed on the same two games (Codex): wrong sentences 14.2 → 13.2 in 100;
+games from other positions 6 → 0; references yes 15 of 36 → 30 of 60; prescriptions 4 → 1. Board
+errors stayed at 26 (castling, material, references' moves in words). Record: PX-D §22.
+
+Tests: labels and own cites, engine games, the review's split and score (4 new). No score row: the
+harness is unchanged.
+

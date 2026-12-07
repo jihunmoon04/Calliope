@@ -956,3 +956,63 @@ number is that position's failure, not the run's.
 
 Tests: 43 positional tests pass (15 new), and the server and viewer suites (312 passed, 1 skipped).
 
+## 22. Guide v7: the references' ideas first, the position in broad terms (2026-12-07)
+
+The owner (2026-12-07) asked whether the cards would improve if told to stay vaguer: rather than
+claims about the current game, a similar game's idea ("in a similar position of another game, the
+idea was …"). §20's errors pointed the same way: 28 of v6's 35 wrong sentences were claims about
+the current position, 6 named other positions' games, 1 misdescribed a reference.
+
+**The changes** (branch `agent/px-v7`):
+- **Guide v7** (`positional_ko_v7.md`):
+  - with a fitting reference, the card's centre is its idea: the game, one move it played and the
+    plan in it; the position's character only as much as shows why the idea fits;
+  - without one, one sentence on the position's character;
+  - square-level facts only as the packet states them: pawn kinds and files from the structure,
+    attacks and pins from the relations, castling from the rights and the king's square;
+  - players' names in Roman letters as given.
+- **Labels per position:** the packet labels a position's references `P76-R1` … (`ref_label`); a
+  card keeps only its own position's (`own_cites`), stored as `R1`, so the viewer is unchanged.
+- **Engine games:** all the archive's games between engines are TCEC broadcasts (8,331; every game
+  with a versioned name is one). The query leaves them out and a new build does not take them
+  (`engine_game`). A wider rule (computer, engine, bot, AI) caught human players named Ai and Bot.
+- **The review:** a fourth rating, `useful` (yes, some, no); references of older cards found again
+  with the old search or, when every search now drops them, by the players' names.
+
+**The review:** v6 and v7 on the same two games, 184 cards mixed blind, one Codex rater
+(`p3f-key.json`, `ratings-v6v7-codex.json`). v7 cost $0.071 for the 92 cards.
+
+| Codex, same session | v6 | v7 |
+| --- | --- | --- |
+| Sentences | 226 | 212 |
+| Wrong in 100 | 14.2 | 13.2 |
+| Board / invented | 26 / 6 | 26 / 2 |
+| Cards citing a game | 30 | 60 |
+| References yes / weak / no | 15 / 16 / 5 | 30 / 28 / 2 |
+| Cards read as prescriptions | 4 | 1 |
+| Useful yes / some / no | 89 / 2 / 1 | 84 / 7 / 1 |
+
+**What changed:**
+- **Other positions' games are gone.** v7's two `invented` are moves said to be in a reference
+  that are not in its shown plies.
+- **The references fit better:** twice as many cited, half rated yes (§8's mark), two rated no.
+- **One prescription** against four.
+
+**What did not:**
+- **Board errors stayed at 26.** The model still states what the packet does not settle:
+  - castling: "not castled yet" for a side that has castled (five cards). The packet gives the
+    rights and the king's square, not whether the side castled;
+  - material: counts and who is ahead (four cards);
+  - a reference's moves told wrongly: a check that was not, a move number, a pawn that did not
+    advance (six cards);
+  - pawn geometry: what a pawn attacks, whether a pawn is passed.
+- **The usefulness rating does not tell the versions apart:** the rater gave `yes` to 173 of 184
+  cards.
+
+Not passed: 13.2 wrong in 100 (mark 10), one prescription (mark 0); the references' mark is met.
+
+**Reading.** Vaguer instructions removed the errors that came from the batches and improved the
+references, but the model's statements about the position did not become fewer or more careful.
+The remaining errors are facts the packet leaves to inference: whether a side castled, the
+material balance, the reference's moves in words. They can be given as data.
+
