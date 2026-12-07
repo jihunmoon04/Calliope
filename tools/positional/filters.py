@@ -32,13 +32,19 @@ def blunder(engine: chess.engine.SimpleEngine, ref: dict, *, plies: int = SHOWN,
 
     board = reference_board(ref)
     line = ref["moves"][ref["ply"] : ref["ply"] + plies]
-    boards = [board.copy(stack=False)]
+    boards = [board.copy()]  # with the game's moves, so a repetition draw is seen (PX-D §21)
     for uci in line:
         board.push_uci(uci)
-        boards.append(board.copy(stack=False))
-    scores = [_score(engine, b, depth) for b in boards]
+        boards.append(board.copy())
+    scores: dict[int, int] = {}
+
+    def score(i: int) -> int:  # evaluated when needed, so the search stops at the first blunder
+        if i not in scores:
+            scores[i] = _score(engine, boards[i], depth)
+        return scores[i]
+
     for i in range(0, len(line), 2):  # the reference side's own moves
-        loss = scores[i] + scores[i + 1]  # before, minus the opponent's view after
+        loss = score(i) + score(i + 1)  # before, minus the opponent's view after
         if loss >= limit:
             return {"at": i, "move": boards[i].san(chess.Move.from_uci(line[i])), "loss": loss}
     return None

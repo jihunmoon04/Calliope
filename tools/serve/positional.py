@@ -1,9 +1,10 @@
 """PX-D P2 (§5): the positional cards' jobs for the local server.
 
 One worker runs `tools.positional.writer` for a game at a time. A run starts with the game's AI
-commentary, in parallel with it and on its model (owner, Q3), or alone. Its cards are kept in the
-game's folder (`positional.json`); a game whose kept cards were written with the same index, guide
-and model is not written again unless asked.
+commentary, in parallel with it (owner, Q3), or alone; it is written on the server's default model,
+not on a model picked for one game's commentary (PX-D §18, §21). Its cards are kept in the game's
+folder (`positional.json`); a game whose kept cards were written with the same index, guide and model
+is not written again unless asked. A run whose every request failed keeps the earlier cards (§21).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from pathlib import Path
 from calliope.server.files import atomic_write, read_or_none
 
 log = logging.getLogger(__name__)
+MAX_QUEUE = 20  # §21: a bound on the games waiting (each a paid run)
 
 
 def _now() -> str:
@@ -69,6 +71,8 @@ class PositionalJobs:
         self.queue: list[str] = []
         self._thread: threading.Thread | None = None
         self._stopping = False
+        self.cancel = threading.Event()  # §21: set on stop; the run's requests and engines end
+        self._engines: list = []  # the running job's engines, closed on stop if the job lingers
 
     # -- answers -------------------------------------------------------------------------------
 
@@ -95,17 +99,18 @@ class PositionalJobs:
         from tools.positional.writer import GUIDE
 
         ident = (doc or {}).get("identity") or {}
-        return (doc is not None and doc.get("state") == "done" and ident.get("guide") == GUIDE
+        return (doc is not None and doc.get("state") in ("done", "no_positions") and ident.get("guide") == GUIDE
                 and ident.get("model") == model and ident.get("index") == self.identity_of_index)  # fmt: skip
 
     def status(self, jid: str) -> dict:
         with self.lock:
-            job = self.jobs.get(jid)
-            running = (
-                None
-                if job is None
-                else {"state": job.state, "error": job.error, "model": job.model}
-            )
+            return self._status_unlocked(jid)
+
+    def _status_unlocked(self, jid: str) -> dict:
+        """`status` for a caller that holds the lock."""
+
+        job = self.jobs.get(jid)
+        running = None if job is None else {"state": job.state, "error": job.error, "model": job.model}
         doc = self._stored(jid)
         out = {"available": self.enabled, "reason": None if self.enabled else self.reason,
                "state": "done" if doc else "none", "cards": (doc or {}).get("cards", []),
@@ -122,20 +127,23 @@ class PositionalJobs:
         """Queue the game's cards: (status, whether a job was already queued or running). A game
         whose kept cards are current is not written again unless `force`."""
 
-        model = model or self.model
-        if not self.enabled or not model:
+        if not self.enabled or not self.model:
             raise RuntimeError(self.reason or "국면 해설을 만들 수 없습니다.")
-        with self.lock:
+        model = model or self.model
+        if model != self.model:  # §21: only the server's model; ValueError -> 400
+            raise ValueError(f"국면 해설은 {self.model} 모델로만 만들 수 있습니다.")
+        with self.lock:  # the check and the queueing under one lock (§21: two starts, one run)
             job = self.jobs.get(jid)
             if job is not None and job.state in ("queued", "running"):
                 return self.status_locked(jid), True
-        if not force and self._current(self._stored(jid), model):
-            return self.status(jid), False
-        with self.lock:
+            if not force and self._current(self._stored(jid), model):
+                return self._status_unlocked(jid), False
+            if len(self.queue) >= MAX_QUEUE:
+                raise RuntimeError("국면 해설 대기열이 가득 찼습니다. 잠시 뒤에 다시 시도하세요.")
             self.jobs[jid] = PositionalJob(id=jid, model=model, created=_now())
             self.queue.append(jid)
             self.lock.notify_all()
-        return self.status(jid), False
+            return self.status_locked(jid), False
 
     def status_locked(self, jid: str) -> dict:
         job = self.jobs[jid]
@@ -151,14 +159,34 @@ class PositionalJobs:
             self._thread.start()
 
     def stop(self, timeout: float = 5.0) -> bool:
+        """Stops the worker: the queue cleared, the running job's requests cancelled; its engines
+        closed here if it has not ended within `timeout` (§21)."""
+
         with self.lock:
             self._stopping = True
+            for jid in self.queue:
+                self.jobs[jid].state, self.jobs[jid].error = "failed", "서버가 종료되었습니다."
             self.queue.clear()
             self.lock.notify_all()
+        self.cancel.set()
         if self._thread is not None:
             self._thread.join(timeout)
+            if self._thread.is_alive():
+                self._close_engines()
             return not self._thread.is_alive()
         return True
+
+    def _close_engines(self) -> None:
+        with self.lock:
+            engines, self._engines = list(self._engines), []
+        for e in engines:
+            try:
+                e.quit()
+            except Exception:  # noqa: BLE001 - one engine's failure does not keep the others open
+                try:
+                    e.close()
+                except Exception:  # noqa: BLE001, S110
+                    pass
 
     def run_next(self) -> bool:
         with self.lock:
@@ -168,10 +196,13 @@ class PositionalJobs:
             job.state = "running"
         try:
             out = self.writer(self.games / job.id, job.model)
+            if out.get("state") == "failed":  # §21: nothing written over the kept cards
+                first = (out.get("invalid") or [{}])[0].get("reason", "")
+                raise RuntimeError(f"모든 요청이 실패했습니다 ({first[:200]})")
             atomic_write(self.games / job.id / "positional.json",
                          json.dumps(out, ensure_ascii=False, indent=1).encode("utf-8"))  # fmt: skip
             state, error = "done", None
-        except Exception as e:  # noqa: BLE001 - a failed run leaves the game without cards
+        except Exception as e:  # noqa: BLE001 - a failed run leaves the game's kept cards as they were
             log.warning("positional cards of %s failed: %s", job.id, e)
             state, error = "failed", f"{type(e).__name__}: {e}"
         with self.lock:
@@ -196,18 +227,24 @@ class PositionalJobs:
         from tools.positional.writer import EFFORT, ENGINES, MAX_TOKENS, write
         from tools.rx.model import is_claude
 
+        # no cache marks: each batch's packet is sent once (§21); the stop event cancels the requests
         if is_claude(model):
             from tools.rx.claude import Claude
 
-            client = Claude(model, reasoning_effort=EFFORT, max_tokens=MAX_TOKENS)
+            client = Claude(model, reasoning_effort=EFFORT, max_tokens=MAX_TOKENS, cache=False,
+                            cancel_event=self.cancel)  # fmt: skip
         else:
             from tools.rx.model import OpenRouter
 
-            client = OpenRouter(model, reasoning_effort=EFFORT)
-        engines = [chess.engine.SimpleEngine.popen_uci(self.stockfish_path) for _ in range(ENGINES)] \
-            if self.stockfish_path else None  # fmt: skip
+            client = OpenRouter(model, reasoning_effort=EFFORT, cache=False, cancel_event=self.cancel)
         try:
-            return write(game_dir, Index(self.index), engine=engines, model=model, client=client)
+            for _ in range(ENGINES if self.stockfish_path else 0):  # each kept for closing as it starts
+                engine = chess.engine.SimpleEngine.popen_uci(self.stockfish_path)
+                with self.lock:
+                    self._engines.append(engine)
+            with self.lock:
+                engines = list(self._engines) or None
+            with Index(self.index) as ix:
+                return write(game_dir, ix, engine=engines, model=model, client=client, cancel=self.cancel)
         finally:
-            for e in engines or []:
-                e.quit()
+            self._close_engines()

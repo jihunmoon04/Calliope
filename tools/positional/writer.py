@@ -21,9 +21,13 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
+import chess
+
 from tools.positional.index import FLOOR, Index
 from tools.positional.packet import (
     QUERY_K,
+    SHOWN,
+    Cancelled,
     Position,
     assign,
     candidates,
@@ -42,6 +46,7 @@ PARALLEL = 8  # §19: batches in flight at once
 BATCH = 6  # §19: consecutive positions a request, so the writer sees its neighbours
 ENGINES = 2  # §19: filter 1 on two engines, each over half the game
 EFFORT = "low"  # §19: short cards need little reasoning
+MAX_POSITIONS = 150  # §21: a bound on a game's requests (25 batches, about $0.13 on Haiku)
 SAN = re.compile(
     r"(?<![A-Za-z0-9])(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][1-8]=[QRBN])[+#]?"
 )
@@ -51,14 +56,11 @@ def guide() -> str:
     return GUIDE_PATH.read_text(encoding="utf-8")
 
 
-def _player(h: dict, side: str) -> str:
-    rating = h.get(f"{side}_rating")
-    return f"{h.get(side, '?')}{f' ({rating})' if rating else ''}"
-
-
 def prompt(headers: dict, positions: list[Position]) -> str:
-    head = (f"Game: White {_player(headers, 'white')} – Black {_player(headers, 'black')}, "
-            f"{headers.get('date', '')}. {len(positions)} position(s) to comment.")  # fmt: skip
+    """The batch's positions. The players' names, ratings and date are not sent (§21): the guide
+    does not use them. `headers` is kept for the callers."""
+
+    head = f"{len(positions)} position(s) to comment."
     return "\n\n".join([head] + [position_text(p) for p in positions])
 
 
@@ -122,40 +124,59 @@ def own_game(result: dict) -> frozenset:
 
 
 def plan(
-    game_dir: Path, ix: Index, engine=None, floor: int = FLOOR
+    game_dir: Path, ix: Index, engine=None, floor: int = FLOOR, cancel=None
 ) -> tuple[dict, list[Position], dict]:
     """The game's result, its positions with references, and the selection's log. `engine` is one
-    engine, a list of them (filter 1 splits the game between them) or None (no filter 1)."""
+    engine, a list of them (filter 1 shares each position's candidates between them) or None (no
+    filter 1). `cancel`: an event that stops the run (`Cancelled`)."""
 
     result = json.loads((game_dir / "result.json").read_text(encoding="utf-8"))
-    ctx_path = game_dir / "context.json"
-    context = json.loads(ctx_path.read_text(encoding="utf-8")) if ctx_path.exists() else None
-    cands = candidates(result, context)
+    cands = candidates(result, _context(game_dir, result))
     exclude = own_game(result)
-    found = {
-        c.ply: ix.query(c.fen, floor=floor, exclude=exclude, k=QUERY_K)["references"] for c in cands
-    }
+    ucis = [p.get("uci") or chess.Board(p["fen_before"]).parse_san(p["san"]).uci() for p in result["plies"]]
     chosen = select_all(cands)
-    engines = engine if isinstance(engine, list) else [engine]
-    size = -(-len(chosen) // len(engines)) if chosen else 0
-    chunks = [chosen[i : i + size] for i in range(0, len(chosen), size)] if size else []
-    with ThreadPoolExecutor(max_workers=max(1, len(chunks))) as pool:
-        list(
-            pool.map(
-                lambda pair: assign(pair[0], found, pair[1]), zip(chunks, engines, strict=False)
-            )
-        )
-    log = {"candidates": [{"ply": c.ply, "nearest": found[c.ply][0]["distance"] if found[c.ply] else None} for c in cands],
-           "chosen": [p.ply for p in chosen],
+    capped = len(chosen) > MAX_POSITIONS
+    chosen = chosen[:MAX_POSITIONS]
+    found = {}
+    for c in chosen:
+        if cancel is not None and cancel.is_set():
+            raise Cancelled
+        # the user's own line up to what a reference would show is never a reference (§21)
+        found[c.ply] = ix.query(c.fen, floor=floor, exclude=exclude, k=QUERY_K,
+                                prefix=tuple(ucis[: c.ply + SHOWN]))["references"]  # fmt: skip
+    assign(chosen, found, engine, cancel=cancel)  # one pass in ply order, the engines shared (§21)
+    log = {"candidates": [{"ply": c.ply, "nearest": found[c.ply][0]["distance"] if found.get(c.ply) else None}
+                          for c in cands],
+           "chosen": [p.ply for p in chosen], "capped": capped,
            "dropped": {str(p.ply): [{"game": d["game"], "blunder": d["blunder"]} for d in p.dropped]
                        for p in chosen if p.dropped}}  # fmt: skip
     return result, chosen, log
 
 
+def _context(game_dir: Path, result: dict) -> dict:
+    """The game's context; its opening names made here when `context.json` is not written yet (§21:
+    the cards may start before the server's context warm-up, which waits on the tablebase)."""
+
+    path = game_dir / "context.json"
+    if path.exists():
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            pass
+    from calliope.server.context import opening_marks
+
+    plies = result["plies"]
+    boards = [chess.Board(plies[0]["fen_before"])] + [chess.Board(p["fen_after"]) for p in plies] if plies else []
+    return {"openings": opening_marks(boards)}
+
+
 def write(game_dir: Path, ix: Index, *, engine=None, model: str = DEFAULT_MODEL, dry_run: bool = False,
-          client=None) -> dict:  # fmt: skip
+          client=None, cancel=None) -> dict:  # fmt: skip
+    """The game's cards. `state`: done; partial (some batches failed: the cards kept, not current);
+    failed (every batch failed: no cards, nothing to keep); no_positions; dry_run."""
+
     started = time.perf_counter()
-    result, chosen, log = plan(game_dir, ix, engine)
+    result, chosen, log = plan(game_dir, ix, engine, cancel=cancel)
     text = prompt(result["game"]["headers"], chosen)
     out = {"format": FORMAT, "version": VERSION,
            "identity": {"index": ix.identity(), "guide": GUIDE, "model": model},
@@ -166,12 +187,15 @@ def write(game_dir: Path, ix: Index, *, engine=None, model: str = DEFAULT_MODEL,
     if client is None:
         from tools.rx.claude import Claude
 
-        client = Claude(model, reasoning_effort=EFFORT, max_tokens=MAX_TOKENS)
+        # no cache marks: each batch's packet is sent once (§21)
+        client = Claude(model, reasoning_effort=EFFORT, max_tokens=MAX_TOKENS, cache=False, cancel_event=cancel)
     headers = result["game"]["headers"]
     system = guide()
     batches = [chosen[i : i + BATCH] for i in range(0, len(chosen), BATCH)]
 
     def one(batch: list[Position]) -> tuple[list[Position], dict | None, str, str | None]:
+        if cancel is not None and cancel.is_set():
+            return batch, None, "", "request: cancelled"
         try:
             reply = client.complete([{"role": "system", "content": system},
                                      {"role": "user", "content": prompt(headers, batch)}], [])  # fmt: skip
@@ -196,17 +220,20 @@ def write(game_dir: Path, ix: Index, *, engine=None, model: str = DEFAULT_MODEL,
                          "answer": answer[:2000]} for pos in batch]  # fmt: skip
             continue
         for pos in batch:
-            item = next((x for x in items if x.get("ply") == pos.ply), None)
+            item = next((x for x in items if type(x.get("ply")) is int and x["ply"] == pos.ply), None)
             if item is None:
                 invalid.append({"ply": pos.ply, "reason": "no item for the ply"})
             else:
                 pairs.append((pos, item))
     for pos, item in pairs:
-        if item.get("skip") is not None or not item.get("text"):
-            skipped.append({"ply": pos.ply, "reason": item.get("skip")})
+        text, cites = item.get("text"), item.get("cites")
+        if item.get("skip") is not None or not text:
+            skipped.append({"ply": pos.ply, "reason": item.get("skip") if isinstance(item.get("skip"), str) else None})
+        elif not isinstance(text, str) or not isinstance(cites, list | None):  # §21: one bad item, not the run
+            invalid.append({"ply": pos.ply, "reason": "item: text not a string or cites not a list"})
         else:
-            cites = [c for c in item.get("cites") or [] if isinstance(c, str)]
-            cards.append({"ply": pos.ply, "text": item["text"], "cites": cites,
+            cites = [c for c in cites or [] if isinstance(c, str)]
+            cards.append({"ply": pos.ply, "text": text, "cites": cites,
                           "references": [_reference_out(f"R{i}", r) for i, r in enumerate(pos.references, 1)],
                           "recorded": recorded(item, pos)})  # fmt: skip
     out["usage"] = {"requests": len(usages),
@@ -214,7 +241,9 @@ def write(game_dir: Path, ix: Index, *, engine=None, model: str = DEFAULT_MODEL,
                     "output_tokens": sum(u.get("output_tokens") or 0 for u in usages),
                     "cost": round(sum(u.get("cost") or 0 for u in usages), 6),
                     "finishes": [u.get("finish") for u in usages]}  # fmt: skip
-    out |= {"state": "done", "cards": cards, "skipped": skipped, "invalid": invalid,
+    failed = [x for x in invalid if x["reason"].startswith(("request", "answer"))]
+    state = "failed" if not cards and not skipped and invalid else "partial" if failed else "done"
+    out |= {"state": state, "cards": cards, "skipped": skipped, "invalid": invalid,
             "seconds": round(time.perf_counter() - started, 1)}  # fmt: skip
     return out
 
@@ -243,12 +272,14 @@ def main(argv: list[str] | None = None) -> int:
 
         engine = [chess.engine.SimpleEngine.popen_uci(args.engine) for _ in range(ENGINES)]
     try:
-        out = write(
-            args.game_dir, Index(args.index), engine=engine, model=args.model, dry_run=args.dry_run
-        )
+        with Index(args.index) as ix:
+            out = write(args.game_dir, ix, engine=engine, model=args.model, dry_run=args.dry_run)
     finally:
         for e in engine or []:
-            e.quit()
+            try:
+                e.quit()
+            except Exception:  # noqa: BLE001, S110 - the others are still closed
+                pass
     if args.dry_run:
         path = args.out or args.game_dir / "positional-packet.md"
         path.write_text(out["packet"], encoding="utf-8")

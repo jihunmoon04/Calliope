@@ -18,7 +18,9 @@ A query finds the nearest position of each game to the given one, by RG-1's dist
    one pawn more or fewer for either colour (+4), or a bishop for a knight or back (+3), each
    searched as in 1 and 2 with the unchanged colour's pawns.
 Games that share the query's line move for move up to the matched ply keep only the higher rated
-(§3.3, filter 2).
+(§3.3, filter 2): at one distance the higher rated comes first. A game is left out when its
+(White, Black, Date) is excluded or its moves begin with a given `prefix` (the user's own line, PX-D
+§21). The widening of 2 and the lenient stage of 3 count the games left after both filters.
 """
 
 from __future__ import annotations
@@ -29,7 +31,9 @@ import sqlite3
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Self
 
 import chess
 import chess.pgn
@@ -201,8 +205,9 @@ def build(pgns: list[str], out: Path, floor: int = BUILD_FLOOR, workers: int = 1
         Path(s).unlink(missing_ok=True)
     with ProcessPoolExecutor(max_workers=min(workers, len(pgns))) as pool:
         parts = list(pool.map(build_shard, pgns, shards, range(len(pgns)), [floor] * len(pgns)))
-    out.unlink(missing_ok=True)
-    con = sqlite3.connect(out)
+    building = out.with_name(out.name + ".building")  # the old index stays usable until the new is whole
+    building.unlink(missing_ok=True)
+    con = sqlite3.connect(building)
     con.executescript("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;" + SCHEMA)
     for s in shards:
         con.execute("ATTACH DATABASE ? AS shard", (s,))
@@ -218,6 +223,7 @@ def build(pgns: list[str], out: Path, floor: int = BUILD_FLOOR, workers: int = 1
         CREATE UNIQUE INDEX sigs_key ON sigs (sig);
     """)
     summary = {"format": FORMAT, "floor": floor, "first": FIRST, "last": LAST,
+               "built": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
                "sources": [Path(p).name for p in pgns],
                "games": sum(p["games"] for p in parts), "games_seen": sum(p["seen"] for p in parts),
                "positions": sum(p["positions"] for p in parts),
@@ -229,6 +235,7 @@ def build(pgns: list[str], out: Path, floor: int = BUILD_FLOOR, workers: int = 1
     con.commit()
     con.execute("VACUUM")
     con.close()
+    building.replace(out)
     for s in shards:
         Path(s).unlink(missing_ok=True)
     work.rmdir()
@@ -269,12 +276,25 @@ def _lenient(cs: tuple[int, ...]) -> list[tuple[tuple[int, ...], float, str]]:
 class Index:
     def __init__(self, path: Path | str):
         self.path = Path(path)
-        self.con = sqlite3.connect(f"file:{self.path.as_posix()}?mode=ro", uri=True)
+        # `check_same_thread=False`: read only, used by one thread at a time
+        self.con = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True, check_same_thread=False)
         self.meta = {k: json.loads(v) for k, v in self.con.execute("SELECT key, value FROM meta")}
 
     def identity(self) -> str:
+        """The build's identity; an index built before PX-D §21 has no `built` time."""
+
         m = self.meta
-        return f"{m['format']}:{m['floor']}:{len(m['sources'])}:{m['games']}:{m['positions']}"
+        base = f"{m['format']}:{m['floor']}:{len(m['sources'])}:{m['games']}:{m['positions']}"
+        return f"{base}:{m['built']}" if m.get("built") else base
+
+    def close(self) -> None:
+        self.con.close()
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_) -> None:
+        self.close()
 
     def size(self, sig: int) -> int:
         row = self.con.execute("SELECT n FROM sigs WHERE sig = ?", (sig,)).fetchone()
@@ -282,22 +302,53 @@ class Index:
 
     def _rows(self, sql: str, args: tuple):
         return self.con.execute(
-            f"SELECT game, ply, wp, bp, kings, pieces FROM positions WHERE {sql}", args
+            f"SELECT game, ply, elo, wp, bp, kings, pieces FROM positions WHERE {sql}", args
         )
 
     def _collect(
         self, best: dict, rows, qf: dict, penalty: float, cs: tuple[int, ...], stage: str
     ) -> int:
         n = 0
-        for game, ply, wp, bp, kings, pieces in rows:
+        for game, ply, elo, wp, bp, kings, pieces in rows:
             n += 1
             d = distance(qf, _row_features((wp, bp, kings, pieces), cs)) + penalty
             if game not in best or d < best[game][0]:
-                best[game] = (d, ply, stage)
+                best[game] = (d, ply, stage, elo)
         return n
 
+    def _game(self, game: int, rows: dict) -> tuple[int, dict, list[str]]:
+        if game not in rows:
+            elo, headers, moves = self.con.execute(
+                "SELECT elo, headers, moves FROM games WHERE id = ?", (game,)
+            ).fetchone()
+            rows[game] = (elo, json.loads(headers), moves.split())
+        return rows[game]
+
+    def _rank(self, best: dict, k: int, exclude, prefix: tuple[str, ...] | None, rows: dict) -> list[dict]:
+        """The `k` nearest games after the exclusions and filter 2. At one distance the higher rated
+        comes first, so of two games sharing a line the higher rated is the one met first. `rows`:
+        the games read so far in this query."""
+
+        ranked = sorted(best.items(), key=lambda x: (x[1][0], -x[1][3], x[0]))
+        out, lines = [], set()
+        for game, (d, ply, stage, _) in ranked:
+            if len(out) >= k:
+                break
+            elo, h, moves = self._game(game, rows)
+            if (h.get("White"), h.get("Black"), h.get("Date")) in exclude:
+                continue
+            if prefix and tuple(moves[: len(prefix)]) == prefix:  # the user's own line (§21)
+                continue
+            line = " ".join(moves[:ply])
+            if line in lines:  # §3.3 filter 2: a shared line, the higher rated already kept
+                continue
+            lines.add(line)
+            out.append({"game": game, "ply": ply, "distance": round(d, 1), "stage": stage, "elo": elo,
+                        "headers": h, "moves": moves})  # fmt: skip
+        return out
+
     def _search(self, best: dict, turn: bool, cs: tuple[int, ...], qf: dict, penalty: float, floor: int, *,
-                pawns: str, tag: str) -> dict:  # fmt: skip
+                pawns: str, tag: str, enough) -> dict:  # fmt: skip
         """Stages 1–3 for one material; `pawns` names which pawns must equal the query's ("both",
         "white" or "black" for lenient pawn steps, where the other colour's count changed). A material
         of at most `SCAN_LIMIT` positions is read whole; a larger one (a few full-board materials of
@@ -315,7 +366,7 @@ class Index:
         if pawns == "both":
             seen["same_pawns"] = self._collect(best, self._rows("sig = ? AND wp = ? AND bp = ? AND elo >= ?",
                                                                  (sig, wp, bp, floor)), qf, penalty, cs, tag)  # fmt: skip
-        if len(best) < CANDIDATES:
+        if not enough():  # the games left after the filters, not the rows read (§21)
             if pawns in ("both", "white"):
                 seen["same_white_pawns"] = self._collect(best, self._rows("sig = ? AND wp = ? AND bp != ? AND elo >= ?",
                                                                            (sig, wp, bp, floor)), qf, penalty, cs, tag)  # fmt: skip
@@ -325,47 +376,33 @@ class Index:
         return seen
 
     def query(self, fen: str, *, floor: int = FLOOR, k: int = CANDIDATES, exclude=frozenset(),
-              lenient: bool = True) -> dict:  # fmt: skip
-        """The `k` nearest games to the position, one position a game, nearest first."""
+              lenient: bool = True, prefix: tuple[str, ...] | None = None) -> dict:  # fmt: skip
+        """The `k` nearest games to the position, one position a game, nearest first. `prefix`: the
+        user's own moves up to the plies a reference would show; a game beginning with them is left out."""
 
         started = time.perf_counter()
         board = chess.Board(fen)
         cs = counts(board)
         qf = features(board)
-        best: dict[int, tuple[float, int, str]] = {}
-        stages = {
-            "exact": self._search(best, board.turn, cs, qf, 0.0, floor, pawns="both", tag="exact")
-        }
+        best: dict[int, tuple[float, int, str, int]] = {}
+        prefix = tuple(prefix) if prefix else None
+        rows: dict = {}
+
+        def enough(need: int = k) -> bool:
+            return len(self._rank(best, need, exclude, prefix, rows)) >= need
+
+        stages = {"exact": self._search(best, board.turn, cs, qf, 0.0, floor, pawns="both", tag="exact",
+                                        enough=enough)}  # fmt: skip
         exact_games = len(best)
-        if lenient and exact_games < MIN_EXACT:
+        if lenient and not enough(MIN_EXACT):  # the games left after the filters (§21)
             for c, penalty, changed in _lenient(cs):
-                pawns = {"black": "white", "white": "black", "both": "both"}[
-                    changed
-                ]  # the unchanged pawns
-                stages[f"lenient:{changed}:{penalty}"] = self._search(best, board.turn, c, qf, penalty, floor,
-                                                                      pawns=pawns, tag="lenient")  # fmt: skip
-        ranked = sorted(best.items(), key=lambda x: (x[1][0], x[0]))
-        out, lines = [], {}
-        for game, (d, ply, stage) in ranked:
-            if len(out) >= k:
-                break
-            elo, headers, moves = self.con.execute(
-                "SELECT elo, headers, moves FROM games WHERE id = ?", (game,)
-            ).fetchone()
-            h = json.loads(headers)
-            if (h.get("White"), h.get("Black"), h.get("Date")) in exclude:
-                continue
-            moves = moves.split()
-            line = " ".join(moves[:ply])
-            if line in lines:  # §3.3 filter 2: a shared line, the higher rated kept
-                other = lines[line]
-                if other["elo"] >= elo:
-                    continue
-                out.remove(other)
-            ref = {"game": game, "ply": ply, "distance": round(d, 1), "stage": stage, "elo": elo, "headers": h,
-                   "moves": moves}  # fmt: skip
-            lines[line] = ref
-            out.append(ref)
+                pawns = {"black": "white", "white": "black", "both": "both"}[changed]  # the unchanged pawns
+                key = f"lenient:{changed}:{penalty}"
+                while key in stages:  # two steps of one kind keep their own logs
+                    key += "+"
+                stages[key] = self._search(best, board.turn, c, qf, penalty, floor, pawns=pawns, tag="lenient",
+                                           enough=enough)  # fmt: skip
+        out = self._rank(best, k, exclude, prefix, rows)
         return {"references": out, "exact_games": exact_games, "games": len(best), "stages": stages,
                 "seconds": round(time.perf_counter() - started, 3)}  # fmt: skip
 
@@ -393,7 +430,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "build":
         print(json.dumps(build(args.pgns, args.out, args.floor, args.workers), indent=1))
         return 0
-    found = Index(args.index).query(args.fen, floor=args.floor)
+    with Index(args.index) as ix:
+        found = ix.query(args.fen, floor=args.floor)
     for ref in found["references"]:
         ref["fen"] = reference_board(ref).fen()
         del ref["moves"]

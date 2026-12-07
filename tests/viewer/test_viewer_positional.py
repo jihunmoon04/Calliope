@@ -21,7 +21,8 @@ vm.createContext(context);
 vm.runInContext(source.slice(source.indexOf("<script>") + 8, source.lastIndexOf("</script>")), context);
 const V = context.CalliopeViewer;
 const px = JSON.parse(process.argv[2]);
-console.log(JSON.stringify({ plies: V.positionalPlies(px), seven: V.positionalHtml(px, 7),
+console.log(JSON.stringify({ split: V.pxSentences("M. Carlsen 대국에서는 12. Nf3로 압박했다. 흑은 36... Rc3로 답했다. Nf3! 이후 끝났다."),
+  plies: V.positionalPlies(px), seven: V.positionalHtml(px, 7),
   none: V.positionalHtml(px, 8), empty: V.positionalHtml(null, 7), blank: V.positionalHtml(px, 9) }));
 """
 
@@ -97,3 +98,9 @@ def test_a_link_that_is_not_https_is_not_linked() -> None:
     px = {"cards": [dict(PX["cards"][0], cites=["R3"])]}
     html = _run(px)["seven"]
     assert "javascript:" not in html and "Z – W" in html
+
+
+def test_the_sentences_are_not_split_after_a_move_number_an_initial_or_a_mark() -> None:
+    assert _run(PX)["split"] == ["M. Carlsen 대국에서는 12. Nf3로 압박했다.", "흑은 36... Rc3로 답했다.",
+                                 "Nf3! 이후 끝났다."]  # fmt: skip
+

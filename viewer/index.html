@@ -1224,6 +1224,21 @@ function positionalPlies(px) {
     .map((c) => c.ply).sort((a, b) => a - b);
 }
 
+/** A card's sentences (PX-D §21): split after . ! ? and a space, but not after a move number
+ * ("12." "36..."), a capital initial ("M.") or a move's ! or ? ("Nf3!"). */
+function pxSentences(text) {
+  const parts = String(text || "").trim().split(/(?<=[.!?])\s+/).filter(Boolean);
+  const out = [];
+  for (const part of parts) {
+    if (out.length && /(?:^|[\s(])(?:\d+\.+|[A-Z]\.)$|(?:[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?[!?]+$/.test(out[out.length - 1])) {
+      out[out.length - 1] += " " + part;
+    } else {
+      out.push(part);
+    }
+  }
+  return out;
+}
+
 /** A move's positional card: its text, the reference games it cites (linked), the source; or "". */
 function positionalHtml(px, ply) {
   const cards = px && Array.isArray(px.cards) ? px.cards : [];
@@ -1237,7 +1252,7 @@ function positionalHtml(px, ply) {
     return /^https:\/\//.test(r.link || "") ? `<a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${label}</a>` : label;
   };
   // PX-D §19: the shape of the move's other cards, one line a sentence
-  const sentences = String(card.text).trim().split(/(?<=[.!?])\s+/).filter(Boolean);
+  const sentences = pxSentences(card.text);
   return `<div class="code-one px-one"><div class="ai-head"><span class="tag code">국면 해설</span>` +
     `<span class="tag model" title="참고 대국 색인과 엔진, 폰 구조로 쓴 해설">${refs.length ? "참고 대국" : "포지션"}</span></div>` +
     `<ol class="ai-sentences">${sentences.map((t, i) => `<li class="sent${i ? "" : " lead"}"><span class="t">${esc(t)}</span></li>`).join("")}</ol>` +
@@ -2210,7 +2225,7 @@ const CalliopeViewer = { parsePlacement, applyUci, gamePositions, refFrames, seg
                          sanKo, keyMoments, openingPly, chipLabel, koError, plyKo, errorCounts, importQuery, chesscomGames, importClient,
                          viewDocument, pollInterval, stateText, jobText,
                          PHRASES_KO, josa, segmentKo, plySegmentsKo, codeLead, eventKo, quietKo, stretchKo, enPattern,
-                         evalRow, codeCardHtml, openingKo, contextLines, contextHtml, positionalPlies, positionalHtml,
+                         evalRow, codeCardHtml, openingKo, contextLines, contextHtml, positionalPlies, positionalHtml, pxSentences,
                          APP_PROTOCOL, VIEWER_VERSION, SIZE_DEBOUNCE_MS };
 if (typeof globalThis !== "undefined") globalThis.CalliopeViewer = CalliopeViewer;
 
@@ -2472,7 +2487,7 @@ if (typeof document !== "undefined") {
       const first = moments.find((m) => m.ai) || moments[0];
       const go1 = first ? `<div class="start-go"><button id="start-go">첫 핵심 장면 보기: ${esc(first.title)}</button></div>` : "";
       el.innerHTML = `<div class="eyebrow">Game review</div><h2 class="start">시작 위치</h2>` +
-        `<p class="start-lead">판 아래 › 버튼이나 기보를 눌러 수를 보세요. 「핵심 장면」을 누르면 실수와 AI 해설이 있는 수로 바로 갑니다. AI 해설 문장에 마우스를 올리면 판에 표시되고, 누르면 고정됩니다(Esc로 해제).</p>${go1}` + NOTATION_HELP;
+        `<p class="start-lead">판 아래 › 버튼이나 기보를 눌러 수를 보세요. 기보에서 색이 칠해진 굵은 수가 승부가 갈린 핵심 장면입니다. AI 해설 문장에 마우스를 올리면 판에 표시되고, 누르면 고정됩니다(Esc로 해제).</p>${go1}` + NOTATION_HELP;
       if ($("start-go")) $("start-go").onclick = () => go(first.ply);
       return;
     }
@@ -2623,7 +2638,8 @@ if (typeof document !== "undefined") {
     el.classList.toggle("evidence", !!ai.evidence);
     if ($("ai-jump")) $("ai-jump").onclick = () => go(Number($("ai-jump").dataset.ply));
     if ($("ai-evidence")) $("ai-evidence").onclick = () => { ai.evidence = !ai.evidence; renderAiControls(); };
-    let jobLine = ai.server && !app && !(ai.job && ai.job.state === "done") ? commentaryJobText(ai.job) : "";  // UI-8
+    const quietDone = ai.job && ai.job.state === "done" && !["no_plies", "cost"].includes(ai.job.end_reason);
+    let jobLine = ai.server && !app && !quietDone ? commentaryJobText(ai.job) : "";  // UI-8
     if (jobLine && ai.job && ai.job.model && (ai.job.state === "queued" || ai.job.state === "running")) {
       jobLine += ` · ${modelLabel(ai.job.model)}`;  // UI-4: which model is writing
     }
@@ -2655,6 +2671,7 @@ if (typeof document !== "undefined") {
         if (ai.server) {
           loadCommentary(ai.server);
           loadCommentaryJob(ai.server);
+          loadPositional(ai.server, state.doc);  // PX-D §21: the cards too
           return;
         }
         if (!app.canRefresh()) return;
@@ -2791,20 +2808,38 @@ if (typeof document !== "undefined") {
     } catch (_) { /* the moves read as before */ }
   }
 
-  /** PX-D §5: the game's positional cards; while their run is queued or running, read again. */
-  async function loadPositional(id, doc) {
+  /** PX-D §5: the game's positional cards; while their run is queued or running, read again.
+   * §21: one poll a game (a new call replaces the waiting one), a failed read retried with a longer
+   * wait, and the page drawn again only when the answer changed. */
+  let pxSeq = 0, pxTimer = null, pxLast = "";
+  async function loadPositional(id, doc, failures = 0) {
     if (!client.positional) return;
+    const seq = ++pxSeq;
+    clearTimeout(pxTimer);
+    const again = (wait, n) => {
+      pxTimer = setTimeout(() => { if (state.doc === doc && seq === pxSeq) loadPositional(id, doc, n); }, wait);
+    };
+    let r;
     try {
-      const r = await client.positional(id);
-      if (state.doc !== doc || !r.ok || !r.body || !Array.isArray(r.body.cards)) return;
+      r = await client.positional(id);
+    } catch (_) {
+      r = null;
+    }
+    if (seq !== pxSeq || state.doc !== doc) return;  // a newer read, or another game
+    if (!r || !r.ok || !r.body || !Array.isArray(r.body.cards)) {
+      // a failed connection or a server error is read again, later each time; the moves read as before
+      if ((!r || r.status >= 500) && failures < 5) again(PX_POLL_MS * 2 ** (failures + 1), failures + 1);
+      return;
+    }
+    const text = JSON.stringify(r.body);
+    if (text !== pxLast || state.positional === null) {
+      pxLast = text;
       state.positional = r.body;
       renderAiControls();
       renderAiBody();
       markAiMoves();
-      if (r.body.state === "queued" || r.body.state === "running") {
-        setTimeout(() => { if (state.doc === doc) loadPositional(id, doc); }, PX_POLL_MS);
-      }
-    } catch (_) { /* the moves read as before */ }
+    }
+    if (r.body.state === "queued" || r.body.state === "running") again(PX_POLL_MS, 0);
   }
 
   async function loadCommentaryJob(id) {
@@ -3052,7 +3087,8 @@ if (typeof document !== "undefined") {
       el.classList.toggle("has-ai", ai);
       el.classList.toggle("has-memo", !ai && tier0Plies.has(ply));
       el.classList.toggle("key", keyPlies.has(ply));  // UI-8: the key moments, in the move list
-      if (keyPlies.has(ply)) el.title = [el.dataset.words, "핵심 장면"].filter(Boolean).join(" · ");
+      const title = [el.dataset.words, keyPlies.has(ply) ? "핵심 장면" : ""].filter(Boolean).join(" · ");
+      if (title) el.title = title; else el.removeAttribute("title");
     });
   }
 
@@ -3327,7 +3363,7 @@ if (typeof document !== "undefined") {
         ${rows ? `<div class="panel history"><div class="history-head"><h3>지난 분석</h3><label class="button small" for="file">결과 파일 열기</label></div><table id="games">${rows}</table></div>` : ""}
         <ul class="features">
           <li><span class="ic">${ICON.engine}</span><b>모든 수를 채점</b><span>Stockfish가 수마다 평가하고 최선·실수·블런더를 가립니다. 이미 분석한 수는 바로 나옵니다.</span></li>
-          <li><span class="ic">${ICON.moments}</span><b>핵심 장면</b><span>승부가 갈린 수와 묘수를 모아, 누르면 그 장면으로 갑니다.</span></li>
+          <li><span class="ic">${ICON.moments}</span><b>핵심 장면</b><span>승부가 갈린 수와 묘수를 기보에 굵게 표시합니다.</span></li>
           <li><span class="ic">${ICON.voice}</span><b>근거 있는 AI 해설</b><span>엔진이 확인한 사실만 인용합니다. 문장을 누르면 근거가 판에 그려집니다.</span></li>
         </ul>
         ${rows ? "" : `<label class="open-file" for="file">저장해 둔 결과 파일(JSON) 열기</label>`}

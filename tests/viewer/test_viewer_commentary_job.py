@@ -59,6 +59,7 @@ def test_commentary_job_client_and_status_text() -> None:
     assert set(dom["refreshCalls"]) == {
         f"GET api/games/{'b' * 64}/commentary",
         f"GET api/games/{'b' * 64}/commentary/job",
+        f"GET api/games/{'b' * 64}/positional",  # PX-D §21: the cards are read again too
     }
     rt = out["raceAndTier0"]
     assert "ai-tier0" in rt["tier0OnlyHtml"]

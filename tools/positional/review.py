@@ -26,13 +26,27 @@ PASS_WRONG = 10.0  # §8: at most this many wrong sentences in 100
 PASS_YES = 0.5  # §8: at least half the cited references rated yes by at least one rater
 
 
+GLUE = re.compile(r"(?:^|[\s(])(?:\d+\.+|[A-Z]\.)$|(?:[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?[!?]+$")
+
+
 def sentences(text: str) -> list[str]:
-    return [s.strip() for s in SENTENCE.split(text.strip()) if s.strip()]
+    """As the viewer's `pxSentences` (§21): not split after a move number, an initial or a move's
+    ! and ?."""
+
+    out: list[str] = []
+    for part in (s.strip() for s in SENTENCE.split(text.strip())):
+        if not part:
+            continue
+        if out and GLUE.search(out[-1]):
+            out[-1] += " " + part
+        else:
+            out.append(part)
+    return out
 
 
 def packet(game_dirs: list[Path], index: Path, seed: int = 7) -> tuple[str, dict]:
-    from tools.positional.index import CANDIDATES, Index
-    from tools.positional.packet import position_text
+    from tools.positional.index import Index
+    from tools.positional.packet import QUERY_K, position_text
     from tools.positional.writer import own_game, plan
 
     items = []
@@ -48,7 +62,8 @@ def packet(game_dirs: list[Path], index: Path, seed: int = 7) -> tuple[str, dict
             pos = by_ply.get(card["ply"])
             if pos is None:
                 raise SystemExit(f"{game_dir.name} ply {card['ply']}: not a chosen position")
-            found = ix.query(pos.fen, k=CANDIDATES, exclude=exclude)["references"]
+            # the writer's own search (§19)
+            found = ix.query(pos.fen, k=QUERY_K, exclude=exclude)["references"]
             refs = []
             for r in card["references"]:
                 match = [f for f in found if f["ply"] == r["ply"] and f["headers"].get("White") == r["white"]
@@ -63,7 +78,7 @@ def packet(game_dirs: list[Path], index: Path, seed: int = 7) -> tuple[str, dict
     random.Random(seed).shuffle(items)
     lines = ["# Positional cards, blind review packet", "",
              ("Each card below was written by a model for one position of a real game, from the packet shown "
-              "with it (the position, the engine's verdict and best move there, the pawn structure, and up to five "
+              "with it (the position, the engine's verdict there, the pawn structure, the board's relations, and up to five "
               "reference games with what followed in them). The card's sentences are numbered."), ""]  # fmt: skip
     key = {}
     for i, (game, card, text) in enumerate(items, 1):
