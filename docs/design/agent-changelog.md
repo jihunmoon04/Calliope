@@ -2893,3 +2893,17 @@ errors stayed (about 8 → 11); the opening cards still read alike; cards naming
 32. Not to be merged. Record: PX-D §30.
 
 Tests: unchanged (54 pass). No score row: the harness is unchanged.
+
+## 2026-12-08 — PX: guide v16, a reference in one sentence, and castling rights by side (branch `agent/px-v16`)
+
+The owner dropped v15 (PX-D §30) and asked to finish once the wrong sentences are low.
+
+| Part | Change |
+| --- | --- |
+| Guide v16 | a reference in one sentence, its largest movement only |
+| Packet | castling rights by side |
+
+Blind review, v14 and v16 mixed (Codex, one session): wrong sentences 10.9 → 12.6 in 100; the
+references were still retold over several moves. Not to be merged. Record: PX-D §31.
+
+Tests: castling rights by side (1 new). No score row: the harness is unchanged.

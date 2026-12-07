@@ -1317,3 +1317,37 @@ The same v14 cards had 14.0 in §29's session.
 differ little in the packet either, and the writer follows the packet. Not to be merged.
 
 The marks: none met (wrong 12.1; references 39 of 81 yes; prescriptions 1).
+
+## 31. Guide v16: a reference in one sentence, its largest movement (2026-12-08)
+
+The owner (2026-12-08): drop §30's v15 and finish quickly; stop once the wrong sentences are low.
+Half of v14's errors came from retelling several moves of a reference (the order, the captures, a
+route's start); v8's "one move" rule had cut the references' errors from 18 to 4.
+
+**The changes** (branch `agent/px-v16`, from main after v14):
+- **Guide v16:** a reference told in one sentence, its largest movement only (the wing the play went
+  to, or what changed: a passed pawn made, the queens exchanged, the king come out, the centre
+  opened), not several pieces' routes; the rule against telling the order removed with it.
+- **Packet:** castling rights by side 「킹사이드로만 캐슬링할 수 있다」 (§30's two errors).
+
+**The review:** v14 and v16 on the same two games, 184 cards mixed blind, one Codex session
+(`p3o-key.json`, `ratings-v14v16-codex.json`). v16 cost $0.066; its cards average 160 characters.
+
+| Codex, same session | v14 | v16 |
+| --- | --- | --- |
+| Sentences | 285 | 278 |
+| Wrong in 100 | 10.9 | 12.6 |
+| Board / invented | 30 / 1 | 34 / 1 |
+| Level strategic / mixed / tactical | 72 / 20 / 0 | 67 / 23 / 2 |
+| Useful yes / some / no | 85 / 7 / 0 | 81 / 11 / 0 |
+| References yes / weak / no | 50 / 35 / 2 | 50 / 36 / 2 |
+| Cards read as prescriptions | 2 | 3 |
+
+**What happened:** the writer still retold several moves of a reference (the order errors stayed at
+about 8, wrong captures 4 → 7), and copied the example's players into one card. The same v14 cards had
+14.0, 10.2 and 10.9 in three sessions; v15 and v16 each came out about two points above v14 in theirs.
+
+**Reading:** after v14, the guide's changes move the rate within the raters' spread, and the
+references' retellings do not yield to the guide. Not to be merged.
+
+The marks: none met (wrong 12.6; references 50 of 88 yes; prescriptions 3).
