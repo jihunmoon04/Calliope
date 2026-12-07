@@ -39,6 +39,7 @@ class Position:
     references: list[dict] = field(default_factory=list)
     dropped: list[dict] = field(default_factory=list)  # filter 1's drops
     first: bool = False  # the first out-of-book card
+    castled: dict = field(default_factory=dict)  # §23: {"White": "7.O-O", …}, from the game's own moves
 
 
 def numbered(board_before: chess.Board, san: str) -> str:
@@ -81,9 +82,17 @@ def line_detailed(board: chess.Board, ucis: list[str]) -> tuple[str, chess.Board
             what += f", takes the {NAMES[taken.piece_type]}"
         if move.promotion:
             what += f", promotes to a {NAMES[move.promotion]}"
+        if b.gives_check(move):  # §23: "a series of checks" was read into quiet moves
+            what += ", checkmate" if _mates(b, move) else ", check"
         out.append(f"  {num}{b.san(move)} ({what})")
         b.push(move)
     return "\n".join(out), b
+
+
+def _mates(board: chess.Board, move: chess.Move) -> bool:
+    after = board.copy(stack=False)
+    after.push(move)
+    return after.is_checkmate()
 
 
 def _book(context: dict | None) -> tuple[int, list[dict]]:
@@ -101,8 +110,12 @@ def candidates(result: dict, context: dict | None) -> list[Position]:
     book_end, openings = _book(context)
     plies = result["plies"]
     out = []
+    castled: dict[str, str] = {}
     for i, p in enumerate(plies):
         n = p["ply"]
+        if p["san"].rstrip("+#") in ("O-O", "O-O-O"):  # §23: how each side castled, so far
+            side = "White" if chess.Board(p["fen_before"]).turn == chess.WHITE else "Black"
+            castled.setdefault(side, numbered(chess.Board(p["fen_before"]), p["san"]))
         if n <= book_end:
             continue
         board = chess.Board(p["fen_after"])
@@ -120,7 +133,7 @@ def candidates(result: dict, context: dict | None) -> list[Position]:
             opening = {"eco": last["eco"], "name": last["name"], "ply": last["ply"],
                        "in_book": n - book_end <= BOOK_NEAR}  # fmt: skip
         out.append(Position(ply=n, fen=p["fen_after"], san=numbered(chess.Board(p["fen_before"]), p["san"]),
-                            evaluation=ev, best=best.get("san"), opening=opening))  # fmt: skip
+                            evaluation=ev, best=best.get("san"), opening=opening, castled=dict(castled)))  # fmt: skip
     return out
 
 
@@ -504,12 +517,63 @@ def ref_label(ply: int, i: int) -> str:
     return f"P{ply}-R{i}"
 
 
+def _castling(board: chess.Board, color: chess.Color, name: str, castled: dict) -> str:
+    king = chess.square_name(board.king(color))
+    if castled.get(name):
+        side = "queenside" if castled[name].rstrip("+#").endswith("O-O-O") else "kingside"
+        return f"{name} has castled {side} ({castled[name]}); its king is on {king}"
+    home = chess.E1 if color == chess.WHITE else chess.E8
+    rights = [s for s, has in (("kingside", board.has_kingside_castling_rights(color)),
+                               ("queenside", board.has_queenside_castling_rights(color))) if has]  # fmt: skip
+    if rights:
+        return f"{name} has not castled; its king is on {king} and can still castle {' and '.join(rights)}"
+    if board.king(color) == home:
+        return f"{name} has not castled; its king is on {king} and can no longer castle"
+    return f"{name} has not castled; its king has moved to {king} and can no longer castle"
+
+
+def _material(board: chess.Board) -> str:
+    """Who is ahead and by what, in words (§23: the points were in the packet and misread)."""
+
+    points = {c: sum(VALUE[t] * len(board.pieces(t, c)) for t in VALUE) for c in chess.COLORS}
+    extra = {chess.WHITE: [], chess.BLACK: []}
+    for t in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.PAWN):
+        d = len(board.pieces(t, chess.WHITE)) - len(board.pieces(t, chess.BLACK))
+        if d:
+            who = chess.WHITE if d > 0 else chess.BLACK
+            extra[who].append(f"{abs(d)} {NAMES[t]}{'s' if abs(d) > 1 else ''}")
+    diff = points[chess.WHITE] - points[chess.BLACK]
+    head = ("Material is level" if diff == 0 else
+            f"{'White' if diff > 0 else 'Black'} is ahead in material by {abs(diff)} point{'s' if abs(diff) > 1 else ''}")
+    more = "; ".join(f"{'White' if c == chess.WHITE else 'Black'} has {' and '.join(extra[c])} more"
+                     for c in chess.COLORS if extra[c])  # fmt: skip
+    return f"{head} ({points[chess.WHITE]} against {points[chess.BLACK]})" + (f": {more}" if more else ": the same pieces")
+
+
+def summary(pos: Position, board: chess.Board) -> str:
+    """§23: the position's facts the writer misread most, as sentences it can repeat as they are."""
+
+    facts = PawnsFamily().compute(SimpleNamespace(board=board))
+    passed = {c: [p.square for p in facts.pawns if p.color == c and p.passed] for c in ("white", "black")}
+    queens = [n for c, n in ((chess.WHITE, "White"), (chess.BLACK, "Black")) if board.pieces(chess.QUEEN, c)]
+    lines = [
+        "Summary (computed; state these as they are, and nothing about castling, material or passed pawns beyond them):",
+        f"- {_castling(board, chess.WHITE, 'White', pos.castled)}.",
+        f"- {_castling(board, chess.BLACK, 'Black', pos.castled)}.",
+        f"- {_material(board)}.",
+        f"- Passed pawns: White {', '.join(passed['white']) or 'none'}; Black {', '.join(passed['black']) or 'none'}.",
+        f"- Queens on the board: {', '.join(queens) if queens else 'none'}.",
+    ]
+    return "\n".join(lines)
+
+
 def position_text(pos: Position) -> str:
     board = chess.Board(pos.fen)
     parts = [
         f"## Position at ply {pos.ply}",
         f"Reached by {pos.san}. {'White' if board.turn else 'Black'} to move. FEN {pos.fen}",
         board_text(board),
+        summary(pos, board),
         f"Engine (depth 12): evaluation {_eval_text(pos.evaluation)}",  # §16: its best move left out
         structure(board),
         relations(board),

@@ -336,3 +336,31 @@ def test_references_are_labelled_by_position_and_a_neighbours_label_is_not_cited
     rec = recorded({"text": "", "cites": ["P15-R2", "P16-R1"]}, pos)
     assert rec["cites_unknown"] == ["P16-R1"]
 
+
+def test_the_summary_states_castling_material_and_passed_pawns():
+    """§23: what v7 misread, computed: castling from the game's moves, the material in words."""
+
+    from tools.positional.packet import summary
+
+    cands = candidates(_result(), CONTEXT)
+    pos = next(c for c in cands if c.ply >= 16)
+    text = summary(pos, chess.Board(pos.fen))
+    assert "- White has castled kingside (5.O-O); its king is on g1." in text
+    assert "- Black has castled kingside (8...O-O); its king is on g8." in text
+    assert "Material is level (39 against 39): the same pieces." in text
+    board = chess.Board("4k3/3p4/8/8/8/8/PP6/4K2N w - - 0 1")
+    pos = Position(ply=40, fen=board.fen(), san="40.Kf1", evaluation=None, best=None, opening=None)
+    text = summary(pos, board)
+    assert "- White has not castled; its king is on e1 and can no longer castle." in text
+    assert "White is ahead in material by 4 points (5 against 1): White has 1 knight and 1 pawn more." in text
+    assert "Passed pawns: White a2, b2; Black d7." in text
+
+
+def test_a_references_checks_are_spelled_out():
+    from tools.positional.packet import line_detailed
+
+    board = chess.Board("4k3/8/8/8/8/8/8/R3K3 w - - 0 1")
+    text, _ = line_detailed(board, ["a1a8", "e8e7", "a8a7"])
+    assert "1.Ra8+ (White rook a1→a8, check)" in text
+    assert "2.Ra7+ (White rook a8→a7, check)" in text and "Ke7 (Black king e8→e7)" in text
+
