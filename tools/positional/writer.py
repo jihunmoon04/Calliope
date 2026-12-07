@@ -39,15 +39,15 @@ from tools.positional.packet import (
 
 FORMAT = "calliope_positional_v1"
 VERSION = 1
-GUIDE = "positional_ko_v8"  # v1: few references; v2: restated data; v3: misread relations; v4: relations given; v5: reference plies detailed, turns; v6: every position, one or two sentences; v7: the references' ideas first, the position in broad terms, labels per position; v8: the position from the computed summary, one reference move
+GUIDE = "positional_ko_v12"  # v1: few references; v2: restated data; v3: misread relations; v4: relations given; v5: reference plies detailed, turns; v6: every position, one or two sentences; v7: the references' ideas first, the position in broad terms, labels per position; v8: the position from the computed summary, one reference move; v10: the large view only, the references' flows (§25); v12: the position's balance from its features, the references' plans in words without moves (§27)
 GUIDE_PATH = Path(__file__).parent / "prompts" / f"{GUIDE}.md"
 DEFAULT_MODEL = "claude-haiku-5-5"
 MAX_TOKENS = 8_000  # one batch's answer; v2's one request a game looped to 16k
 PARALLEL = 8  # §19: batches in flight at once
-BATCH = 6  # §19: consecutive positions a request, so the writer sees its neighbours
+BATCH = 3  # §19: consecutive positions a request, so the writer sees its neighbours; §27: 6 → 3, games crossed between positions
 ENGINES = 2  # §19: filter 1 on two engines, each over half the game
 EFFORT = "low"  # §19: short cards need little reasoning
-MAX_POSITIONS = 150  # §21: a bound on a game's requests (25 batches, about $0.13 on Haiku)
+MAX_POSITIONS = 150  # §21: a bound on a game's requests (50 batches of 3, about $0.10 on Haiku)
 SAN = re.compile(
     r"(?<![A-Za-z0-9])(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][1-8]=[QRBN])[+#]?"
 )
