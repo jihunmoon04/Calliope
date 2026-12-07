@@ -1082,7 +1082,7 @@ added since v4 had drawn it into the move commentary's kind of sentence. Their d
 every piece of data and instruction that leads to square-level facts, and write from the position,
 the strategy and the long term. Counted by words, the drift was there: cards naming an attack,
 defence or pin went 46 (v7), 57 (v8), 67 (v9) of 92; cards naming a plan, structure or wing 34, 45,
-25. §24's v9 was not merged.
+25. §24's v9 was not merged; its section is on the branch `agent/px-v9` (commit 6a1b4c5).
 
 **The changes** (branch `agent/px-v10`, from v8):
 - **The position, in the large** (`packet.large`, in Korean): the phase; where each king castled,
