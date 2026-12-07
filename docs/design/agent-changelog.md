@@ -2831,3 +2831,19 @@ and games taken from a neighbouring position. Record: PX-D §25.
 
 Tests: the large view, a reference's flow, a pawn break, the review's level (4 new, 2 changed). No
 score row: the harness is unchanged.
+
+## 2026-12-07 — PX: guide v12, the balance in words, the references' plans without moves (branch `agent/px-v12`)
+
+The owner asked, from v10, to keep away from direct moves and to evaluate the position, its length
+unchanged.
+
+| Part | Change |
+| --- | --- |
+| Guide v12 | the balance in the engine's direction with reasons from the computed features; a reference's plan in words, without moves, order or counts; names by a plain example |
+| Writer | three positions a request instead of six |
+
+Blind review, v10 and v12 mixed (Codex, one session): wrong sentences 18.0 → 15.8 in 100, useful
+72 → 86, strategic 70 → 78, invented 5 → 2. The largest remaining cause is the packet's "equal
+pawns on every wing" read as a symmetric structure (16 sentences). Record: PX-D §27.
+
+Tests: unchanged (51 pass). No score row: the harness is unchanged.

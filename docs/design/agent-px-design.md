@@ -1130,3 +1130,49 @@ from 32 to 79, useful by the new measure from 41 to 74.
 
 The marks: wrong sentences under 10 (not met); references half yes (38 of 84, not met); no
 prescriptions (not met, 2).
+
+## 27. Guide v12: the balance in words, the references' plans without moves (2026-12-07)
+
+The owner (2026-12-07): from v10, keep away from direct moves and evaluate the position and its
+balance; the cards' length unchanged. §26's v11 is on its branch, not merged.
+
+**The changes** (branch `agent/px-v12`, from v10):
+- **Guide v12:**
+  - the balance in the engine's direction, its reasons from the computed features (wings, passed
+    and isolated pawns, files, kings, material, phase), not from reading what each piece aims at
+    (v11's errors);
+  - a reference's plan in words (which piece went to which wing, which pawns advanced, what
+    changed), without moves, move numbers, order or counts (v10's retellings out of order);
+  - the players' names shown by a plain example. A first run with a bracketed placeholder
+    「(백 선수 성)–(흑 선수 성)」 had 57 cards copying the brackets; it was rewritten before the
+    review.
+- **Three positions a request** instead of six.
+
+**The review:** v10 and v12 on the same two games, 183 cards mixed blind, one Codex session
+(`p3k-key.json`, `ratings-v10v12-codex.json`). v12 cost $0.058; its cards average 145 characters
+(v10 124), three sentences.
+
+| Codex, same session | v10 | v12 |
+| --- | --- | --- |
+| Sentences | 211 | 265 |
+| Wrong in 100 | 18.0 | 15.8 |
+| Board / invented | 33 / 5 | 40 / 2 |
+| Level strategic / mixed / tactical | 70 / 18 / 3 | 78 / 14 / 0 |
+| Useful yes / some / no | 72 / 18 / 1 | 86 / 6 / 0 |
+| References yes / weak / no | 49 / 31 / 4 | 51 / 35 / 3 |
+| Cards read as prescriptions | 2 | 2 |
+
+The rater was stricter in this session: the same v10 cards had 13.7 (§25) and 11.8 (§26).
+
+**What changed:** fewer wrong sentences in the same session, more useful and strategic cards,
+games from another position 5 → 2; move notation in cards 19 → 3.
+
+**What remains:**
+- **"The pawns are symmetric", 16 sentences:** from the packet's line 「어느 날개에서도 폰 수가
+  같다」 (equal counts by wing), read as a symmetric structure where the files differ (d4 against
+  c6 and e7). The largest single cause, and the packet's.
+- **References retold, about 12:** an order implied ("castled, then the rook went to d8"), a
+  capture named wrongly, a result claimed beyond the shown moves; one with the colours reversed.
+- **Material and castling, 4:** "ahead in pieces" for one pawn, "still to castle" after castling.
+
+The marks: none met (wrong 15.8 in this session; references 51 of 89 yes; prescriptions 2).
