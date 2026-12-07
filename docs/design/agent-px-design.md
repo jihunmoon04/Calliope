@@ -1216,3 +1216,54 @@ The same v12 cards had 15.8 in §27's session too.
   queenside passer), a blocked pawn's blocker, a file called open.
 
 The marks: none met (wrong 15.1; references 45 of 83 yes; prescriptions 3).
+
+## 29. The packet reworded: material and the references' flows (2026-12-08)
+
+§28's remaining errors were mostly the references retold (about 22) and material read as pieces
+(4). The owner (2026-12-08) merged v13 and chose to change the packet's wording only, not the guide.
+
+**The changes** (branch `agent/px-v14`, from main after v13):
+- **Material:** the points with the pawns, the pieces without them and the pawns, each said apart
+  「기물 점수(폰 포함)는 흑이 2점 앞선다. 폰을 뺀 기물 점수는 같다(백은 나이트 1개, 흑은 비숍 1개가
+  더 많다). 폰은 흑이 2개 더 많다.」 (v13: 「기물은 흑이 2점 앞선다」, read as the pieces).
+- **A reference's flow:**
+  - castling among a side's routes, in the order each piece first moved (v13 listed it last, and the
+    writer told it as the last thing done);
+  - a rook's or queen's straight step named by its file or rank 「퀸 a2→e2(2랭크 안에서)」 (v13: 「2파일」
+    for a2→e2, 「d파일로 돌렸다」 for d8→d5);
+  - the advances that are not breaks said to be none 「모두 상대 폰과 닿지 않은 전진이다(폰 브레이크가
+    아니다)」 (v13 called plain advances breaks);
+  - each capture with its square and its captor 「g5의 나이트(폰으로)」 (v13's bare list was retold
+    with the wrong captor).
+- **Guide v14:** v13's text under a new name, so the server writes the cards again.
+
+**The review:** v13 and v14 on the same two games, 184 cards mixed blind, one Codex session
+(`p3m-key.json`, `ratings-v13v14-codex.json`). v14 cost $0.068; its cards average 157 characters
+(v13 149); the packet is about 8% longer.
+
+| Codex, same session | v13 | v14 |
+| --- | --- | --- |
+| Sentences | 258 | 285 |
+| Wrong in 100 | 20.5 | 14.0 |
+| Board / invented | 53 / 0 | 39 / 1 |
+| Level strategic / mixed / tactical | 80 / 12 / 0 | 77 / 14 / 1 |
+| Useful yes / some / no | 80 / 12 / 0 | 76 / 15 / 1 |
+| References yes / weak / no | 40 / 40 / 3 | 39 / 44 / 4 |
+| Cards read as prescriptions | 3 | 2 |
+
+The rater was stricter in this session: the same v13 cards had 15.1 in §28's. It also miscounted
+some material itself (ply 38: "the bishops and the extra knights offset each other", where White's
+two knights against Black's bishop are three points).
+
+**What changed** (the raters' reasons split roughly by keyword): wrong captures 14 → 6, plain
+advances called breaks 4 → 1, a rank called a file 3 → 0.
+
+**What remains** (v14's 40):
+- **Order implied, about 11:** 「나이트를 d5로 보낸 뒤 킹사이드 캐슬링」 where castling came first. The
+  flow lists castling first; the writer still tells an order and gets it wrong. The guide already
+  says not to tell the order.
+- **Material and pawn counts, about 9**, a few of them the rater's own miscounts: "one pawn more"
+  where Black has four.
+- **A route's start, about 5:** "the rook went to the g-file" for a rook already on g1.
+
+The marks: none met (wrong 14.0; references 39 of 87 yes; prescriptions 2).

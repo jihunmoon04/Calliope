@@ -635,17 +635,32 @@ def _king_ko(board: chess.Board, color: chess.Color, castled: dict) -> str:
     return f"{side}은 캐슬링하지 않았고, 킹은 {KO_WING[_wing(king)]}에 있다."
 
 
+def _ahead(diff: int, unit: str) -> str:
+    return f"{KO_SIDE[chess.WHITE if diff > 0 else chess.BLACK]}이 {abs(diff)}{unit} 앞선다"
+
+
 def _material_ko(board: chess.Board) -> str:
-    points = {c: sum(VALUE[t] * len(board.pieces(t, c)) for t in VALUE) for c in chess.COLORS}
+    """§29: the points with the pawns, the pieces without them and the pawns, each said apart (v13's
+    「기물은 흑이 2점 앞선다」 counted the pawns and was read as the pieces)."""
+
+    def points(c: chess.Color, types) -> int:
+        return sum(VALUE[t] * len(board.pieces(t, c)) for t in types)
+
+    pieces = [t for t in ORDER if t != chess.PAWN]
     extra = {chess.WHITE: [], chess.BLACK: []}
-    for t in ORDER:
+    for t in pieces:
         d = len(board.pieces(t, chess.WHITE)) - len(board.pieces(t, chess.BLACK))
         if d:
             extra[chess.WHITE if d > 0 else chess.BLACK].append(f"{KO[t]} {abs(d)}개")
-    diff = points[chess.WHITE] - points[chess.BLACK]
-    head = "기물은 균형이다." if diff == 0 else f"기물은 {KO_SIDE[chess.WHITE if diff > 0 else chess.BLACK]}이 {abs(diff)}점 앞선다."
-    more = [f"{KO_SIDE[c]}은 {'와 '.join(extra[c])}가 더 많" for c in chess.COLORS if extra[c]]
-    return head + (" " + "고, ".join(more) + "다." if more else " 양쪽 기물 구성이 같다.")
+    total = points(chess.WHITE, VALUE) - points(chess.BLACK, VALUE)
+    piece = points(chess.WHITE, pieces) - points(chess.BLACK, pieces)
+    pawn = len(board.pieces(chess.PAWN, chess.WHITE)) - len(board.pieces(chess.PAWN, chess.BLACK))
+    out = ["기물 점수(폰 포함)는 " + ("균형이다." if total == 0 else _ahead(total, "점") + ".")]
+    which = [f"{KO_SIDE[c]}은 {'와 '.join(extra[c])}" for c in chess.COLORS if extra[c]]
+    kinds = f"({', '.join(which)}가 더 많다)" if which else "(구성도 같다)"
+    out.append(("폰을 뺀 기물 점수는 같다" if piece == 0 else f"폰을 뺀 기물 점수는 {_ahead(piece, '점')}") + kinds + ".")
+    out.append("폰 수는 같다." if pawn == 0 else f"폰은 {KO_SIDE[chess.WHITE if pawn > 0 else chess.BLACK]}이 {abs(pawn)}개 더 많다.")
+    return " ".join(out)
 
 
 def _phase_ko(board: chess.Board, ply: int) -> str:
@@ -692,7 +707,7 @@ def large(pos: Position, board: chess.Board) -> str:
     wings = {c: _wing(board.king(c)) for c in chess.COLORS}
     if "c" not in wings.values() and wings[chess.WHITE] != wings[chess.BLACK]:
         lines.append("- 양쪽 킹이 서로 반대쪽 날개에 있다.")
-    lines += [f"- 기물: {_material_ko(board)}", f"- 엔진(깊이 12)으로 본 형세: {_eval_ko(pos.evaluation)}."]
+    lines += [f"- 기물과 폰: {_material_ko(board)}",f"- 엔진(깊이 12)으로 본 형세: {_eval_ko(pos.evaluation)}."]
     lines.append("폰 구조:")
     counts, more = [], {chess.WHITE: [], chess.BLACK: []}
     for key, name, files_ko, files in WINGS:
@@ -738,10 +753,12 @@ def plan_ko(board: chess.Board, ucis: list[str]) -> str:
 
     b = board.copy(stack=False)
     ident = {sq: sq for sq in chess.scan_forward(b.occupied)}  # a piece known by its first square
-    routes: dict[int, list] = {}
+    # §29: a side's routes and castling in the order each first moved (v13 listed castling last and
+    # the writer told it as the last thing done)
+    routes: dict = {}
     pawns = {chess.WHITE: [], chess.BLACK: []}
     took = {chess.WHITE: [], chess.BLACK: []}
-    castles, wing_count = [], {chess.WHITE: {}, chess.BLACK: {}}
+    wing_count = {chess.WHITE: {}, chess.BLACK: {}}
     checks = {chess.WHITE: 0, chess.BLACK: 0}
     start = {c: sum(VALUE[t] * len(b.pieces(t, c)) for t in VALUE) for c in chess.COLORS}
     for uci in ucis:
@@ -756,11 +773,12 @@ def plan_ko(board: chess.Board, ucis: list[str]) -> str:
         if b.is_en_passant(move):
             taken = chess.Piece(chess.PAWN, not color)
         if taken and not b.is_castling(move):
-            took[color].append(KO[taken.piece_type])
+            # §29: where and with what (v13's bare list was retold with the wrong captor)
+            took[color].append(f"{chess.square_name(move.to_square)}의 {KO[taken.piece_type]}({_ro(KO[piece.piece_type])})")
             ident.pop(move.to_square, None)
         if b.is_castling(move):
             wing = "킹사이드" if chess.square_file(move.to_square) > 4 else "퀸사이드"
-            castles.append(f"{KO_SIDE[color]}이 {san}로 {wing} 캐슬링")
+            routes[("castle", color)] = [color, None, [f"{wing} 캐슬링"]]
             rank = chess.square_rank(move.from_square)
             rook_from, rook_to = (chess.square(7, rank), chess.square(5, rank)) if wing == "킹사이드" else \
                 (chess.square(0, rank), chess.square(3, rank))  # fmt: skip
@@ -770,11 +788,11 @@ def plan_ko(board: chess.Board, ucis: list[str]) -> str:
             after.push(move)
             meets = bool(after.attacks(move.to_square) & after.pieces(chess.PAWN, not color))
             broke = (taken is not None and taken.piece_type == chess.PAWN) or meets
-            pawns[color].append(f"{san}({KO_WING[_wing(move.to_square)]}{', 폰 브레이크' if broke else ''})")
+            pawns[color].append((f"{san}({KO_WING[_wing(move.to_square)]}{', 폰 브레이크' if broke else ''})", broke))
         else:
             pid = ident.get(move.from_square, move.from_square)
             r = routes.setdefault(pid, [color, piece.piece_type, [chess.square_name(move.from_square)]])
-            r[2].append(chess.square_name(move.to_square))
+            r[2].append(chess.square_name(move.to_square) + _along(piece.piece_type, move))
         ident[move.to_square] = ident.pop(move.from_square, move.from_square)
         b.push(move)
     end = {c: sum(VALUE[t] * len(b.pieces(t, c)) for t in VALUE) for c in chess.COLORS}
@@ -785,23 +803,46 @@ def plan_ko(board: chess.Board, ucis: list[str]) -> str:
             continue
         where = ", ".join(f"{KO_WING[k]} {wing_count[color][k]}" for k in ("q", "c", "k") if wing_count[color].get(k))
         lines.append(f"- {side}의 수 {n}개가 닿은 곳: {where}.")
-        moved = [f"{KO[t]} {'→'.join(sq)}" for c, t, sq in routes.values() if c == color]
+        moved = [sq[0] if t is None else f"{KO[t]} {'→'.join(sq)}" for c, t, sq in routes.values() if c == color]
         if moved:
-            lines.append(f"- {side} 기물의 이동: {'; '.join(moved)}.")
+            lines.append(f"- {side} 기물의 이동(처음 움직인 차례대로): {'; '.join(moved)}.")
         if pawns[color]:
-            lines.append(f"- {side} 폰의 전진: {', '.join(pawns[color])}.")
+            plain = sum(1 for _, broke in pawns[color] if not broke)
+            note = "" if not plain else (" 모두 상대 폰과 닿지 않은 전진이다(폰 브레이크가 아니다)." if plain == len(pawns[color])
+                                         else " 표시 없는 전진은 상대 폰과 닿지 않았다(폰 브레이크가 아니다).")  # fmt: skip
+            lines.append(f"- {side} 폰의 전진: {', '.join(s for s, _ in pawns[color])}.{note}")
         if took[color]:
             lines.append(f"- {side}이 잡은 것: {', '.join(took[color])}.")
         if checks[color]:
             lines.append(f"- {side}의 체크: {checks[color]}번.")
-    lines += [f"- {c}." for c in castles]
 
     def balance(p: dict) -> str:
         d = p[chess.WHITE] - p[chess.BLACK]
         return "균형" if d == 0 else f"{KO_SIDE[chess.WHITE if d > 0 else chess.BLACK]} {abs(d)}점 앞섬"
 
-    lines.append(f"- 기물 점수: {balance(start)} → {balance(end)}.")
+    lines.append(f"- 기물 점수(폰 포함): {balance(start)} → {balance(end)}.")
     return "\n".join(lines)
+
+
+def _ro(word: str) -> str:
+    """The instrumental particle: 으로 after a final consonant other than ㄹ, else 로."""
+
+    final = (ord(word[-1]) - 0xAC00) % 28
+    return word + ("으로" if final and final != 8 else "로")
+
+
+def _along(piece_type: int, move: chess.Move) -> str:
+    """§29: a rook's or queen's straight step said as a file or a rank (v13: 「2파일」 for a2→e2 and
+    「d파일로 돌렸다」 for d8→d5)."""
+
+    if piece_type not in (chess.ROOK, chess.QUEEN):
+        return ""
+    a, b = move.from_square, move.to_square
+    if chess.square_file(a) == chess.square_file(b):
+        return f"({chess.FILE_NAMES[chess.square_file(a)]}파일 안에서)"
+    if chess.square_rank(a) == chess.square_rank(b):
+        return f"({chess.square_rank(a) + 1}랭크 안에서)"
+    return ""
 
 
 def reference_large(label: str, query: chess.Board, ref: dict) -> str:

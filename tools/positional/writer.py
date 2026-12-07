@@ -39,7 +39,7 @@ from tools.positional.packet import (
 
 FORMAT = "calliope_positional_v1"
 VERSION = 1
-GUIDE = "positional_ko_v13"  # v1: few references; v2: restated data; v3: misread relations; v4: relations given; v5: reference plies detailed, turns; v6: every position, one or two sentences; v7: the references' ideas first, the position in broad terms, labels per position; v8: the position from the computed summary, one reference move; v10: the large view only, the references' flows (§25); v12: the position's balance from its features, the references' plans in words without moves (§27); v13: the pawns' symmetry computed (§28)
+GUIDE = "positional_ko_v14"  # v1: few references; v2: restated data; v3: misread relations; v4: relations given; v5: reference plies detailed, turns; v6: every position, one or two sentences; v7: the references' ideas first, the position in broad terms, labels per position; v8: the position from the computed summary, one reference move; v10: the large view only, the references' flows (§25); v12: the position's balance from its features, the references' plans in words without moves (§27); v13: the pawns' symmetry computed (§28); v14: v13's text, the packet's material and flows reworded (§29)
 GUIDE_PATH = Path(__file__).parent / "prompts" / f"{GUIDE}.md"
 DEFAULT_MODEL = "claude-haiku-5-5"
 MAX_TOKENS = 8_000  # one batch's answer; v2's one request a game looped to 16k

@@ -2862,3 +2862,20 @@ symmetry errors 14 → 0, invented 2 → 0. The references' retellings (about 22
 cause, then material read as pieces (4). Record: PX-D §28.
 
 Tests: the symmetry, both ways (1 new, 1 changed). No score row: the harness is unchanged.
+
+## 2026-12-08 — PX: guide v13 merged; the packet reworded, material and the references' flows (branch `agent/px-v14`)
+
+Merged to main as 6db51fa: guide v13 (PX-D §28). Then, the packet's wording only:
+
+| Part | Change |
+| --- | --- |
+| Packet, material | the points with the pawns, the pieces without them and the pawns, said apart |
+| Packet, a reference's flow | castling among the routes in the order pieces first moved; a rook's or queen's straight step named by file or rank; plain advances said not to be breaks; each capture with its square and captor |
+| Guide v14 | v13's text under a new name |
+
+Blind review, v13 and v14 mixed (Codex, one session): wrong sentences 20.5 → 14.0 in 100; wrong
+captures 14 → 6, plain advances called breaks 4 → 1, ranks called files 3 → 0. An order implied
+between a reference's moves (about 11) is now the largest cause. Record: PX-D §29.
+
+Tests: the material said apart, a straight step by file or rank (2 new); the flow's routes, captures
+and breaks (2 changed). No score row: the harness is unchanged.
