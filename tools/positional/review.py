@@ -89,8 +89,8 @@ def packet(game_dirs: list[Path], index: Path, seed: int = 7) -> tuple[str, dict
     random.Random(seed).shuffle(items)
     lines = ["# Positional cards, blind review packet", "",
              ("Each card below was written by a model for one position of a real game, from the packet shown "
-              "with it (the position, the engine's verdict there, the pawn structure, the board's relations, and up to five "
-              "reference games with what followed in them). The card's sentences are numbered."), ""]  # fmt: skip
+              "with it (the position, its computed features, and up to five reference games with what followed in "
+              "them). The card's sentences are numbered."), ""]  # fmt: skip
     key = {}
     for i, (game, card, text) in enumerate(items, 1):
         cid = f"C{i:0{max(2, len(str(len(items))))}d}"  # C01, or C001 past 99 cards
@@ -111,6 +111,7 @@ def score(key: dict, ratings: dict) -> dict:
     refs = {"yes": 0, "weak": 0, "no": 0, "missing": 0}
     prescription = 0
     useful = {"yes": 0, "some": 0, "no": 0, "missing": 0}  # §22: whether the card tells the reader anything
+    level = {"strategic": 0, "mixed": 0, "tactical": 0, "missing": 0}  # §25: the large view or the moment's tactics
     for cid, k in key.items():
         r = ratings.get(cid) or {}
         total += k["sentences"]
@@ -133,9 +134,11 @@ def score(key: dict, ratings: dict) -> dict:
         prescription += str(r.get("prescription", "")).lower() == "yes"
         u = str(r.get("useful", "missing")).lower()
         useful[u if u in useful else "missing"] += 1
+        lv = str(r.get("level", "missing")).lower()
+        level[lv if lv in level else "missing"] += 1
     return {"cards": len(key), "sentences": total, "wrong_sentences": wrong,
             "wrong_per_100": round(100 * wrong / total, 1) if total else None, "board": board, "invented": invented,
-            "cited_refs": refs, "prescription_cards": prescription, "useful": useful}  # fmt: skip
+            "cited_refs": refs, "prescription_cards": prescription, "useful": useful, "level": level}  # fmt: skip
 
 
 def combined(key: dict, all_ratings: list[dict]) -> dict:

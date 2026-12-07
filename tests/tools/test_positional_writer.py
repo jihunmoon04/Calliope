@@ -84,7 +84,8 @@ def test_the_packet_holds_nothing_after_the_position():
         "Nbd2" not in text and "best12" not in text and "best21" not in text
     )  # §16: no best move either
     assert "Ruy Lopez: Closed" in text and "References: none." in text
-    assert "Pieces and pawns under attack" in text and "White king g1" in text
+    # §25: the large view only; no relations, no summary of the moment
+    assert "- 킹: 백은 킹사이드로 캐슬링했다." in text and "Pieces and pawns under attack" not in text
 
 
 def test_recorded_facts_name_what_is_not_in_the_packet():
@@ -363,4 +364,45 @@ def test_a_references_checks_are_spelled_out():
     text, _ = line_detailed(board, ["a1a8", "e8e7", "a8a7"])
     assert "1.Ra8+ (White rook a1→a8, check)" in text
     assert "2.Ra7+ (White rook a8→a7, check)" in text and "Ke7 (Black king e8→e7)" in text
+
+
+def test_the_large_view_names_wings_files_and_kings():
+    """§25: the position in the large: the kings, the material, the pawns by wing and file."""
+
+    from tools.positional.packet import large
+
+    board = chess.Board("2kr3r/ppp2ppp/8/3p4/3P4/8/PP3PPP/R4RK1 w - - 0 20")
+    pos = Position(ply=39, fen=board.fen(), san="19...O-O-O", evaluation={"cp": 20}, best=None, opening=None,
+                   castled={"White": "9.O-O", "Black": "19...O-O-O"})  # fmt: skip
+    text = large(pos, board)
+    assert "- 킹: 백은 킹사이드로 캐슬링했다. 흑은 퀸사이드로 캐슬링했다." in text
+    assert "- 양쪽 킹이 서로 반대쪽 날개에 있다." in text
+    assert "- 단계: 엔드게임." in text and "형세는 비슷하다" in text
+    assert "- 날개별 폰: 퀸사이드(a–c파일) 백 2·흑 3, 중앙(d–e파일) 백 1·흑 1, 킹사이드(f–h파일) 백 3·흑 3." in text
+    assert "- 폰이 더 많은 날개: 흑은 퀸사이드에 1개." in text
+    assert "- 백의 폰: 고립 폰 d파일." in text and "- 흑의 폰: 고립·이중·후진·통과 폰 없음." in text  # c7 is beside d5
+    assert "- 열린 파일: e. 반열린 파일: 백 쪽 c, 흑 쪽 없음." in text and "- 서로 막힌 폰: d파일." in text
+
+
+def test_a_references_flow_names_routes_breaks_checks_and_material():
+    """§25: a reference's shown moves as a flow, computed: routes, pawn breaks, checks, captures."""
+
+    from tools.positional.packet import plan_ko
+
+    board = chess.Board("r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5")
+    text = plan_ko(board, ["e1g1", "d7d6", "d2d3", "c8g4", "c3a4", "c5b6", "a4b6", "a7b6", "c2c3", "b6b5"])
+    assert "- 백이 5.O-O로 킹사이드 캐슬링." in text
+    assert "- 백 기물의 이동: 나이트 c3→a4→b6." in text
+    assert "- 흑 기물의 이동: 비숍 c8→g4; 비숍 c5→b6." in text
+    assert "- 흑 폰의 전진: 5...d6(중앙), 8...axb6(퀸사이드), 9...b5(퀸사이드)." in text  # no pawn met: no break
+    assert "- 백이 잡은 것: 비숍." in text and "- 흑이 잡은 것: 나이트." in text
+    assert "- 기물 점수: 균형 → 균형." in text
+
+
+def test_a_pawn_that_meets_a_pawn_is_a_break():
+    from tools.positional.packet import plan_ko
+
+    text = plan_ko(chess.Board("4k3/8/8/3p4/8/8/2P5/4K3 w - - 0 30"), ["c2c4", "d5c4"])
+    assert "30.c4(퀸사이드, 폰 브레이크)" in text and "30...dxc4(퀸사이드, 폰 브레이크)" in text
+    assert "- 흑이 잡은 것: 폰." in text and "- 기물 점수: 균형 → 흑 1점 앞섬." in text
 

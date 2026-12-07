@@ -262,7 +262,7 @@ def _squares(bb: int) -> str:
     return ", ".join(chess.square_name(s) for s in chess.scan_forward(bb)) or "-"
 
 
-def _material(board: chess.Board) -> str:
+def _counts(board: chess.Board) -> str:
     parts = []
     for color, name in ((chess.WHITE, "White"), (chess.BLACK, "Black")):
         pieces = []
@@ -317,7 +317,7 @@ def structure(board: chess.Board) -> str:
             rights.append("O-O-O")
         lines.append(f"{name} king: {chess.square_name(king)}; pawns in front of it: "
                      f"{', '.join(chess.square_name(s) for s in own) or 'none'}; castling: {' and '.join(rights) or 'none'}")  # fmt: skip
-    lines.append(f"Material: {_material(board)}")
+    lines.append(f"Material: {_counts(board)}")
     return "\n".join(lines)
 
 
@@ -568,15 +568,16 @@ def summary(pos: Position, board: chess.Board) -> str:
 
 
 def position_text(pos: Position) -> str:
+    """§25: the position in the large (`large`) and its references' flows (`reference_large`).
+    The relations (§16), the summary (§23) and the references' ply-by-ply detail (§17) are kept
+    as functions but no longer sent."""
+
     board = chess.Board(pos.fen)
     parts = [
         f"## Position at ply {pos.ply}",
         f"Reached by {pos.san}. {'White' if board.turn else 'Black'} to move. FEN {pos.fen}",
         board_text(board),
-        summary(pos, board),
-        f"Engine (depth 12): evaluation {_eval_text(pos.evaluation)}",  # §16: its best move left out
-        structure(board),
-        relations(board),
+        large(pos, board),
     ]
     if pos.opening:
         o = pos.opening
@@ -584,7 +585,7 @@ def position_text(pos: Position) -> str:
                      + ("; the game has just left the known lines" if o["in_book"] else "; the game left book earlier"))  # fmt: skip
     if pos.references:
         parts.append("References (similar positions in games of players rated 2000+):")
-        parts += [reference_text(ref_label(pos.ply, i), board, ref) for i, ref in enumerate(pos.references, 1)]
+        parts += [reference_large(ref_label(pos.ply, i), board, ref) for i, ref in enumerate(pos.references, 1)]
     else:
         parts.append("References: none.")
     return "\n\n".join(parts)
@@ -601,3 +602,208 @@ def packet_moves(pos: Position) -> set[str]:
             moves.add(board.san(move))
             board.push(move)
     return moves
+
+
+# §25 (guide v10): the position and the references in the large. The owner (2026-12-07): the card
+# is for the long-term strategy and the flow seen in similar games, not for which piece attacks
+# which; the square-by-square relations (§16), the recent plies and the reference's ply-by-ply
+# detail drew the cards into the move commentary's kind of sentence, and are left out.
+KO = {chess.PAWN: "폰", chess.KNIGHT: "나이트", chess.BISHOP: "비숍", chess.ROOK: "룩", chess.QUEEN: "퀸",
+      chess.KING: "킹"}  # fmt: skip
+KO_SIDE = {chess.WHITE: "백", chess.BLACK: "흑"}
+WINGS = (("q", "퀸사이드", "a–c파일", (0, 1, 2)), ("c", "중앙", "d–e파일", (3, 4)), ("k", "킹사이드", "f–h파일", (5, 6, 7)))
+KO_WING = {key: name for key, name, _, _ in WINGS}
+ORDER = (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.PAWN)
+FLAGS = (("isolated", "고립 폰"), ("doubled", "이중 폰"), ("backward", "후진 폰"), ("passed", "통과 폰"))
+
+
+def _wing(square: int) -> str:
+    f = chess.square_file(square)
+    return next(key for key, _, _, files in WINGS if f in files)
+
+
+def _king_ko(board: chess.Board, color: chess.Color, castled: dict) -> str:
+    side, name = KO_SIDE[color], "White" if color == chess.WHITE else "Black"
+    king = board.king(color)
+    if castled.get(name):
+        wing = "퀸사이드" if castled[name].rstrip("+#").endswith("O-O-O") else "킹사이드"
+        return f"{side}은 {wing}로 캐슬링했다."
+    home = chess.E1 if color == chess.WHITE else chess.E8
+    if king == home:
+        can = board.has_castling_rights(color)
+        return f"{side}은 아직 캐슬링하지 않아 킹이 중앙에 있다" + (" (캐슬링할 수 있다)." if can else " (더는 캐슬링할 수 없다).")
+    return f"{side}은 캐슬링하지 않았고, 킹은 {KO_WING[_wing(king)]}에 있다."
+
+
+def _material_ko(board: chess.Board) -> str:
+    points = {c: sum(VALUE[t] * len(board.pieces(t, c)) for t in VALUE) for c in chess.COLORS}
+    extra = {chess.WHITE: [], chess.BLACK: []}
+    for t in ORDER:
+        d = len(board.pieces(t, chess.WHITE)) - len(board.pieces(t, chess.BLACK))
+        if d:
+            extra[chess.WHITE if d > 0 else chess.BLACK].append(f"{KO[t]} {abs(d)}개")
+    diff = points[chess.WHITE] - points[chess.BLACK]
+    head = "기물은 균형이다." if diff == 0 else f"기물은 {KO_SIDE[chess.WHITE if diff > 0 else chess.BLACK]}이 {abs(diff)}점 앞선다."
+    more = [f"{KO_SIDE[c]}은 {'와 '.join(extra[c])}가 더 많" for c in chess.COLORS if extra[c]]
+    return head + (" " + "고, ".join(more) + "다." if more else " 양쪽 기물 구성이 같다.")
+
+
+def _phase_ko(board: chess.Board, ply: int) -> str:
+    pieces = chess.popcount(board.occupied) - chess.popcount(board.pawns) - 2
+    if pieces <= 6 or (not board.queens and pieces <= 8):
+        return "엔드게임"
+    return "오프닝에서 미들게임으로 넘어가는 단계" if ply <= 24 else "미들게임"
+
+
+def _eval_ko(ev: dict | None) -> str:
+    if not ev:
+        return "알 수 없다"
+    cp = ev.get("cp", 0)
+    side = KO_SIDE[chess.WHITE if cp > 0 else chess.BLACK]
+    if abs(cp) < 50:
+        return "형세는 비슷하다"
+    if abs(cp) < 150:
+        return f"{side}이 조금 낫다"
+    return f"{side}이 낫다" if abs(cp) < 300 else f"{side}이 크게 앞선다"
+
+
+def large(pos: Position, board: chess.Board) -> str:
+    """The position in the large, in Korean: the phase, the kings, the material, the engine in words,
+    the pawns by wing and the structure's features by file."""
+
+    facts = PawnsFamily().compute(SimpleNamespace(board=board))
+    lines = ["국면의 큰 틀 (코드가 계산한 것):",
+             f"- 단계: {_phase_ko(board, pos.ply)}.",
+             f"- 킹: {_king_ko(board, chess.WHITE, pos.castled)} {_king_ko(board, chess.BLACK, pos.castled)}"]  # fmt: skip
+    wings = {c: _wing(board.king(c)) for c in chess.COLORS}
+    if "c" not in wings.values() and wings[chess.WHITE] != wings[chess.BLACK]:
+        lines.append("- 양쪽 킹이 서로 반대쪽 날개에 있다.")
+    lines += [f"- 기물: {_material_ko(board)}", f"- 엔진(깊이 12)으로 본 형세: {_eval_ko(pos.evaluation)}."]
+    lines.append("폰 구조:")
+    counts, more = [], {chess.WHITE: [], chess.BLACK: []}
+    for key, name, files_ko, files in WINGS:
+        n = {c: sum(1 for sq in board.pieces(chess.PAWN, c) if chess.square_file(sq) in files) for c in chess.COLORS}
+        counts.append(f"{name}({files_ko}) 백 {n[chess.WHITE]}·흑 {n[chess.BLACK]}")
+        if n[chess.WHITE] != n[chess.BLACK]:
+            who = chess.WHITE if n[chess.WHITE] > n[chess.BLACK] else chess.BLACK
+            more[who].append(f"{name}에 {abs(n[chess.WHITE] - n[chess.BLACK])}개")
+    lines.append(f"- 날개별 폰: {', '.join(counts)}.")
+    said = [f"{KO_SIDE[c]}은 {', '.join(more[c])}" for c in chess.COLORS if more[c]]
+    lines.append(f"- 폰이 더 많은 날개: {'; '.join(said)}." if said else "- 어느 날개에서도 폰 수가 같다.")
+    for color, key in ((chess.WHITE, "white"), (chess.BLACK, "black")):
+        own = [p for p in facts.pawns if p.color == key]
+        feats = []
+        for flag, ko in FLAGS:
+            files = sorted({p.square[0] for p in own if getattr(p, flag)})
+            if files:
+                feats.append(f"{ko} {', '.join(f + '파일' for f in files)}")
+        lines.append(f"- {KO_SIDE[color]}의 폰: {'; '.join(feats) if feats else '고립·이중·후진·통과 폰 없음'}.")
+    open_, half = [], {chess.WHITE: [], chess.BLACK: []}
+    for f in facts.files:
+        if f.white_pawns == 0 and f.black_pawns == 0:
+            open_.append(f.file)
+        elif f.white_pawns == 0:
+            half[chess.WHITE].append(f.file)
+        elif f.black_pawns == 0:
+            half[chess.BLACK].append(f.file)
+    lines.append(f"- 열린 파일: {', '.join(open_) or '없음'}. 반열린 파일: 백 쪽 {', '.join(half[chess.WHITE]) or '없음'}, "
+                 f"흑 쪽 {', '.join(half[chess.BLACK]) or '없음'}.")  # fmt: skip
+    locked = sorted({chess.FILE_NAMES[chess.square_file(sq)] for sq in board.pieces(chess.PAWN, chess.WHITE)
+                     if chess.square_rank(sq) < 7 and board.piece_at(sq + 8) == chess.Piece(chess.PAWN, chess.BLACK)})  # fmt: skip
+    lines.append(f"- 서로 막힌 폰: {', '.join(f + '파일' for f in locked)}." if locked else "- 서로 막힌 폰: 없음.")
+    return "\n".join(lines)
+
+
+def plan_ko(board: chess.Board, ucis: list[str]) -> str:
+    """§25: what a reference's shown plies did, by side: where its moves went, each piece's route,
+    the pawn advances (a break when it takes a pawn or meets one), the captures, castling, checks
+    and the material before and after. Computed, so the writer can tell a flow without summing
+    moves itself (§23's "a series of checks")."""
+
+    b = board.copy(stack=False)
+    ident = {sq: sq for sq in chess.scan_forward(b.occupied)}  # a piece known by its first square
+    routes: dict[int, list] = {}
+    pawns = {chess.WHITE: [], chess.BLACK: []}
+    took = {chess.WHITE: [], chess.BLACK: []}
+    castles, wing_count = [], {chess.WHITE: {}, chess.BLACK: {}}
+    checks = {chess.WHITE: 0, chess.BLACK: 0}
+    start = {c: sum(VALUE[t] * len(b.pieces(t, c)) for t in VALUE) for c in chess.COLORS}
+    for uci in ucis:
+        move = chess.Move.from_uci(uci)
+        piece = b.piece_at(move.from_square)
+        color = piece.color
+        san = numbered(b, b.san(move))
+        wing_count[color][_wing(move.to_square)] = wing_count[color].get(_wing(move.to_square), 0) + 1
+        if b.gives_check(move):
+            checks[color] += 1
+        taken = b.piece_at(move.to_square)
+        if b.is_en_passant(move):
+            taken = chess.Piece(chess.PAWN, not color)
+        if taken and not b.is_castling(move):
+            took[color].append(KO[taken.piece_type])
+            ident.pop(move.to_square, None)
+        if b.is_castling(move):
+            wing = "킹사이드" if chess.square_file(move.to_square) > 4 else "퀸사이드"
+            castles.append(f"{KO_SIDE[color]}이 {san}로 {wing} 캐슬링")
+            rank = chess.square_rank(move.from_square)
+            rook_from, rook_to = (chess.square(7, rank), chess.square(5, rank)) if wing == "킹사이드" else \
+                (chess.square(0, rank), chess.square(3, rank))  # fmt: skip
+            ident[rook_to] = ident.pop(rook_from, rook_from)
+        elif piece.piece_type == chess.PAWN:
+            after = b.copy(stack=False)
+            after.push(move)
+            meets = bool(after.attacks(move.to_square) & after.pieces(chess.PAWN, not color))
+            broke = (taken is not None and taken.piece_type == chess.PAWN) or meets
+            pawns[color].append(f"{san}({KO_WING[_wing(move.to_square)]}{', 폰 브레이크' if broke else ''})")
+        else:
+            pid = ident.get(move.from_square, move.from_square)
+            r = routes.setdefault(pid, [color, piece.piece_type, [chess.square_name(move.from_square)]])
+            r[2].append(chess.square_name(move.to_square))
+        ident[move.to_square] = ident.pop(move.from_square, move.from_square)
+        b.push(move)
+    end = {c: sum(VALUE[t] * len(b.pieces(t, c)) for t in VALUE) for c in chess.COLORS}
+    lines = [f"그 대국에서 이어진 {len(ucis)}수의 흐름 (코드가 계산한 것):"]
+    for color in chess.COLORS:
+        side, n = KO_SIDE[color], sum(wing_count[color].values())
+        if not n:
+            continue
+        where = ", ".join(f"{KO_WING[k]} {wing_count[color][k]}" for k in ("q", "c", "k") if wing_count[color].get(k))
+        lines.append(f"- {side}의 수 {n}개가 닿은 곳: {where}.")
+        moved = [f"{KO[t]} {'→'.join(sq)}" for c, t, sq in routes.values() if c == color]
+        if moved:
+            lines.append(f"- {side} 기물의 이동: {'; '.join(moved)}.")
+        if pawns[color]:
+            lines.append(f"- {side} 폰의 전진: {', '.join(pawns[color])}.")
+        if took[color]:
+            lines.append(f"- {side}이 잡은 것: {', '.join(took[color])}.")
+        if checks[color]:
+            lines.append(f"- {side}의 체크: {checks[color]}번.")
+    lines += [f"- {c}." for c in castles]
+
+    def balance(p: dict) -> str:
+        d = p[chess.WHITE] - p[chess.BLACK]
+        return "균형" if d == 0 else f"{KO_SIDE[chess.WHITE if d > 0 else chess.BLACK]} {abs(d)}점 앞섬"
+
+    lines.append(f"- 기물 점수: {balance(start)} → {balance(end)}.")
+    return "\n".join(lines)
+
+
+def reference_large(label: str, query: chess.Board, ref: dict) -> str:
+    """§25: a reference for the large view: who, where, how it differs, the shown moves as a line
+    and their flow, and how the game ended or that it went on."""
+
+    h = ref["headers"]
+    board = reference_board(ref)
+    shown = ref["moves"][ref["ply"] : ref["ply"] + SHOWN]
+    more = len(ref["moves"]) > ref["ply"] + len(shown)
+    return "\n".join([
+        f"### {label}: {_who(h, 'White')} – {_who(h, 'Black')}",
+        f"Event: {h.get('Event', '?')}, {_year(h)}. Result: {h.get('Result', '?')}. Distance: {ref['distance']}",
+        "Differences from the position (here = the user's game, there = this game), for judging the fit only:",
+        differences(query, board),
+        f"Its moves from the similar position: {line_san(board, shown)}",
+        plan_ko(board, shown),
+        ("The game went on after these moves; nothing after them is shown." if more
+         else f"The game ended here ({h.get('Result', '?')})."),
+        f"Link: {h.get('GameURL') or h.get('Site', '')}",
+    ])  # fmt: skip
