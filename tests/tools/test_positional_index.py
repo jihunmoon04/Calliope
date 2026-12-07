@@ -217,3 +217,14 @@ def test_the_blunder_filter_keeps_the_games_history_and_stops_at_the_first_blund
     assert blunder(engine, ref)["at"] == 0
     assert engine.stacks == [16, 17]  # the moves that led there (repetitions), and two searches only
 
+
+def test_engine_games_are_left_out(tmp_path):
+    """§22: the archive's TCEC broadcasts are engine games."""
+
+    from tools.positional.index import engine_game
+
+    tcec = _pgn("Igel 3.6.3", "Starzix 6.1", 3400, 3400, RUY).replace('[Event "Test"]', '[Event "TCEC Season 30 - Swiss 10"]')
+    ix = _index(tmp_path, tcec, _pgn("A", "B", 2400, 2300, RUY, date="2025.02.01"))
+    assert ix.meta["games"] == 1
+    assert engine_game({"Event": "TCEC Season 28 - League 2"}) and not engine_game({"Event": "Round 1: Ai, Evan - Bot, C"})
+

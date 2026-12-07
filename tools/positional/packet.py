@@ -497,6 +497,13 @@ def relations(board: chess.Board) -> str:
     return "\n".join(lines)
 
 
+def ref_label(ply: int, i: int) -> str:
+    """A reference's label in the packet (§22): one position's games are told apart from its
+    neighbours' in a batch, so a card cannot cite a game given to another position."""
+
+    return f"P{ply}-R{i}"
+
+
 def position_text(pos: Position) -> str:
     board = chess.Board(pos.fen)
     parts = [
@@ -513,7 +520,7 @@ def position_text(pos: Position) -> str:
                      + ("; the game has just left the known lines" if o["in_book"] else "; the game left book earlier"))  # fmt: skip
     if pos.references:
         parts.append("References (similar positions in games of players rated 2000+):")
-        parts += [reference_text(f"R{i}", board, ref) for i, ref in enumerate(pos.references, 1)]
+        parts += [reference_text(ref_label(pos.ply, i), board, ref) for i, ref in enumerate(pos.references, 1)]
     else:
         parts.append("References: none.")
     return "\n\n".join(parts)

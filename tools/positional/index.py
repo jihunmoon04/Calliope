@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sqlite3
 import sys
 import time
@@ -49,6 +50,7 @@ SCAN_LIMIT = 300_000
 PAWN_STEP, MINOR_SWAP = 4.0, 3.0
 GAME_STRIDE = 10_000_000  # game ids: shard * stride + the shard's own number
 FORMAT = "px_index_v1"
+ENGINE_EVENT = re.compile(r"\bTCEC\b")  # §22: engine games, left out of the build and the query
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS games (id INTEGER PRIMARY KEY, elo INTEGER, headers TEXT, moves TEXT);
@@ -141,9 +143,16 @@ def _elo(headers) -> int:
         return 0
 
 
+def engine_game(headers) -> bool:
+    """A game between chess engines (PX-D §22): the archive's TCEC broadcasts. Engines' names carry
+    version numbers ("Igel 3.6.3"); every such game in the archive is a TCEC game."""
+
+    return bool(ENGINE_EVENT.search(headers.get("Event") or ""))
+
+
 def _usable(headers, floor: int) -> bool:
     return (headers.get("Result") in ("1-0", "0-1", "1/2-1/2") and headers.get("Variant", "Standard") == "Standard"
-            and "FEN" not in headers and _elo(headers) >= floor)  # fmt: skip
+            and "FEN" not in headers and _elo(headers) >= floor and not engine_game(headers))  # fmt: skip
 
 
 def build_shard(pgn: str, out: str, shard: int, floor: int = BUILD_FLOOR) -> dict:
@@ -296,6 +305,17 @@ class Index:
     def __exit__(self, *_) -> None:
         self.close()
 
+    def lookup(self, white: str, black: str, link: str | None = None) -> list[tuple[int, int, dict, list[str]]]:
+        """The games of these players, (id, elo, headers, moves), those with `link` when given: a
+        stored card's reference found by name (the review, §22), about a second a call."""
+
+        rows = self.con.execute("SELECT id, elo, headers, moves FROM games WHERE headers LIKE ? AND headers LIKE ?",
+                                (f'%"White": {json.dumps(white)}%', f'%"Black": {json.dumps(black)}%')).fetchall()  # fmt: skip
+        out = [(g, elo, json.loads(h), moves.split()) for g, elo, h, moves in rows]
+        if link:
+            out = [x for x in out if link in (x[2].get("GameURL"), x[2].get("Site"))] or out
+        return out
+
     def size(self, sig: int) -> int:
         row = self.con.execute("SELECT n FROM sigs WHERE sig = ?", (sig,)).fetchone()
         return row[0] if row else 0
@@ -324,7 +344,8 @@ class Index:
             rows[game] = (elo, json.loads(headers), moves.split())
         return rows[game]
 
-    def _rank(self, best: dict, k: int, exclude, prefix: tuple[str, ...] | None, rows: dict) -> list[dict]:
+    def _rank(self, best: dict, k: int, exclude, prefix: tuple[str, ...] | None, rows: dict,
+              engines: bool = False) -> list[dict]:
         """The `k` nearest games after the exclusions and filter 2. At one distance the higher rated
         comes first, so of two games sharing a line the higher rated is the one met first. `rows`:
         the games read so far in this query."""
@@ -335,8 +356,8 @@ class Index:
             if len(out) >= k:
                 break
             elo, h, moves = self._game(game, rows)
-            if (h.get("White"), h.get("Black"), h.get("Date")) in exclude:
-                continue
+            if (h.get("White"), h.get("Black"), h.get("Date")) in exclude or (engine_game(h) and not engines):
+                continue  # the user's own record, or an engine game (§22: an index built before)
             if prefix and tuple(moves[: len(prefix)]) == prefix:  # the user's own line (§21)
                 continue
             line = " ".join(moves[:ply])
@@ -376,9 +397,10 @@ class Index:
         return seen
 
     def query(self, fen: str, *, floor: int = FLOOR, k: int = CANDIDATES, exclude=frozenset(),
-              lenient: bool = True, prefix: tuple[str, ...] | None = None) -> dict:  # fmt: skip
+              lenient: bool = True, prefix: tuple[str, ...] | None = None, engines: bool = False) -> dict:  # fmt: skip
         """The `k` nearest games to the position, one position a game, nearest first. `prefix`: the
-        user's own moves up to the plies a reference would show; a game beginning with them is left out."""
+        user's own moves up to the plies a reference would show; a game beginning with them is left out.
+        `engines`: engine games kept (only to find again a card written before §22)."""
 
         started = time.perf_counter()
         board = chess.Board(fen)
@@ -389,7 +411,7 @@ class Index:
         rows: dict = {}
 
         def enough(need: int = k) -> bool:
-            return len(self._rank(best, need, exclude, prefix, rows)) >= need
+            return len(self._rank(best, need, exclude, prefix, rows, engines)) >= need
 
         stages = {"exact": self._search(best, board.turn, cs, qf, 0.0, floor, pawns="both", tag="exact",
                                         enough=enough)}  # fmt: skip
@@ -402,7 +424,7 @@ class Index:
                     key += "+"
                 stages[key] = self._search(best, board.turn, c, qf, penalty, floor, pawns=pawns, tag="lenient",
                                            enough=enough)  # fmt: skip
-        out = self._rank(best, k, exclude, prefix, rows)
+        out = self._rank(best, k, exclude, prefix, rows, engines)
         return {"references": out, "exact_games": exact_games, "games": len(best), "stages": stages,
                 "seconds": round(time.perf_counter() - started, 3)}  # fmt: skip
 

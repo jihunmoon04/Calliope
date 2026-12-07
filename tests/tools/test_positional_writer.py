@@ -323,3 +323,16 @@ def test_the_relations_mark_en_passant_and_pinned_pieces():
     king = relations(chess.Board("7k/8/8/8/8/3p4/3K4/5b2 w - - 0 1"))
     assert "Black pawn d3: attacked by Kd2 (cannot take: defended)" in king
 
+
+def test_references_are_labelled_by_position_and_a_neighbours_label_is_not_cited():
+    """§22: in a batch, P15-R1 and P16-R1 are different games; a card keeps only its own."""
+
+    from tools.positional.writer import own_cites
+
+    ref = {"game": 1, "ply": 10, "moves": [], "distance": 1.0, "headers": {}}
+    pos = Position(ply=15, fen=chess.STARTING_FEN, san="8.e4", evaluation=None, best=None, opening=None)
+    pos.references = [ref, ref]
+    assert own_cites(["P15-R2", "P16-R1", "R1", "P15-R3", 7], pos) == ["R2", "R1"]
+    rec = recorded({"text": "", "cites": ["P15-R2", "P16-R1"]}, pos)
+    assert rec["cites_unknown"] == ["P16-R1"]
+

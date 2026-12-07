@@ -46,7 +46,7 @@ def sentences(text: str) -> list[str]:
 
 def packet(game_dirs: list[Path], index: Path, seed: int = 7) -> tuple[str, dict]:
     from tools.positional.index import Index
-    from tools.positional.packet import QUERY_K, position_text
+    from tools.positional.packet import QUERY_K, SHOWN, position_text
     from tools.positional.writer import own_game, plan
 
     items = []
@@ -62,12 +62,23 @@ def packet(game_dirs: list[Path], index: Path, seed: int = 7) -> tuple[str, dict
             pos = by_ply.get(card["ply"])
             if pos is None:
                 raise SystemExit(f"{game_dir.name} ply {card['ply']}: not a chosen position")
-            # the writer's own search (§19)
-            found = ix.query(pos.fen, k=QUERY_K, exclude=exclude)["references"]
+            # the writer's own search (§19), with its own-line rule (§21)
+            ucis = [p.get("uci") for p in result["plies"]]
+            prefix = tuple(ucis[: pos.ply + SHOWN]) if all(ucis) else None
+            found = ix.query(pos.fen, k=QUERY_K, exclude=exclude, prefix=prefix)["references"]
             refs = []
+            older = None  # a card written before §21–§22: its search kept engine games and the own line
             for r in card["references"]:
                 match = [f for f in found if f["ply"] == r["ply"] and f["headers"].get("White") == r["white"]
                          and f["headers"].get("Black") == r["black"]]  # fmt: skip
+                if not match:
+                    older = older or ix.query(pos.fen, k=3 * QUERY_K, exclude=exclude, engines=True)["references"]
+                    match = [f for f in older if f["ply"] == r["ply"] and f["headers"].get("White") == r["white"]
+                             and f["headers"].get("Black") == r["black"]]  # fmt: skip
+                if not match:  # dropped from every search now (a lower rated copy of a line): by name
+                    match = [{"game": g, "ply": r["ply"], "distance": r["distance"], "stage": "lookup", "elo": elo,
+                              "headers": h, "moves": moves}
+                             for g, elo, h, moves in ix.lookup(r["white"], r["black"], r.get("link"))[:1]]  # fmt: skip
                 if not match:
                     raise SystemExit(
                         f"{game_dir.name} ply {card['ply']}: reference {r['label']} not found again"
@@ -82,12 +93,14 @@ def packet(game_dirs: list[Path], index: Path, seed: int = 7) -> tuple[str, dict
               "reference games with what followed in them). The card's sentences are numbered."), ""]  # fmt: skip
     key = {}
     for i, (game, card, text) in enumerate(items, 1):
-        cid = f"C{i:02d}"
-        key[cid] = {"game": game, "ply": card["ply"], "cites": card["cites"],
+        cid = f"C{i:0{max(2, len(str(len(items))))}d}"  # C01, or C001 past 99 cards
+        # the labels as the packet shows them (§22: "P15-R2"); a stored card cites "R2"
+        cites = [f"P{card['ply']}-{c}" if not c.startswith("P") else c for c in card["cites"]]
+        key[cid] = {"game": game, "ply": card["ply"], "cites": cites,
                     "sentences": len(sentences(card["text"]))}  # fmt: skip
         numbered = "\n".join(f"S{j}. {s}" for j, s in enumerate(sentences(card["text"]), 1))
         lines += [f"# {cid}", "", "## The card", "", numbered, "",
-                  f"Cited references: {', '.join(card['cites']) or 'none'}", "",
+                  f"Cited references: {', '.join(cites) or 'none'}", "",
                   "## The packet the writer read", "", text.replace("\n## ", "\n### ").replace("## Position", "### Position"),
                   "", "---", ""]  # fmt: skip
     return "\n".join(lines), key
@@ -97,6 +110,7 @@ def score(key: dict, ratings: dict) -> dict:
     total = wrong = board = invented = 0
     refs = {"yes": 0, "weak": 0, "no": 0, "missing": 0}
     prescription = 0
+    useful = {"yes": 0, "some": 0, "no": 0, "missing": 0}  # §22: whether the card tells the reader anything
     for cid, k in key.items():
         r = ratings.get(cid) or {}
         total += k["sentences"]
@@ -117,9 +131,11 @@ def score(key: dict, ratings: dict) -> dict:
                 + 1
             )
         prescription += str(r.get("prescription", "")).lower() == "yes"
+        u = str(r.get("useful", "missing")).lower()
+        useful[u if u in useful else "missing"] += 1
     return {"cards": len(key), "sentences": total, "wrong_sentences": wrong,
             "wrong_per_100": round(100 * wrong / total, 1) if total else None, "board": board, "invented": invented,
-            "cited_refs": refs, "prescription_cards": prescription}  # fmt: skip
+            "cited_refs": refs, "prescription_cards": prescription, "useful": useful}  # fmt: skip
 
 
 def combined(key: dict, all_ratings: list[dict]) -> dict:
