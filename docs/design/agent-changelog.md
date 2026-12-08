@@ -2907,3 +2907,14 @@ Blind review, v14 and v16 mixed (Codex, one session): wrong sentences 10.9 → 1
 references were still retold over several moves. Not to be merged. Record: PX-D §31.
 
 Tests: castling rights by side (1 new). No score row: the harness is unchanged.
+
+## 2026-12-08 — PX: closed at guide v14 (PX-D §32)
+
+The owner ended the positional cards' work at guide v14. Main takes the records of v15 and v16
+(PX-D §30, §31) without their code; both stay unmerged on their branches.
+
+v14's 92 cards across three Codex sessions: 14.0, 10.2 and 10.9 wrong sentences in 100; useful yes
+76 to 85; references yes 37 to 50; prescriptions 2. The references' retellings remain the largest
+cause. Record: PX-D §32.
+
+Tests: none, records only. No score row: the harness is unchanged.

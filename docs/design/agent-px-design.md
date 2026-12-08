@@ -1351,3 +1351,33 @@ about 8, wrong captures 4 → 7), and copied the example's players into one card
 references' retellings do not yield to the guide. Not to be merged.
 
 The marks: none met (wrong 12.6; references 50 of 88 yes; prescriptions 3).
+
+## 32. Closed at guide v14 (2026-12-08)
+
+The owner (2026-12-08): end here, with v14's present result as the last record. Main keeps guide
+v14 and §29's packet; Haiku 5.5 writes the cards. §30's v15 and §31's v16 stay on their branches.
+
+**v14's result**, the same 92 cards (285 sentences) rated in three Codex sessions:
+
+| Codex session | §29 | §30 | §31 |
+| --- | --- | --- | --- |
+| Wrong in 100 | 14.0 | 10.2 | 10.9 |
+| Useful yes / some / no | 76 / 15 / 1 | 83 / 9 / 0 | 85 / 7 / 0 |
+| References yes / weak / no | 39 / 44 / 4 | 37 / 46 / 4 | 50 / 35 / 2 |
+| Cards read as prescriptions | 2 | 2 | 2 |
+
+The rate is 10 to 14 wrong in 100, at or above §15's mark of 10; the references and the
+prescriptions did not meet theirs. The raters' spread on the same cards (about four points) is as
+large as the last guides' effects: v15 and v16 each came out about two points above v14 in their own
+sessions.
+
+**What remains:** about half the wrong sentences retell a reference over several moves (an order
+implied, a wrong captor, a route's start); then material and pawn counts, a few of them the raters'
+own miscounts.
+
+**Not taken up**, should the work resume:
+- the reference's sentence written by the code from the computed flow, the writer telling the
+  position only (the retellings gone; the sentence fixed in shape);
+- §31's castling rights by side 「킹사이드로만 캐슬링할 수 있다」, a packet change that stands alone
+  (commit 6e63223 on `agent/px-v16`);
+- a check after the answer, which the owner did not want in the first draft.
