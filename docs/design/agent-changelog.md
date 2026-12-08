@@ -2918,3 +2918,12 @@ v14's 92 cards across three Codex sessions: 14.0, 10.2 and 10.9 wrong sentences 
 cause. Record: PX-D §32.
 
 Tests: none, records only. No score row: the harness is unchanged.
+
+## 2026-12-08 — PX: the design document's head brought to the current state (branch `agent/px-docs`)
+
+PX-D opens with the current state: what runs now against the first draft (§0–§10), each part with
+the section that changed it; every guide's blind review in one table (v3–v16, on main or not); what
+remains. The status line no longer says "not implemented". The design index's PX row is shortened to
+the closing and a map of the sections.
+
+Tests: none, records only. No score row: the harness is unchanged.
