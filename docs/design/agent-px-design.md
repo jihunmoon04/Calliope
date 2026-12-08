@@ -49,6 +49,10 @@ the prescriptions' marks were not met. §24 and §26 exist only on `agent/px-v9`
 taken up: the reference's sentence written by code; castling rights by side (`agent/px-v16`,
 6e63223); a check after the answer.
 
+**Older code** (removed after the closing, 2026-12-08): guides v1–v13, the packets of v4–v8 (the
+relations, the summary, the plies in detail, `packet.select`) and P0's `measure.py` are at the tag
+`px-v14-closed`; the sections that cite them are read there (`git show px-v14-closed:<path>`).
+
 ## 0. Where it started (2026-12-06)
 
 The commentary harness (rev. 24) explains decisions: errors, special moves and the evidence for

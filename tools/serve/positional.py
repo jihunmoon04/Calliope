@@ -104,10 +104,11 @@ class PositionalJobs:
 
     def status(self, jid: str) -> dict:
         with self.lock:
-            return self._status_unlocked(jid)
+            return self._status_locked(jid)
 
-    def _status_unlocked(self, jid: str) -> dict:
-        """`status` for a caller that holds the lock."""
+    def _status_locked(self, jid: str) -> dict:
+        """`status` for a caller that holds the lock: the kept cards, and a queued, running or failed
+        job's state over them."""
 
         job = self.jobs.get(jid)
         running = None if job is None else {"state": job.state, "error": job.error, "model": job.model}
@@ -135,21 +136,15 @@ class PositionalJobs:
         with self.lock:  # the check and the queueing under one lock (§21: two starts, one run)
             job = self.jobs.get(jid)
             if job is not None and job.state in ("queued", "running"):
-                return self.status_locked(jid), True
+                return self._status_locked(jid), True
             if not force and self._current(self._stored(jid), model):
-                return self._status_unlocked(jid), False
+                return self._status_locked(jid), False
             if len(self.queue) >= MAX_QUEUE:
                 raise RuntimeError("국면 해설 대기열이 가득 찼습니다. 잠시 뒤에 다시 시도하세요.")
             self.jobs[jid] = PositionalJob(id=jid, model=model, created=_now())
             self.queue.append(jid)
             self.lock.notify_all()
-            return self.status_locked(jid), False
-
-    def status_locked(self, jid: str) -> dict:
-        job = self.jobs[jid]
-        doc = self._stored(jid)
-        return {"available": self.enabled, "state": job.state, "model": job.model, "error": job.error,
-                "cards": (doc or {}).get("cards", []), "created": (doc or {}).get("created")}  # fmt: skip
+            return self._status_locked(jid), False
 
     def start_worker(self) -> None:
         if self._thread is None:

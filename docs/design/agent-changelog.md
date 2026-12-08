@@ -2927,3 +2927,24 @@ remains. The status line no longer says "not implemented". The design index's PX
 the closing and a map of the sections.
 
 Tests: none, records only. No score row: the harness is unchanged.
+
+## 2026-12-08 — PX: the code tidied after the closing (branch `agent/px-cleanup`)
+
+A Claude review of the PX code after the closing (PX-D §32) found code that guide v14 no longer
+uses. The state before is tagged `px-v14-closed`.
+
+| Part | Change |
+| --- | --- |
+| `packet.py` | the packets of v4–v8 removed: `relations`, `summary`, `structure`, `reference_text`, `line_detailed` and their helpers; `select` (§2's spacing, replaced by every position in §19), `references`, `select_all`; the unused `Position.best` and `first` |
+| `prompts/` | guides v1–v13 removed; v14 stays |
+| `measure.py` | P0's one-off measurement removed |
+| `writer.py` | `positions` and `search` split from `plan`; `prompt` without its unused `headers`; the stale header and the guide-history comment |
+| `filters.py` | `SHOWN` taken from the packet, so filter 1 judges the plies the packet shows |
+| `review.py` | the index opened once and closed; the writer's own search (the moves read from the SAN where the analysis has no UCI, as the writer does; before, the own-line rule was skipped then); each card's position searched once |
+| `tools/serve/positional.py` | one status builder for a caller holding the lock (two near copies before) |
+
+The owner's 76-position game gives a byte-identical dry-run packet before and after.
+
+Tests: the review rebuilds each card's packet as the writer sent it (1 new); seven tests of the
+removed packets and the spacing removed; 48 PX tests and the server and viewer suites (302 passed,
+1 skipped) pass. No score row: the harness is unchanged.
