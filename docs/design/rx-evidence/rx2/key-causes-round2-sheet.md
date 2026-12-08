@@ -12,7 +12,7 @@
 
 ### 대국 184800218248
 
-chess.com [184800218248](https://www.chess.com/game/live/184800218248) — 2026-10-04, 당신이 백, 기권승, 107 ply
+chess.com `184800218248` — 2026-10-04, 당신이 백, 기권승, 107 ply
 
 #### ply 12: 흑의 **6...c5** (실수), 엔진 1순위 6...c6  [국면 보기](https://lichess.org/analysis/rnb1kbnr/p1p1qppp/3p4/1p6/3NP3/2NB4/PPP2PPP/R1BQK2R_b_KQkq_-_1_6)
 
@@ -30,7 +30,7 @@ chess.com [184800218248](https://www.chess.com/game/live/184800218248) — 2026-
 
 ### 대국 185264271324
 
-chess.com [185264271324](https://www.chess.com/game/live/185264271324) — 2026-10-13, 당신이 백, 체크메이트로 패, 86 ply
+chess.com `185264271324` — 2026-10-13, 당신이 백, 체크메이트로 패, 86 ply
 
 #### ply 29: 백의 **15.O-O** (실수), 엔진 1순위 15.Ng5  [국면 보기](https://lichess.org/analysis/rn2k2r/pp3ppp/8/3qP3/2pPb3/P1P2N2/4QPPP/R1B1K2R_w_KQkq_-_1_15)
 
@@ -58,7 +58,7 @@ chess.com [185264271324](https://www.chess.com/game/live/185264271324) — 2026-
 
 ### 대국 185371835722
 
-chess.com [185371835722](https://www.chess.com/game/live/185371835722) — 2026-10-15, 당신이 흑, 기권승, 50 ply
+chess.com `185371835722` — 2026-10-15, 당신이 흑, 기권승, 50 ply
 
 #### ply 30: 흑의 **15...Nxf2** (좋음), 엔진 1순위 15...f6  [국면 보기](https://lichess.org/analysis/r4rk1/pp3ppp/1q2p3/3pPbb1/2p1n3/P1P1P2P/1P2BPPB/RNQ2RK1_b_-_-_8_15)
 
@@ -79,7 +79,7 @@ chess.com [185371835722](https://www.chess.com/game/live/185371835722) — 2026-
 
 ### 대국 185922072242
 
-chess.com [185922072242](https://www.chess.com/game/live/185922072242) — 2026-10-25, 당신이 흑, 체크메이트로 패, 145 ply
+chess.com `185922072242` — 2026-10-25, 당신이 흑, 체크메이트로 패, 145 ply
 
 #### ply 138: 흑의 **69...Rf6** (블런더), 엔진 1순위 69...Rf1  [국면 보기](https://lichess.org/analysis/8/5rk1/2R5/6K1/8/8/8/8_b_-_-_19_69)
 
@@ -136,7 +136,7 @@ chess.com [185922072242](https://www.chess.com/game/live/185922072242) — 2026-
 
 ### 대국 hung
 
-chess.com [185523370262](https://www.chess.com/game/live/185523370262) — 2026-10-18, 당신이 흑, 패. 트라이얼 이름 `hung`
+chess.com `185523370262` — 2026-10-18, 당신이 흑, 패. 트라이얼 이름 `hung`
 
 #### ply 14: 흑의 **7...Bxe2** (블런더), 엔진 1순위 7...Qc5  [국면 보기](https://lichess.org/analysis/rn2kb1r/ppp1pppp/5n2/4q3/2P2Pb1/8/PP1PN1PP/RNBQKB1R_b_KQkq_-_0_7)
 
@@ -154,7 +154,7 @@ chess.com [185523370262](https://www.chess.com/game/live/185523370262) — 2026-
 
 ### 대국 rapid
 
-chess.com [184982444398](https://www.chess.com/game/live/184982444398) — 2026-10-08, 당신이 백, 승. 트라이얼 이름 `rapid`
+chess.com `184982444398` — 2026-10-08, 당신이 백, 승. 트라이얼 이름 `rapid`
 
 #### ply 40: 흑의 **20...c6** (실수), 엔진 1순위 20...Qd6  [국면 보기](https://lichess.org/analysis/r1bq1rk1/ppp2ppp/8/3P1n2/2B2Q2/P4NPP/1P4P1/R3R1K1_b_-_-_2_20)
 

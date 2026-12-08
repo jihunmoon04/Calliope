@@ -15,7 +15,7 @@ import os
 import sys
 from pathlib import Path
 
-REPO = Path(os.environ.get("CALLIOPE_REPO", "/mnt/d/00_프로젝트/Calliope"))
+REPO = Path(os.environ.get("CALLIOPE_REPO", Path(__file__).resolve().parents[2]))
 sys.path[:0] = [str(REPO), str(REPO / "src")]
 
 from tools.rx.manifest import MANIFEST, RX_DATA, pgn_text

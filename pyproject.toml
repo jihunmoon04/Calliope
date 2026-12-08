@@ -5,12 +5,20 @@ build-backend = "hatchling.build"
 [project]
 name = "calliope-chess"
 version = "0.1.0"
-description = "Evidence-first chess explanation engine"
+description = "Evidence-first chess explanation engine (Korean commentary harness + static viewer)"
 readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [
+  { name = "Jihun Moon" },
+]
 requires-python = ">=3.12"
 dependencies = [
-  "python-chess>=1.999",
+  "chess>=1.11",
 ]
+
+[project.urls]
+Repository = "https://github.com/jihunmoon04/Calliope"
 
 [project.optional-dependencies]
 dev = [

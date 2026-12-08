@@ -12,7 +12,7 @@
 
 ## 대국 186203030416
 
-chess.com [186203030416](https://www.chess.com/game/live/186203030416) — 2026-10-30, 당신이 흑, 체크메이트로 승, 84 ply
+chess.com `186203030416` — 2026-10-30, 당신이 흑, 체크메이트로 승, 84 ply
 
 ### ply 18: 흑의 **9...Nxc2+** (블런더), 엔진 1순위 9...O-O  [국면 보기](https://lichess.org/analysis/r1b1k2r/ppp1qppp/5p2/2bP4/1nB1N3/8/PPP1QPPP/R3K1NR_b_KQkq_-_2_9)
 
@@ -58,7 +58,7 @@ chess.com [186203030416](https://www.chess.com/game/live/186203030416) — 2026-
 
 ## 대국 186437361608
 
-chess.com [186437361608](https://www.chess.com/game/live/186437361608) — 2026-11-03, 당신이 백, 기권승, 77 ply
+chess.com `186437361608` — 2026-11-03, 당신이 백, 기권승, 77 ply
 
 ### ply 35: 백의 **18.Rxc7** (블런더, 미스), 엔진 1순위 18.Bb5  [국면 보기](https://lichess.org/analysis/r3k2r/pRp2pp1/2n4p/3nP3/8/2PB1P2/P4P1P/2B1R1K1_w_kq_-_1_18)
 
@@ -101,7 +101,7 @@ chess.com [186437361608](https://www.chess.com/game/live/186437361608) — 2026-
 
 ## 대국 186491823816
 
-chess.com [186491823816](https://www.chess.com/game/live/186491823816) — 2026-11-03, 당신이 흑, 체크메이트로 패, 89 ply
+chess.com `186491823816` — 2026-11-03, 당신이 흑, 체크메이트로 패, 89 ply
 
 ### ply 42: 흑의 **21...Rae8** (블런더), 엔진 1순위 21...Qf6  [국면 보기](https://lichess.org/analysis/r6r/pp1k1pp1/2p3qp/3pQP2/1P2p3/2P1P2P/P5P1/R4RK1_b_-_-_0_21)
 
@@ -146,7 +146,7 @@ chess.com [186491823816](https://www.chess.com/game/live/186491823816) — 2026-
 
 ## 대국 186492056006
 
-chess.com [186492056006](https://www.chess.com/game/live/186492056006) — 2026-11-03, 당신이 백, 체크메이트로 패, 64 ply
+chess.com `186492056006` — 2026-11-03, 당신이 백, 체크메이트로 패, 64 ply
 
 ### ply 15: 백의 **8.Bd3** (블런더), 엔진 1순위 8.Qd2  [국면 보기](https://lichess.org/analysis/rn2kbnr/ppp1pppp/6q1/8/3P1B2/2N3N1/PPb2PPP/R2QKB1R_w_KQkq_-_0_8)
 

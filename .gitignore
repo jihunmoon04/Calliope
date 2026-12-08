@@ -20,3 +20,14 @@ viewer/local/
 # the human commentary corpus (public Lichess studies, their authors' text): read by tools/rx/corpus.py,
 # never committed
 commentary-research/
+
+# local Stockfish binary unpacked per README "Use" (tools/serve STOCKFISH_GLOBS)
+/stockfish*/
+
+# secret variants and local databases / tooling caches
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+node_modules/
+.claude/

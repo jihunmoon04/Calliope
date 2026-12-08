@@ -22,11 +22,13 @@ document → independent review → implementation packets, each reviewed).
 | `src/calliope/facts/` | the fact engine packets (F0–F6); EF1, DF1, AG4 (F4-D AM1), CC1, PF1, PF2 |
 | `src/calliope/reasoning/` | the reasoning packets (R0–R4, Q, LV, MV, EA, EV, EF, DF, MS-a, MS-b, BL) |
 | `src/calliope/results/` | AR-D, AR1, DF1, AG2, AG3a, AG6b |
-| `src/calliope/server/`, `tools/serve/` | AS-D, AS1, AG2, AG3a, CC-D, CC1, PF-D, PF1, PF2 |
+| `src/calliope/server/`, `tools/serve/` | AS-D, AS1, AG2, AG3a, CC-D, CC1, PF-D, PF1, PF2, CX-1 (`src/calliope/server/context.py`) in [`agent-changelog.md`](design/agent-changelog.md) |
 | `src/calliope/agent/`, `tools/mcp/` | AG-D and its packets (AG1–AG8, MS, CV4, BL, PW, LM); PF1 |
-| `viewer/` | the static viewer, AS2, AG3a, AG3b, AG6b |
+| `viewer/` | the static viewer, AS2, AG3a, AG3b, AG6b, UI-1–8, KO-1/2 (`PHRASES_KO`) |
 | `tools/` | the operator tools of the packets that name them |
-| `src/calliope/agent/`, `tools/rx/` since ST | ST, RX0–RX4, MH, TO, HS, LT, AF, TB, WG, harness rev. 9–20 and the corpus set: their documents in the index, every change in [`agent-changelog.md`](design/agent-changelog.md) |
+| `tools/positional/`, `tools/serve/positional.py` | PX-D ([`design/agent-px-design.md`](design/agent-px-design.md), closed at guide `v14`) |
+| `tools/refgames/` | [`rx-evidence/reference-games-2026-12-06.md`](design/rx-evidence/reference-games-2026-12-06.md) (`RG-0` / `RG-1`) |
+| `src/calliope/agent/`, `tools/rx/` since ST | ST, RX0–RX4, MH, TO, HS, LT, AF, TB, WG, harness rev. 9–24 and the corpus set: their documents in the index, every change in [`agent-changelog.md`](design/agent-changelog.md) |
 | `tools/serve/commentary.py` | PR #166 (AI commentary from the local web app; Windows) in [`agent-changelog.md`](design/agent-changelog.md) |
 
 The record at the close of the term is [`design/closing-record-2026-12.md`](design/closing-record-2026-12.md).
