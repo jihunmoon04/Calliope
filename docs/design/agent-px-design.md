@@ -1,11 +1,59 @@
 # PX-D: positional commentary from openings, reference games and endgame data
 
-Status: rev. 2 (2026-12-06). The owner answered Q1–Q6 (§10). The run goes in parallel with the
-AI commentary. The first draft writes with no checks or constraints after the answer. Rev. 1 had
-three string checks and a retry. This is a design document for a new direction. It is not
-implemented. It is reviewed before P2.
+Status: closed at guide v14 (2026-12-08, §32). Implemented and on main. §0–§10 are rev. 2's first
+draft (2026-12-06); §11–§32 record what was built, measured and changed. The current state is
+summarised first; where it and the first draft differ, the current state holds.
 
-## 0. Where we are
+## Current state (2026-12-08)
+
+**What runs** (`tools/positional/`, served by `tools/serve/positional.py`):
+
+| Part | Now | First draft | Where |
+| --- | --- | --- | --- |
+| Positions | every position §2's rules allow (out of book, 8+ pieces, within ±5.00), at most 150 a game | one in 8 plies, 10 a game | §19, §21 |
+| References | 20 nearest games a position, given in ply order, not repeated within 8 plies; filters 1 and 2; engine games left out | 12 nearest, at most 5 | §19, §21, §22 |
+| Packet | the position in the large, in Korean: phase, kings, material said apart, engine in words, pawns by wing and their symmetry, files; each reference as a computed flow (routes in first-move order, breaks, captures with captors, material before and after) | FEN, board, fact-engine lists, references' SAN | §25, §28, §29 |
+| Writer | Haiku 5.5 on the server's model only, effort `low`, three positions a request, eight at a time | one position a request | §19, §21, §27 |
+| Guide | `positional_ko_v14.md`: one or two sentences, the large view and the balance, a reference's plan in words without moves, no prescriptions | v1, 2–4 sentences | §25, §27, §29 |
+| After the answer | no checks; malformed items dropped | the same | §4, §21 |
+| Viewer | the code card's shape (`code-one`), a card at nearly every move | ◇ marks and a jump | §19 |
+| Cost | about $0.05–0.07 a game | about $0.01 | §29, §31 |
+
+**The guides and their blind reviews.** Wrong sentences in 100, Codex unless named; a pair is one
+session against the version before. The same cards moved up to four points between sessions, so only
+a pair compares.
+
+| Guide | § | Wrong in 100 | What changed | On main |
+| --- | --- | --- | --- | --- |
+| v3 | §14, §15 | 17.7 / 14.1 (Antigravity) | positions and ideas over restated data | yes |
+| v4 | §16 | 8.5 | the board's relations in the packet | yes |
+| v5 | §17 | 8.5 | references' plies in detail; whose turn | yes |
+| v5 on Sonnet 5.5 | §18 | 10.1 | nine times the cost; Haiku kept | — |
+| v6 | §19, §20 | 15.5 | every position, one or two sentences | yes |
+| v7 | §22 | 13.2 against v6's 14.2 | references' ideas first | yes |
+| v8 | §23 | 6.8 against v7's 17.0 | a computed summary | yes |
+| v9 | §24 (branch only) | — | not merged | no |
+| v10 | §25 | 13.7 against v8's 7.3 | the large view only (strategic 32 → 79 cards) | yes |
+| v11 | §26 (branch only) | — | not merged | no |
+| v12 | §27 | 15.8 against v10's 18.0 | the balance in words; references without moves | yes |
+| v13 | §28 | 15.1 against v12's 15.8 | the pawns' symmetry computed | yes |
+| **v14** | §29, §32 | 14.0 against v13's 20.5; then 10.2 and 10.9 | the packet reworded (material, flows) | **yes, current** |
+| v15 | §30 | 12.1 against v14's 10.2 | changes told together; twelve frames | no |
+| v16 | §31 | 12.6 against v14's 10.9 | a reference in one sentence | no |
+
+v8 had the fewest wrong sentences, but a third of its cards were tactical (33 of 92) and a third
+strategic; the owner chose the large view from v10 on (§25). The mark of 10 wrong in 100 (§8) was met by v4, v5 and v8 only; the references' and
+the prescriptions' marks were not met. §24 and §26 exist only on `agent/px-v9` and `agent/px-v11`.
+
+**What remains** (§32): about half the wrong sentences retell a reference over several moves. Not
+taken up: the reference's sentence written by code; castling rights by side (`agent/px-v16`,
+6e63223); a check after the answer.
+
+**Older code** (removed after the closing, 2026-12-08): guides v1–v13, the packets of v4–v8 (the
+relations, the summary, the plies in detail, `packet.select`) and P0's `measure.py` are at the tag
+`px-v14-closed`; the sections that cite them are read there (`git show px-v14-closed:<path>`).
+
+## 0. Where it started (2026-12-06)
 
 The commentary harness (rev. 24) explains decisions: errors, special moves and the evidence for
 them. It says little about the position itself, such as its structure, its plans, or how games

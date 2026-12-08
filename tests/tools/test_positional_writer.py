@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-import itertools
 import json
 import re
 from types import SimpleNamespace
@@ -12,7 +11,7 @@ import chess
 import chess.pgn
 
 from tools.positional.index import Index, build
-from tools.positional.packet import MAX_CARDS, SPACING, Position, candidates, position_text, select
+from tools.positional.packet import Position, candidates, position_text
 from tools.positional.writer import parse, recorded, write
 
 MOVES = ("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 "
@@ -52,21 +51,7 @@ def test_candidates_start_after_the_book_and_leave_decided_positions_out():
     assert plies[0] == 11 and 15 not in plies and 16 not in plies
     first = cands[0]
     assert first.opening["name"] == "Ruy Lopez: Closed" and first.opening["in_book"]
-    assert first.best == "best12"  # the engine's best move in the position, read from the next ply
     assert next(c for c in cands if c.ply == 30).opening["in_book"] is False
-
-
-def test_select_spacing_nearest_and_cap():
-    cands = candidates(_result(), CONTEXT)
-    nearest = {c.ply: float(100 - c.ply % 7) for c in cands}
-    chosen = select(cands, nearest)
-    plies = [p.ply for p in chosen]
-    assert plies[0] == 11 and chosen[0].first
-    assert all(b - a >= SPACING for a, b in itertools.pairwise(plies))
-    assert len(plies) <= MAX_CARDS
-    window = [c.ply for c in cands if plies[0] + SPACING <= c.ply < plies[0] + 2 * SPACING]
-    assert plies[1] == min(window, key=lambda p: (nearest[p], p))
-    assert [p.ply for p in select(cands, {c.ply: None for c in cands})] == [11]
 
 
 def test_the_packet_holds_nothing_after_the_position():
@@ -75,7 +60,7 @@ def test_the_packet_holds_nothing_after_the_position():
     text = position_text(pos)
     later = [p["san"] for p in result["plies"][20:]]
     assert pos.san == "10...Nbd7" and "Nbd2" in later
-    # the moves as moves (numbered); "Be7" alone is also how the relations name a bishop on e7
+    # the moves as moves (numbered)
     for p in result["plies"][20:]:
         n = (p["ply"] + 1) // 2
         numbered = f"{n}.{p['san']}" if p["ply"] % 2 else f"{n}...{p['san']}"
@@ -94,7 +79,6 @@ def test_recorded_facts_name_what_is_not_in_the_packet():
         fen=chess.STARTING_FEN,
         san="10...Nbd7",
         evaluation={"cp": 0},
-        best="Nd2",
         opening=None,
     )
     card = {"text": "Nd2 그리고 Qh5+ 와 O-O-O", "cites": ["R1"]}
@@ -171,7 +155,7 @@ def test_write_keeps_cards_as_written_and_logs_the_rest(tmp_path):
 def test_a_reference_game_is_not_given_again_within_eight_plies():
     from tools.positional.packet import RECENT, assign
 
-    positions = [Position(ply=p, fen=chess.STARTING_FEN, san="1.e4", evaluation=None, best=None, opening=None)
+    positions = [Position(ply=p, fen=chess.STARTING_FEN, san="1.e4", evaluation=None, opening=None)
                  for p in (10, 11, 12, 18, 19)]  # fmt: skip
     ref = lambda game: {"game": game, "ply": 20, "moves": [], "distance": 1.0, "headers": {}}
     found = {p.ply: [ref(1), ref(2), ref(3)] for p in positions}
@@ -202,54 +186,6 @@ def test_the_game_itself_is_never_its_own_reference(tmp_path):
     assert cands and all(c["nearest"] is None for c in cands)
 
 
-def test_the_relations_are_the_boards():
-    from tools.positional.packet import relations
-
-    board = chess.Board("6k1/1p3p2/p3p1pp/3q3P/6Q1/5PR1/4N1K1/8 b - - 0 30")
-    text = relations(board)
-    # §21: the g6 pawn is pinned by Qg4 on the g-file, so it cannot take h5
-    assert "- White pawn h5: attacked by Qd5, pawn g6 (pinned: cannot take); defended by Qg4" in text
-    assert "Pieces and pawns that nothing defends: White Ne2, Black pawn h6" in text
-    assert (
-        "Black pieces' reach (squares each attacks or can enter, own pieces excluded): Qd5 20"
-        in text
-    )
-    assert "Black king g8 can move to (legal): g7, h7, f8, h8" in text
-    pinned = relations(chess.Board("4k3/8/8/8/8/8/4R3/4K3 w - - 0 1"))
-    assert "Pinned to their own king: none" in pinned
-    pinned = relations(chess.Board("4k3/4r3/8/8/8/8/4B3/4K3 w - - 0 1"))
-    assert "Pinned to their own king: White Be2" in pinned
-
-
-def test_a_references_plies_name_their_piece_squares_and_captures():
-    from tools.positional.packet import line_detailed
-
-    board = chess.Board("r3k2r/1P6/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1")
-    ucis = ["e5d6", "e8g8", "b7b8q", "a8b8", "e1c1"]
-    for uci in ucis:
-        assert chess.Move.from_uci(uci) in board.legal_moves, uci
-        board.push_uci(uci)
-    start = chess.Board("r3k2r/1P6/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1")
-    text, after = line_detailed(start, ucis)
-    assert text.splitlines() == [
-        "  1.exd6 (White pawn e5→d6, takes the pawn)",  # en passant
-        "  1...O-O (Black castles kingside)",
-        "  2.b8=Q (White pawn b7→b8, promotes to a queen)",
-        "  2...Raxb8 (Black rook a8→b8, takes the queen)",  # the f8 rook could take too
-        "  3.O-O-O (White castles queenside)",
-    ]
-    assert after.fen() == board.fen()
-
-
-def test_the_relations_say_whose_turn_it_is():
-    from tools.positional.packet import relations
-
-    text = relations(chess.Board("6k1/1p3p2/p3p1pp/3q3P/6Q1/5PR1/4N1K1/8 b - - 0 30"))
-    assert text.splitlines()[0].startswith(
-        "Black is to move: Black's next move comes first; a White piece"
-    )
-
-
 def test_one_pass_over_shared_engines_keeps_one_repeat_map(monkeypatch):
     """§21: two engines judge each position's candidates; the repeat rule runs over the whole game."""
 
@@ -258,7 +194,7 @@ def test_one_pass_over_shared_engines_keeps_one_repeat_map(monkeypatch):
 
     calls = []
     monkeypatch.setattr(filters, "blunder", lambda engine, ref: calls.append((engine, ref["game"], ref["ply"])))
-    positions = [Position(ply=p, fen=chess.STARTING_FEN, san="1.e4", evaluation=None, best=None, opening=None)
+    positions = [Position(ply=p, fen=chess.STARTING_FEN, san="1.e4", evaluation=None, opening=None)
                  for p in range(10, 20)]  # fmt: skip
     ref = lambda game, ply: {"game": game, "ply": ply, "moves": [], "distance": 1.0, "headers": {}}
     found = {p.ply: [ref(g, p.ply) for g in range(1, 8)] for p in positions}
@@ -314,56 +250,17 @@ def test_the_packet_names_no_player_and_the_book_is_found_without_a_context(tmp_
     assert "Game:" not in dry["packet"] and "800" not in dry["packet"].split("\n")[0]
 
 
-def test_the_relations_mark_en_passant_and_pinned_pieces():
-    from tools.positional.packet import relations
-
-    text = relations(chess.Board("rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3"))
-    assert "- Black pawn d5: attacked by pawn e5 (en passant); defended by Qd8" in text
-    pinned = relations(chess.Board("4r2k/8/8/3b4/8/8/4N3/4K3 w - - 0 1"))
-    assert "Pinned to their own king: White Ne2" in pinned and "Ne2 0 (pinned)" in pinned
-    king = relations(chess.Board("7k/8/8/8/8/3p4/3K4/5b2 w - - 0 1"))
-    assert "Black pawn d3: attacked by Kd2 (cannot take: defended)" in king
-
-
 def test_references_are_labelled_by_position_and_a_neighbours_label_is_not_cited():
     """§22: in a batch, P15-R1 and P16-R1 are different games; a card keeps only its own."""
 
     from tools.positional.writer import own_cites
 
     ref = {"game": 1, "ply": 10, "moves": [], "distance": 1.0, "headers": {}}
-    pos = Position(ply=15, fen=chess.STARTING_FEN, san="8.e4", evaluation=None, best=None, opening=None)
+    pos = Position(ply=15, fen=chess.STARTING_FEN, san="8.e4", evaluation=None, opening=None)
     pos.references = [ref, ref]
     assert own_cites(["P15-R2", "P16-R1", "R1", "P15-R3", 7], pos) == ["R2", "R1"]
     rec = recorded({"text": "", "cites": ["P15-R2", "P16-R1"]}, pos)
     assert rec["cites_unknown"] == ["P16-R1"]
-
-
-def test_the_summary_states_castling_material_and_passed_pawns():
-    """§23: what v7 misread, computed: castling from the game's moves, the material in words."""
-
-    from tools.positional.packet import summary
-
-    cands = candidates(_result(), CONTEXT)
-    pos = next(c for c in cands if c.ply >= 16)
-    text = summary(pos, chess.Board(pos.fen))
-    assert "- White has castled kingside (5.O-O); its king is on g1." in text
-    assert "- Black has castled kingside (8...O-O); its king is on g8." in text
-    assert "Material is level (39 against 39): the same pieces." in text
-    board = chess.Board("4k3/3p4/8/8/8/8/PP6/4K2N w - - 0 1")
-    pos = Position(ply=40, fen=board.fen(), san="40.Kf1", evaluation=None, best=None, opening=None)
-    text = summary(pos, board)
-    assert "- White has not castled; its king is on e1 and can no longer castle." in text
-    assert "White is ahead in material by 4 points (5 against 1): White has 1 knight and 1 pawn more." in text
-    assert "Passed pawns: White a2, b2; Black d7." in text
-
-
-def test_a_references_checks_are_spelled_out():
-    from tools.positional.packet import line_detailed
-
-    board = chess.Board("4k3/8/8/8/8/8/8/R3K3 w - - 0 1")
-    text, _ = line_detailed(board, ["a1a8", "e8e7", "a8a7"])
-    assert "1.Ra8+ (White rook a1→a8, check)" in text
-    assert "2.Ra7+ (White rook a8→a7, check)" in text and "Ke7 (Black king e8→e7)" in text
 
 
 def test_the_large_view_names_wings_files_and_kings():
@@ -372,7 +269,7 @@ def test_the_large_view_names_wings_files_and_kings():
     from tools.positional.packet import large
 
     board = chess.Board("2kr3r/ppp2ppp/8/3p4/3P4/8/PP3PPP/R4RK1 w - - 0 20")
-    pos = Position(ply=39, fen=board.fen(), san="19...O-O-O", evaluation={"cp": 20}, best=None, opening=None,
+    pos = Position(ply=39, fen=board.fen(), san="19...O-O-O", evaluation={"cp": 20}, opening=None,
                    castled={"White": "9.O-O", "Black": "19...O-O-O"})  # fmt: skip
     text = large(pos, board)
     assert "- 킹: 백은 킹사이드로 캐슬링했다. 흑은 퀸사이드로 캐슬링했다." in text
@@ -390,7 +287,7 @@ def test_the_large_view_says_when_the_pawns_are_symmetric():
 
     from tools.positional.packet import large
 
-    pos = Position(ply=8, fen=chess.STARTING_FEN, san="4...Nf6", evaluation={"cp": 20}, best=None, opening=None)
+    pos = Position(ply=8, fen=chess.STARTING_FEN, san="4...Nf6", evaluation={"cp": 20}, opening=None)
     text = large(pos, chess.Board())
     assert "- 폰 배치: 양쪽 폰이 같은 파일에 같은 수로 있다(대칭 구조)." in text and "폰이 더 많은 날개" not in text
     board = chess.Board("rnbqkbnr/pp2pppp/2p5/8/3P4/8/PPP2PPP/RNBQKBNR w KQkq - 0 4")  # same wing counts, other files
@@ -443,3 +340,32 @@ def test_the_material_says_the_points_the_pieces_and_the_pawns_apart():
                                    "흑은 비숍 1개가 더 많다). 폰은 흑이 2개 더 많다.")  # fmt: skip
     assert _material_ko(chess.Board()) == "기물 점수(폰 포함)는 균형이다. 폰을 뺀 기물 점수는 같다(구성도 같다). 폰 수는 같다."
 
+
+def test_the_review_rebuilds_each_cards_packet_as_the_writer_sent_it(tmp_path):
+    """The blind review shows each card with the writer's own packet: the same position and the same
+    references, found again with the writer's search. `_result` has no UCI moves, as an older stored
+    analysis: both read them from the SAN, so the own-line rule (§21) holds in the review too."""
+
+    from tools.positional.review import packet
+
+    pgn = tmp_path / "ref.pgn"
+    pgn.write_text(f'[White "A"]\n[Black "B"]\n[WhiteElo "2400"]\n[BlackElo "2300"]\n[Result "1-0"]\n\n{TRANSPOSED} 1-0\n\n'
+                   f'[White "Own"]\n[Black "Line"]\n[WhiteElo "2500"]\n[BlackElo "2500"]\n[Result "1-0"]\n\n{MOVES} 1-0\n\n',
+                   encoding="utf-8")  # fmt: skip
+    build([str(pgn)], tmp_path / "index.sqlite", floor=1800, workers=1)
+    game = tmp_path / "game"
+    game.mkdir()
+    (game / "result.json").write_text(json.dumps(_result()), encoding="utf-8")
+    (game / "context.json").write_text(json.dumps(CONTEXT), encoding="utf-8")
+    dry = write(game, Index(tmp_path / "index.sqlite"), dry_run=True)
+    chosen = dry["selection"]["chosen"][::8][:3]  # a game is given again only after 8 plies (§19)
+    items = {p: {"ply": p, "text": f"{p} 국면이다.", "cites": ["R1"]} for p in chosen}
+    out = write(game, Index(tmp_path / "index.sqlite"), client=_Client(items, broken=set()))
+    (game / "positional.json").write_text(json.dumps(out), encoding="utf-8")
+    assert [c["references"][0]["white"] for c in out["cards"]] == ["A"] * len(chosen)  # the own line is never one
+    text, key = packet([game], tmp_path / "index.sqlite", seed=1)
+    assert sorted(k["ply"] for k in key.values()) == sorted(chosen)
+    for ply in chosen:
+        sent = dry["packet"].split(f"## Position at ply {ply}\n")[1].split("\n\n## Position")[0]
+        shown = text.split(f"### Position at ply {ply}\n")[1].split("\n\n---")[0]
+        assert shown == sent.replace("\n## ", "\n### ")

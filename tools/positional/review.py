@@ -6,10 +6,11 @@
 
 The packet shows each card, shuffled across games and unlabelled, with the packet its writer read
 (its positions rebuilt from the game's analysis, its references found again in the index as the card
-kept them, so the engine's filter is not run twice) and its sentences numbered. The key names each card's game and ply. A rater answers,
-per card: the wrong sentences (`board` for a wrong reading of the position, `invented` for a game,
-move or player not in the packet), each cited reference's fit (yes, weak or no), and whether the
-card reads as a prescription or as commentary on the player's next moves.
+kept them, so the engine's filter is not run twice) and its sentences numbered. The key names each
+card's game and ply. A rater answers, per card: the wrong sentences (`board` for a wrong reading
+of the position, `invented` for a game, move or player not in the packet), each cited reference's
+fit (yes, weak or no), and whether the card reads as a prescription or as commentary on the
+player's next moves.
 """
 
 from __future__ import annotations
@@ -44,48 +45,56 @@ def sentences(text: str) -> list[str]:
     return out
 
 
+def _same(found: list[dict], r: dict) -> list[dict]:
+    return [f for f in found if f["ply"] == r["ply"] and f["headers"].get("White") == r["white"]
+            and f["headers"].get("Black") == r["black"]]  # fmt: skip
+
+
+def _cards(game_dir: Path, ix) -> list[tuple[str, dict, str]]:
+    """Each stored card with the packet its writer read: its position rebuilt from the game, its
+    references found again by the writer's own search (§19, §21) as the card kept them."""
+
+    from tools.positional.packet import QUERY_K, position_text
+    from tools.positional.writer import own_game, positions, search
+
+    stored = json.loads((game_dir / "positional.json").read_text(encoding="utf-8"))
+    result = json.loads((game_dir / "result.json").read_text(encoding="utf-8"))
+    by_ply = {p.ply: p for p in positions(game_dir, result)}
+    cards = []
+    for card in stored["cards"]:
+        pos = by_ply.get(card["ply"])
+        if pos is None:
+            raise SystemExit(f"{game_dir.name} ply {card['ply']}: not a chosen position")
+        cards.append((card, pos))
+    found = search(ix, result, [pos for _, pos in cards])
+    items = []
+    for card, pos in cards:
+        older = None  # a card written before §21–§22: its search kept engine games and the own line
+        refs = []
+        for r in card["references"]:
+            match = _same(found[pos.ply], r)
+            if not match:
+                older = older or ix.query(pos.fen, k=3 * QUERY_K, exclude=own_game(result), engines=True)["references"]
+                match = _same(older, r)
+            if not match:  # dropped from every search now (a lower rated copy of a line): by name
+                match = [{"game": g, "ply": r["ply"], "distance": r["distance"], "stage": "lookup", "elo": elo,
+                          "headers": h, "moves": moves}
+                         for g, elo, h, moves in ix.lookup(r["white"], r["black"], r.get("link"))[:1]]  # fmt: skip
+            if not match:
+                raise SystemExit(f"{game_dir.name} ply {card['ply']}: reference {r['label']} not found again")
+            refs.append(match[0])
+        pos.references = refs
+        items.append((game_dir.name, card, position_text(pos)))
+    return items
+
+
 def packet(game_dirs: list[Path], index: Path, seed: int = 7) -> tuple[str, dict]:
     from tools.positional.index import Index
-    from tools.positional.packet import QUERY_K, SHOWN, position_text
-    from tools.positional.writer import own_game, plan
 
     items = []
-    for game_dir in game_dirs:
-        stored = json.loads((game_dir / "positional.json").read_text(encoding="utf-8"))
-        ix = Index(index)
-        result, chosen, _ = plan(
-            game_dir, ix, None
-        )  # the positions; their references come from the card
-        by_ply = {p.ply: p for p in chosen}
-        exclude = own_game(result)
-        for card in stored["cards"]:
-            pos = by_ply.get(card["ply"])
-            if pos is None:
-                raise SystemExit(f"{game_dir.name} ply {card['ply']}: not a chosen position")
-            # the writer's own search (§19), with its own-line rule (§21)
-            ucis = [p.get("uci") for p in result["plies"]]
-            prefix = tuple(ucis[: pos.ply + SHOWN]) if all(ucis) else None
-            found = ix.query(pos.fen, k=QUERY_K, exclude=exclude, prefix=prefix)["references"]
-            refs = []
-            older = None  # a card written before §21–§22: its search kept engine games and the own line
-            for r in card["references"]:
-                match = [f for f in found if f["ply"] == r["ply"] and f["headers"].get("White") == r["white"]
-                         and f["headers"].get("Black") == r["black"]]  # fmt: skip
-                if not match:
-                    older = older or ix.query(pos.fen, k=3 * QUERY_K, exclude=exclude, engines=True)["references"]
-                    match = [f for f in older if f["ply"] == r["ply"] and f["headers"].get("White") == r["white"]
-                             and f["headers"].get("Black") == r["black"]]  # fmt: skip
-                if not match:  # dropped from every search now (a lower rated copy of a line): by name
-                    match = [{"game": g, "ply": r["ply"], "distance": r["distance"], "stage": "lookup", "elo": elo,
-                              "headers": h, "moves": moves}
-                             for g, elo, h, moves in ix.lookup(r["white"], r["black"], r.get("link"))[:1]]  # fmt: skip
-                if not match:
-                    raise SystemExit(
-                        f"{game_dir.name} ply {card['ply']}: reference {r['label']} not found again"
-                    )
-                refs.append(match[0])
-            pos.references = refs
-            items.append((game_dir.name, card, position_text(pos)))
+    with Index(index) as ix:
+        for game_dir in game_dirs:
+            items += _cards(game_dir, ix)
     random.Random(seed).shuffle(items)
     lines = ["# Positional cards, blind review packet", "",
              ("Each card below was written by a model for one position of a real game, from the packet shown "

@@ -1,4 +1,4 @@
-"""PX-D §4–§5: one request a game, its answer as cards, the recorded facts, the stored file.
+"""PX-D §4–§5, §19, §21: the cards of a game's positions, the recorded facts, the stored file.
 
     python -m tools.positional.writer GAME_DIR --index INDEX.sqlite [--engine PATH] [--model M]
                                       [--env-file .env] [--dry-run]
@@ -6,8 +6,8 @@
 GAME_DIR is a game's job directory (`<data>/games/<id>/`, with `result.json` and, when built,
 `context.json`). `--dry-run` writes the packet beside the cards' place and sends nothing. Otherwise
 the cards go to `GAME_DIR/positional.json` as written (owner, rev. 2: no checks after the answer);
-three facts are only recorded with each card for the blind review. One request a position, four at
-a time: one request a game made Haiku repeat itself up to its output limit (P1, guide v2).
+three facts are only recorded with each card for the blind review. `BATCH` consecutive positions a
+request, `PARALLEL` requests at a time (§19, §27); the guide is `GUIDE` (its history: PX-D's head).
 """
 
 from __future__ import annotations
@@ -34,12 +34,11 @@ from tools.positional.packet import (
     packet_moves,
     position_text,
     ref_label,
-    select_all,
 )
 
 FORMAT = "calliope_positional_v1"
 VERSION = 1
-GUIDE = "positional_ko_v14"  # v1: few references; v2: restated data; v3: misread relations; v4: relations given; v5: reference plies detailed, turns; v6: every position, one or two sentences; v7: the references' ideas first, the position in broad terms, labels per position; v8: the position from the computed summary, one reference move; v10: the large view only, the references' flows (§25); v12: the position's balance from its features, the references' plans in words without moves (§27); v13: the pawns' symmetry computed (§28); v14: v13's text, the packet's material and flows reworded (§29)
+GUIDE = "positional_ko_v14"  # closed here (PX-D §32); the server writes again on a new name
 GUIDE_PATH = Path(__file__).parent / "prompts" / f"{GUIDE}.md"
 DEFAULT_MODEL = "claude-haiku-5-5"
 MAX_TOKENS = 8_000  # one batch's answer; v2's one request a game looped to 16k
@@ -57,9 +56,8 @@ def guide() -> str:
     return GUIDE_PATH.read_text(encoding="utf-8")
 
 
-def prompt(headers: dict, positions: list[Position]) -> str:
-    """The batch's positions. The players' names, ratings and date are not sent (§21): the guide
-    does not use them. `headers` is kept for the callers."""
+def prompt(positions: list[Position]) -> str:
+    """The batch's positions. The players' names, ratings and date are not sent (§21)."""
 
     head = f"{len(positions)} position(s) to comment."
     return "\n\n".join([head] + [position_text(p) for p in positions])
@@ -105,9 +103,8 @@ def recorded(card: dict, pos: Position) -> dict:
 
     text = card.get("text") or ""
     cites = own_cites(card.get("cites") or [], pos)
-    unknown = [c for c in card.get("cites") or [] if isinstance(c, str)
-               and c.strip() not in {ref_label(pos.ply, i) for i in range(1, len(pos.references) + 1)}
-               and c.strip() not in {f"R{i}" for i in range(1, len(pos.references) + 1)}]  # fmt: skip
+    labels = {x for i in range(1, len(pos.references) + 1) for x in (ref_label(pos.ply, i), f"R{i}")}
+    unknown = [c for c in card.get("cites") or [] if isinstance(c, str) and c.strip() not in labels]
     moves = packet_moves(pos)
     named = [m.group(0).rstrip("+#") for m in SAN.finditer(text)]
     uncited = []
@@ -140,6 +137,28 @@ def own_game(result: dict) -> frozenset:
     )
 
 
+def positions(game_dir: Path, result: dict) -> list[Position]:
+    """The game's positions that get a card: every one §2's rules allow (§19)."""
+
+    return candidates(result, _context(game_dir, result))
+
+
+def search(ix: Index, result: dict, chosen: list[Position], floor: int = FLOOR, cancel=None) -> dict[int, list[dict]]:
+    """Each position's `QUERY_K` nearest games, the game's own record left out, and the user's own
+    line up to what a reference would show (§21). The plies' moves are read from their SAN where a
+    stored analysis has no UCI."""
+
+    exclude = own_game(result)
+    ucis = [p.get("uci") or chess.Board(p["fen_before"]).parse_san(p["san"]).uci() for p in result["plies"]]
+    found = {}
+    for c in chosen:
+        if cancel is not None and cancel.is_set():
+            raise Cancelled
+        found[c.ply] = ix.query(c.fen, floor=floor, exclude=exclude, k=QUERY_K,
+                                prefix=tuple(ucis[: c.ply + SHOWN]))["references"]  # fmt: skip
+    return found
+
+
 def plan(
     game_dir: Path, ix: Index, engine=None, floor: int = FLOOR, cancel=None
 ) -> tuple[dict, list[Position], dict]:
@@ -148,19 +167,10 @@ def plan(
     filter 1). `cancel`: an event that stops the run (`Cancelled`)."""
 
     result = json.loads((game_dir / "result.json").read_text(encoding="utf-8"))
-    cands = candidates(result, _context(game_dir, result))
-    exclude = own_game(result)
-    ucis = [p.get("uci") or chess.Board(p["fen_before"]).parse_san(p["san"]).uci() for p in result["plies"]]
-    chosen = select_all(cands)
-    capped = len(chosen) > MAX_POSITIONS
-    chosen = chosen[:MAX_POSITIONS]
-    found = {}
-    for c in chosen:
-        if cancel is not None and cancel.is_set():
-            raise Cancelled
-        # the user's own line up to what a reference would show is never a reference (§21)
-        found[c.ply] = ix.query(c.fen, floor=floor, exclude=exclude, k=QUERY_K,
-                                prefix=tuple(ucis[: c.ply + SHOWN]))["references"]  # fmt: skip
+    cands = positions(game_dir, result)
+    capped = len(cands) > MAX_POSITIONS
+    chosen = cands[:MAX_POSITIONS]  # every position §2 allows (§19)
+    found = search(ix, result, chosen, floor, cancel)
     assign(chosen, found, engine, cancel=cancel)  # one pass in ply order, the engines shared (§21)
     log = {"candidates": [{"ply": c.ply, "nearest": found[c.ply][0]["distance"] if found.get(c.ply) else None}
                           for c in cands],
@@ -193,8 +203,8 @@ def write(game_dir: Path, ix: Index, *, engine=None, model: str = DEFAULT_MODEL,
     failed (every batch failed: no cards, nothing to keep); no_positions; dry_run."""
 
     started = time.perf_counter()
-    result, chosen, log = plan(game_dir, ix, engine, cancel=cancel)
-    text = prompt(result["game"]["headers"], chosen)
+    _, chosen, log = plan(game_dir, ix, engine, cancel=cancel)
+    text = prompt(chosen)
     out = {"format": FORMAT, "version": VERSION,
            "identity": {"index": ix.identity(), "guide": GUIDE, "model": model},
            "created": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "selection": log}  # fmt: skip
@@ -206,7 +216,6 @@ def write(game_dir: Path, ix: Index, *, engine=None, model: str = DEFAULT_MODEL,
 
         # no cache marks: each batch's packet is sent once (§21)
         client = Claude(model, reasoning_effort=EFFORT, max_tokens=MAX_TOKENS, cache=False, cancel_event=cancel)
-    headers = result["game"]["headers"]
     system = guide()
     batches = [chosen[i : i + BATCH] for i in range(0, len(chosen), BATCH)]
 
@@ -215,7 +224,7 @@ def write(game_dir: Path, ix: Index, *, engine=None, model: str = DEFAULT_MODEL,
             return batch, None, "", "request: cancelled"
         try:
             reply = client.complete([{"role": "system", "content": system},
-                                     {"role": "user", "content": prompt(headers, batch)}], [])  # fmt: skip
+                                     {"role": "user", "content": prompt(batch)}], [])  # fmt: skip
         except Exception as error:  # noqa: BLE001 - a failed request leaves its positions without cards
             return batch, None, "", f"request: {type(error).__name__}: {error}"
         return batch, reply.usage, reply.message.get("content") or "", None

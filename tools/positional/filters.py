@@ -6,8 +6,8 @@ import chess
 import chess.engine
 
 from tools.positional.index import reference_board
+from tools.positional.packet import SHOWN  # judged: exactly the plies the packet shows
 
-SHOWN = 10  # plies of the reference game shown after its position
 LIMIT = 200  # a move losing this much (centipawns) is a blunder
 CLIP = 1000  # evaluations are clipped first: a won game staying won is not a blunder
 DEPTH = 12
