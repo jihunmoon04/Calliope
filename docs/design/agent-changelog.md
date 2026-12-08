@@ -2879,3 +2879,42 @@ between a reference's moves (about 11) is now the largest cause. Record: PX-D §
 
 Tests: the material said apart, a straight step by file or rank (2 new); the flow's routes, captures
 and breaks (2 changed). No score row: the harness is unchanged.
+
+## 2026-12-08 — PX: guide v14 merged; guide v15, the references' changes told together and twelve frames after the opening (branch `agent/px-v15`)
+
+Merged to main as 8a94d38: the packet reworded (PX-D §29). Then:
+
+| Part | Change |
+| --- | --- |
+| Guide v15 | a reference's changes told as one scene, with five examples, in place of the rule against telling the order; twelve frames with examples for the positions after the opening, a different one from the card before |
+
+Blind review, v14 and v15 mixed (Codex, one session): wrong sentences 10.2 → 12.1 in 100; the order
+errors stayed (about 8 → 11); the opening cards still read alike; cards naming one player only 10 →
+32. Not to be merged. Record: PX-D §30.
+
+Tests: unchanged (54 pass). No score row: the harness is unchanged.
+
+## 2026-12-08 — PX: guide v16, a reference in one sentence, and castling rights by side (branch `agent/px-v16`)
+
+The owner dropped v15 (PX-D §30) and asked to finish once the wrong sentences are low.
+
+| Part | Change |
+| --- | --- |
+| Guide v16 | a reference in one sentence, its largest movement only |
+| Packet | castling rights by side |
+
+Blind review, v14 and v16 mixed (Codex, one session): wrong sentences 10.9 → 12.6 in 100; the
+references were still retold over several moves. Not to be merged. Record: PX-D §31.
+
+Tests: castling rights by side (1 new). No score row: the harness is unchanged.
+
+## 2026-12-08 — PX: closed at guide v14 (PX-D §32)
+
+The owner ended the positional cards' work at guide v14. Main takes the records of v15 and v16
+(PX-D §30, §31) without their code; both stay unmerged on their branches.
+
+v14's 92 cards across three Codex sessions: 14.0, 10.2 and 10.9 wrong sentences in 100; useful yes
+76 to 85; references yes 37 to 50; prescriptions 2. The references' retellings remain the largest
+cause. Record: PX-D §32.
+
+Tests: none, records only. No score row: the harness is unchanged.

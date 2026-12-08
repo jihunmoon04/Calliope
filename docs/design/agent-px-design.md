@@ -1267,3 +1267,117 @@ advances called breaks 4 → 1, a rank called a file 3 → 0.
 - **A route's start, about 5:** "the rook went to the g-file" for a rook already on g1.
 
 The marks: none met (wrong 14.0; references 39 of 87 yes; prescriptions 2).
+
+## 30. Guide v15: the references' changes told together, twelve frames after the opening (2026-12-08)
+
+§29's largest cause was an order implied between a reference's moves (about 11); the cards right
+after the opening read alike ("the kings are still in the centre", "White's d-pawn against Black's
+e-pawn"). The owner (2026-12-08): do not tell the writer not to say the order; tell it to describe the
+changes together, with examples; and give ten or more frames for the positions after the opening.
+
+**The changes** (branch `agent/px-v15`, from main after v14):
+- **Guide v15:**
+  - a reference's changes told as one scene, joined by 「~하면서」, 「~와 함께」, 「~하는 사이」,
+    「~하는 동안」, with five examples, in place of the rule against telling the order;
+  - for the phase 「오프닝에서 미들게임으로 넘어가는 단계」, twelve frames with an example each,
+    eight for the position (the centre's shape, the kings, opposite castling, a wing's pawns, an open
+    file, the balance and its reason, this move's change, a lasting weakness) and four for a reference
+    (forces gathered on a wing, the two sides on different wings, development completed, the structure
+    changed), a different one from the card before.
+
+**The review:** v14 and v15 on the same two games, 184 cards mixed blind, one Codex session
+(`p3n-key.json`, `ratings-v14v15-codex.json`). v15 cost $0.075; its cards average 165 characters
+(v14 157).
+
+| Codex, same session | v14 | v15 |
+| --- | --- | --- |
+| Sentences | 285 | 281 |
+| Wrong in 100 | 10.2 | 12.1 |
+| Board / invented | 28 / 1 | 33 / 1 |
+| Level strategic / mixed / tactical | 77 / 15 / 0 | 74 / 18 / 0 |
+| Useful yes / some / no | 83 / 9 / 0 | 84 / 7 / 1 |
+| References yes / weak / no | 37 / 46 / 4 | 39 / 39 / 3 |
+| Cards read as prescriptions | 2 | 1 |
+
+The same v14 cards had 14.0 in §29's session.
+
+**What happened:**
+- **The order errors stayed (about 8 → 11).** Joined by 「~하면서」, the moves still came with a
+  relation the shown moves do not have ("the king came in, and with it the pawns advanced", where the
+  pawns went first).
+- **The opening cards still read alike.** Of the owner game's 18 cards up to ply 24, most still open
+  with the kings in the centre and the d- and e-pawns; the writer mixed several frames into a card
+  instead of choosing one. Frame 1's example (White's e-file and Black's d-file half-open) is the
+  owner game's own structure; three cards told it reversed.
+- **Player names halved:** cards naming one player only ("Krallis 대국") 10 → 32.
+- **Castling rights, 2:** the packet's 「캐슬링할 수 있다」 does not say which side; White had lost
+  the queenside.
+
+**Reading:** the guide's frames did not make the cards differ; the positions after the opening
+differ little in the packet either, and the writer follows the packet. Not to be merged.
+
+The marks: none met (wrong 12.1; references 39 of 81 yes; prescriptions 1).
+
+## 31. Guide v16: a reference in one sentence, its largest movement (2026-12-08)
+
+The owner (2026-12-08): drop §30's v15 and finish quickly; stop once the wrong sentences are low.
+Half of v14's errors came from retelling several moves of a reference (the order, the captures, a
+route's start); v8's "one move" rule had cut the references' errors from 18 to 4.
+
+**The changes** (branch `agent/px-v16`, from main after v14):
+- **Guide v16:** a reference told in one sentence, its largest movement only (the wing the play went
+  to, or what changed: a passed pawn made, the queens exchanged, the king come out, the centre
+  opened), not several pieces' routes; the rule against telling the order removed with it.
+- **Packet:** castling rights by side 「킹사이드로만 캐슬링할 수 있다」 (§30's two errors).
+
+**The review:** v14 and v16 on the same two games, 184 cards mixed blind, one Codex session
+(`p3o-key.json`, `ratings-v14v16-codex.json`). v16 cost $0.066; its cards average 160 characters.
+
+| Codex, same session | v14 | v16 |
+| --- | --- | --- |
+| Sentences | 285 | 278 |
+| Wrong in 100 | 10.9 | 12.6 |
+| Board / invented | 30 / 1 | 34 / 1 |
+| Level strategic / mixed / tactical | 72 / 20 / 0 | 67 / 23 / 2 |
+| Useful yes / some / no | 85 / 7 / 0 | 81 / 11 / 0 |
+| References yes / weak / no | 50 / 35 / 2 | 50 / 36 / 2 |
+| Cards read as prescriptions | 2 | 3 |
+
+**What happened:** the writer still retold several moves of a reference (the order errors stayed at
+about 8, wrong captures 4 → 7), and copied the example's players into one card. The same v14 cards had
+14.0, 10.2 and 10.9 in three sessions; v15 and v16 each came out about two points above v14 in theirs.
+
+**Reading:** after v14, the guide's changes move the rate within the raters' spread, and the
+references' retellings do not yield to the guide. Not to be merged.
+
+The marks: none met (wrong 12.6; references 50 of 88 yes; prescriptions 3).
+
+## 32. Closed at guide v14 (2026-12-08)
+
+The owner (2026-12-08): end here, with v14's present result as the last record. Main keeps guide
+v14 and §29's packet; Haiku 5.5 writes the cards. §30's v15 and §31's v16 stay on their branches.
+
+**v14's result**, the same 92 cards (285 sentences) rated in three Codex sessions:
+
+| Codex session | §29 | §30 | §31 |
+| --- | --- | --- | --- |
+| Wrong in 100 | 14.0 | 10.2 | 10.9 |
+| Useful yes / some / no | 76 / 15 / 1 | 83 / 9 / 0 | 85 / 7 / 0 |
+| References yes / weak / no | 39 / 44 / 4 | 37 / 46 / 4 | 50 / 35 / 2 |
+| Cards read as prescriptions | 2 | 2 | 2 |
+
+The rate is 10 to 14 wrong in 100, at or above §15's mark of 10; the references and the
+prescriptions did not meet theirs. The raters' spread on the same cards (about four points) is as
+large as the last guides' effects: v15 and v16 each came out about two points above v14 in their own
+sessions.
+
+**What remains:** about half the wrong sentences retell a reference over several moves (an order
+implied, a wrong captor, a route's start); then material and pawn counts, a few of them the raters'
+own miscounts.
+
+**Not taken up**, should the work resume:
+- the reference's sentence written by the code from the computed flow, the writer telling the
+  position only (the retellings gone; the sentence fixed in shape);
+- §31's castling rights by side 「킹사이드로만 캐슬링할 수 있다」, a packet change that stands alone
+  (commit 6e63223 on `agent/px-v16`);
+- a check after the answer, which the owner did not want in the first draft.
